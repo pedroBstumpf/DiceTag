@@ -1,7 +1,9 @@
 import {
   characterModifier,
   effectiveModifier,
+  finalPower,
   formatModifier,
+  powerModifier,
   formatRoll,
   itemModifier,
   manaCost,
@@ -182,6 +184,41 @@ describe('etiquetas de itens nas ações (bônus ou penalidade)', () => {
     expect(characterModifier({ modifier: 5, itemModifier: 1, itemsAdded: true })).toBe(4);
     expect(characterModifier({ modifier: 4, itemModifier: 1, itemsAdded: false })).toBe(4);
     expect(characterModifier({ modifier: 3 })).toBe(3);
+  });
+});
+
+describe('Poder Final', () => {
+  it('ajusta o modificador da rolagem pelo resultado', () => {
+    expect(powerModifier(5, 'failure')).toBe(1);
+    expect(powerModifier(5, 'partial')).toBe(3); // metade, arredondada para cima
+    expect(powerModifier(4, 'partial')).toBe(2);
+    expect(powerModifier(5, 'success')).toBe(5);
+    expect(powerModifier(5, 'critical-success')).toBe(10);
+  });
+
+  it('falha crítica: o modificador fica negativo, nunca abaixo de −2', () => {
+    expect(powerModifier(1, 'critical-failure')).toBe(-1);
+    expect(powerModifier(5, 'critical-failure')).toBe(-2);
+    expect(powerModifier(-5, 'critical-failure')).toBe(-2);
+    expect(Object.is(powerModifier(0, 'critical-failure'), 0)).toBe(true);
+  });
+
+  it('modificador negativo no sucesso parcial também arredonda para cima, sem −0', () => {
+    expect(powerModifier(-3, 'partial')).toBe(-1);
+    expect(Object.is(powerModifier(-1, 'partial'), 0)).toBe(true);
+  });
+
+  it('soma os itens só quando entraram no total', () => {
+    const roll = { dice: '2d12', outcome: 'success', modifier: 4, itemModifier: 2 } as const;
+    expect(finalPower({ ...roll, itemsAdded: false })).toBe(4);
+    expect(finalPower({ ...roll, modifier: 6, itemsAdded: true })).toBe(6); // 4 do personagem + 2 dos itens
+    expect(finalPower({ ...roll, modifier: 6, outcome: 'partial', itemsAdded: true })).toBe(2 + 2);
+    // Rolagens antigas (sem itemsAdded) somavam os itens
+    expect(finalPower({ ...roll, modifier: 6 })).toBe(6);
+  });
+
+  it('só existe no 2d12', () => {
+    expect(finalPower({ dice: '3d6', outcome: 'neutral', modifier: 2 })).toBeNull();
   });
 });
 
