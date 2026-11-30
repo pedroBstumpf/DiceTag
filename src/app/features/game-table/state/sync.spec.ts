@@ -3,6 +3,7 @@ import { TableCommand } from './commands';
 import {
   ackCommand,
   burstKey,
+  isSheetTyping,
   localCommand,
   mergeBurst,
   pendingMoveIds,
@@ -137,6 +138,30 @@ describe('rajadas de comandos (arrastar, WASD, memória da névoa)', () => {
     expect(burstKey({ type: 'updateEntry', payload: { entryId: 'a', patch: { volume: 0.5 } } })).toBe('volume:a');
     expect(burstKey({ type: 'updateEntry', payload: { entryId: 'a', patch: { name: 'x' } } })).toBeNull();
     expect(burstKey({ type: 'updateEntry', payload: { entryId: 'a', patch: { volume: 0.5, name: 'x' } } })).toBeNull();
+  });
+
+  describe('digitação na ficha', () => {
+    const patch = (fields: Record<string, unknown>, bars?: []): TableCommand =>
+      ({ type: 'patchSheet', payload: { sheetId: 'pc', patch: fields, ...(bars && { bars }) } });
+
+    it('campos de texto vão em rajada, por ficha e por conjunto de campos', () => {
+      expect(isSheetTyping(patch({ notes: [] }))).toBe(true);
+      expect(burstKey(patch({ notes: [] }))).toBe('sheet:pc:notes');
+      expect(burstKey(patch({ themes: [], relations: [] }))).toBe('sheet:pc:relations,themes');
+      expect(burstKey(patch({ studies: [] }))).toBe('sheet:pc:studies');
+    });
+
+    it('o resto da ficha vai na hora', () => {
+      expect(isSheetTyping(patch({ eiros: 3 }))).toBe(false);
+      expect(burstKey(patch({ notes: [], eiros: 3 }))).toBeNull();
+      expect(burstKey(patch({ themes: [] }, []))).toBeNull(); // com as barras de status
+      expect(burstKey(patch({}))).toBeNull();
+    });
+
+    it('a rajada fica só com o último valor', () => {
+      const last = patch({ notes: [{ id: 'jornal', title: 'Jornal', content: 'abc' }] });
+      expect(mergeBurst([patch({ notes: [] }), last])).toBe(last);
+    });
   });
 
   describe('tokens que esta tela está movendo (sem suavização)', () => {

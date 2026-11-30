@@ -92,6 +92,7 @@ import {
   SyncState,
   ackCommand,
   burstKey,
+  isSheetTyping,
   localCommand,
   mergeBurst,
   pendingMoveIds,
@@ -196,6 +197,10 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 /** Intervalo mínimo entre envios de uma rajada (arrastar, WASD, memória da névoa) na mesa online. */
 const BURST_MS = 100;
+/** Digitação na ficha (mesa online): envia depois desta pausa sem teclas… */
+const TYPING_PAUSE_MS = 800;
+/** …ou, digitando sem parar, a cada este tempo (os outros não ficam muito tempo sem ver). */
+const TYPING_MAX_MS = 3000;
 const NO_TOKENS: TokenPlacement[] = [];
 const NO_PLAYING: SoundPlay[] = [];
 const NO_WALLS: Wall[] = [];
@@ -270,6 +275,9 @@ export class TableSessionService extends SheetStore {
   /** Rajadas ainda não enviadas (por `burstKey`): vão juntas, só com o último valor, a cada `BURST_MS`. */
   private readonly bursts = new Map<string, { seqs: number[]; commands: TableCommand[] }>();
   private burstTimer?: ReturnType<typeof setTimeout>;
+  /** Digitação na ficha: envio depois da pausa (`TYPING_PAUSE_MS`) e início da digitação ainda não enviada. */
+  private typingTimer?: ReturnType<typeof setTimeout>;
+  private typingSince?: number;
   /** Conta conectada e papel dela, segundo o servidor (null = mesa local). */
   readonly online = signal<RoomIdentity | null>(null);
   readonly roomStatus = signal<RoomStatus>('offline');
@@ -1002,10 +1010,9 @@ export class TableSessionService extends SheetStore {
   /** Sai da sala (ao sair da mesa ou abrir outra). Sem mesa carregada, nada é gravado no navegador. */
   disconnect(): void {
     if (!this.room) return;
+    // O que foi digitado e ainda espera a pausa vai antes de fechar
+    this.sendBursts();
     this.loaded.set(false);
-    clearTimeout(this.burstTimer);
-    this.burstTimer = undefined;
-    this.bursts.clear();
     this.room?.close();
     this.room = null;
     this.sync = null;
@@ -1024,9 +1031,7 @@ export class TableSessionService extends SheetStore {
         this.applyRole(message.you.role);
         this.serverVision.set(message.vision);
         // Reconexão também chega aqui: o que estava pendente é descartado (o servidor manda tudo de novo)
-        clearTimeout(this.burstTimer);
-        this.burstTimer = undefined;
-        this.bursts.clear();
+        this.dropBursts();
         this.applySync(startSync(normalizeState(message.state), message.version));
         this.loaded.set(true);
         return;
@@ -1076,16 +1081,35 @@ export class TableSessionService extends SheetStore {
 
   /** Envia as rajadas pendentes, cada uma como um comando só (troca os pendentes dela por ele). */
   private sendBursts(): void {
-    clearTimeout(this.burstTimer);
-    this.burstTimer = undefined;
-    if (!this.room || !this.sync) return void this.bursts.clear();
-    for (const { seqs, commands } of this.bursts.values()) {
+    const bursts = [...this.bursts.values()];
+    this.dropBursts();
+    if (!this.room || !this.sync) return;
+    for (const { seqs, commands } of bursts) {
       const command = mergeBurst(commands);
       const seq = this.room.nextSeq();
       this.applySync(squashPending(this.sync, seqs, seq, command));
       this.sendToRoom(seq, command);
     }
+  }
+
+  /** Esquece as rajadas ainda não enviadas e os temporizadores delas. */
+  private dropBursts(): void {
+    clearTimeout(this.burstTimer);
+    clearTimeout(this.typingTimer);
+    this.burstTimer = this.typingTimer = this.typingSince = undefined;
     this.bursts.clear();
+  }
+
+  /**
+   * Digitação na ficha: envia depois de `TYPING_PAUSE_MS` sem teclas, ou quando a digitação sem
+   * pausa chega a `TYPING_MAX_MS`. Qualquer outro comando, sair da mesa ou fechar a página envia antes.
+   */
+  private scheduleTyping(): void {
+    const now = Date.now();
+    this.typingSince ??= now;
+    clearTimeout(this.typingTimer);
+    const wait = Math.max(0, Math.min(TYPING_PAUSE_MS, this.typingSince + TYPING_MAX_MS - now));
+    this.typingTimer = setTimeout(() => this.sendBursts(), wait);
   }
 
   /** Envia um comando já aplicado na tela; sem conexão, desfaz (ao reconectar, o servidor manda tudo de novo). */
@@ -2339,7 +2363,8 @@ export class TableSessionService extends SheetStore {
         burst.seqs.push(seq);
         burst.commands.push(command);
         this.bursts.set(key, burst);
-        this.burstTimer ??= setTimeout(() => this.sendBursts(), BURST_MS);
+        if (isSheetTyping(command)) this.scheduleTyping();
+        else this.burstTimer ??= setTimeout(() => this.sendBursts(), BURST_MS);
         return;
       }
       this.sendBursts();
@@ -2354,10 +2379,13 @@ export class TableSessionService extends SheetStore {
     this.saveTimer = setTimeout(() => this.flush(), 300);
   }
 
-  /** Grava imediatamente o que estiver pendente (mesa online: quem grava é o servidor). */
+  /**
+   * Grava imediatamente o que estiver pendente. Mesa online: quem grava é o servidor; aqui só
+   * vão as rajadas que ainda esperavam (ex.: o texto digitado antes de fechar a página).
+   */
   flush(): void {
     clearTimeout(this.saveTimer);
-    if (this.room) return;
+    if (this.room) return void this.sendBursts();
     if (this.loaded() && this.tableId) this.storage.set(this.key(), this.state());
   }
 }
