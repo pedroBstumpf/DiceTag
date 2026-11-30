@@ -281,7 +281,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 
 | # | Feature | Branch | Depende de | Tamanho |
 |---|---|---|---|---|
-| 1 | Poder Final no cartão de rolagem | `feat/poder-final-rolagem` | — | Pequena |
+| 1 | ~~Poder Final no cartão de rolagem~~ **feita** (#32) | `feat/poder-final-rolagem` | — | Pequena |
 | 2 | Avançar e voltar músicas e sons | `feat/avancar-musica` | — | Pequena/média |
 | 3 | Ficha sem envio a cada tecla | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
 | 4 | Jogadores online na mesa | `feat/jogadores-online` | — | Média |
@@ -293,10 +293,10 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 **1. Poder Final no cartão de rolagem.** O Poder Final = modificador da rolagem ajustado pelo resultado + modificador
 de itens (que se soma depois da rolagem). Ajuste do modificador da rolagem (a parte do personagem, `characterModifier`):
 falha crítica → vira negativo · falha → 1 · sucesso parcial → metade · sucesso → igual · sucesso crítico → dobro.
-Mostrar o Poder Final em destaque no cartão do chat (`chat-panel`). Regra pura em `utils/dice.ts` + spec; gravar em
-`RollResult` (opcional, com o servidor calculando na mesa online, `realtime/rolls.ts`) ou calcular na exibição.
-*A confirmar ao começar:* na falha crítica, "negativo" é `−|mod|`? Metade arredonda para baixo? Os itens entram no
-Poder Final mesmo com "Somar itens ao total" desligado? Vale para 3d6 ou só 2d12 (as faixas são do 2d12)?
+Mostrar o Poder Final em destaque no cartão do chat (`chat-panel`).
+*Feita (#32), com as decisões do dono do projeto:* falha crítica = `−|mod|`, nunca abaixo de −2; a metade arredonda
+para cima; os itens só entram com "Somar itens ao total" ligado; só 2d12. Calculado na exibição (`finalPower`), sem
+mudar o servidor. Regra completa no `CLAUDE.md` ("Poder Final").
 
 **2. Avançar e voltar músicas e sons.** Barra de posição (e tempo) em cada faixa do mixer (`sound-list`) para pular
 partes. Local: `audio.currentTime`. Online: comando novo com o valor final (ex.: `seekSound { id, offsetMs }`; o
