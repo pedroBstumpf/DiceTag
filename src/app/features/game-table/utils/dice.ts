@@ -83,6 +83,50 @@ export function characterModifier(roll: Pick<RollResult, 'modifier' | 'itemModif
   return roll.itemsAdded === false ? roll.modifier : roll.modifier - (roll.itemModifier ?? 0);
 }
 
+// --- Poder Final ---------------------------------------------------------------
+
+/** Menor Poder que a falha crítica deixa no modificador da rolagem. */
+export const MIN_CRITICAL_FAILURE_POWER = -2;
+
+/**
+ * Modificador da rolagem (o do personagem, sem os itens) ajustado pelo resultado do 2d12:
+ * falha crítica → negativo, nunca abaixo de −2 · falha → 1 · sucesso parcial → metade,
+ * arredondada para cima · sucesso → igual · sucesso crítico → dobro.
+ */
+export function powerModifier(modifier: number, outcome: RollOutcome): number {
+  let power: number;
+  switch (outcome) {
+    case 'critical-failure':
+      power = Math.max(MIN_CRITICAL_FAILURE_POWER, -Math.abs(modifier));
+      break;
+    case 'failure':
+      power = 1;
+      break;
+    case 'partial':
+      power = Math.ceil(modifier / 2);
+      break;
+    case 'critical-success':
+      power = modifier * 2;
+      break;
+    default:
+      power = modifier;
+  }
+  return power || 0; // sem −0 (aparece como "−0" na tela)
+}
+
+/**
+ * Poder Final de uma rolagem de 2d12: o modificador da rolagem ajustado pelo resultado
+ * (`powerModifier`) + o modificador dos itens, que só conta se entrou no total
+ * ("Somar itens ao total"; rolagens antigas, sem `itemsAdded`, somavam). 3d6 = null.
+ */
+export function finalPower(
+  roll: Pick<RollResult, 'dice' | 'outcome' | 'modifier' | 'itemModifier' | 'itemsAdded'>,
+): number | null {
+  if (roll.dice !== '2d12') return null;
+  const items = roll.itemsAdded === false ? 0 : (roll.itemModifier ?? 0);
+  return powerModifier(characterModifier(roll), roll.outcome) + items;
+}
+
 // --- Tags mágicas: Poder e Mana ------------------------------------------------
 
 /** Poder de uma tag mágica: o escolhido, entre 1 e o nível atual (sem escolha = o nível). */
