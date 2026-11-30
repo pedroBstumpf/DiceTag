@@ -252,6 +252,35 @@ describe('comandos em tempo real', () => {
     b.ws.close();
   });
 
+  it('"digitando": o chat chega a todos; a ficha, só a quem pode abri-la', async () => {
+    const a = await openSocket(port, tableId, gm.cookie);
+    const b = await openSocket(port, tableId, player.cookie);
+    await a.next('welcome');
+    await b.next('welcome');
+    const add = (seq: number, entry: object) => a.ws.send(JSON.stringify({ t: 'cmd', seq, type: 'addEntry', payload: { entry } }));
+    add(1, { id: 'pc', kind: 'character', name: 'Heroína', createdAt: 1, ownerUserId: player.id });
+    add(2, { id: 'goblin', kind: 'npc', name: 'Goblin', createdAt: 2 });
+    await a.next('ack');
+    await a.next('ack');
+
+    // Chat: a todos, com quem digitou
+    b.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing' } }));
+    expect(await a.next('event')).toMatchObject({ event: { kind: 'typing' }, by: player.id });
+
+    // Ficha do NPC do mestre: o jogador não pode abrir, não recebe (só o "digitando" do chat, depois)
+    a.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing', sheetId: 'goblin' } }));
+    a.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing', done: true } }));
+    expect((await b.next('event')).event).toEqual({ kind: 'typing', done: true });
+
+    // Personagem da jogadora: o mestre recebe; ficha de outra pessoa ou inexistente não passa
+    b.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing', sheetId: 'goblin' } }));
+    b.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing', sheetId: 'nao-existe' } }));
+    b.ws.send(JSON.stringify({ t: 'event', event: { kind: 'typing', sheetId: 'pc' } }));
+    expect((await a.next('event')).event).toEqual({ kind: 'typing', sheetId: 'pc' });
+    a.ws.close();
+    b.ws.close();
+  });
+
   it('rolagem no servidor aparece no chat de todos', async () => {
     const a = await openSocket(port, tableId, gm.cookie);
     const b = await openSocket(port, tableId, player.cookie);

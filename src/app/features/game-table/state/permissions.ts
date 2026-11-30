@@ -70,6 +70,22 @@ export function sheetAccess(
 }
 
 /**
+ * Aviso passageiro "fulano está editando esta ficha" (mesa online): só quem pode editar a ficha
+ * avisa, e só quem pode abri-la (a aba Ficha ou o inventário) recebe — o NPC secreto do mestre
+ * não vaza. `sheet` e `placement` como em `sheetAccess`; os dois `Viewer` com `shared`.
+ */
+export function sheetEditNoticeVisible(
+  from: Viewer,
+  to: Viewer,
+  sheet: { entry?: TableEntry; bars: TokenBar[] } | null,
+  placement?: TokenPlacement,
+): boolean {
+  if (!sheetAccess(from, sheet, placement).edit) return false;
+  const access = sheetAccess(to, sheet, placement);
+  return access.sheet || access.inventory;
+}
+
+/**
  * O jogador pode ver este item da lore? Só se ele (pasta) ou alguma pasta acima dele no mundo
  * foi revelada nesta mesa (`revealed`). Itens criados na mesa ficam à vista de todos.
  * O mestre vê tudo. `parentOf` dá a pasta de um item do mundo (null/undefined = raiz).

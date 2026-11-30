@@ -183,6 +183,8 @@ export class RealtimeHub {
       }
       case 'event':
         if (!client.events.take()) return room.send(client, { t: 'error', code: 'rate', message: 'Eventos demais.' });
+        // "Digitando" (chat ou ficha) não é de uma cena: a sala confere quem pode recebê-lo
+        if (msg.event.kind === 'typing') return room.broadcastTyping(msg.event, client);
         // Jogador só envia eventos na cena aberta (é a única que ele vê)
         if (client.role !== 'gm' && msg.event.sceneId !== room.snapshot.state.activeSceneId) return;
         return room.broadcastEvent(msg.event, client);

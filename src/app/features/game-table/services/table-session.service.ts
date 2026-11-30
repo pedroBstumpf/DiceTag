@@ -66,6 +66,7 @@ import {
   withPowers,
 } from '../utils/dice';
 import { inventoryRow, itemTagId, itemTagLevel, quantityOf } from '../utils/inventory';
+import { TYPING_SHOW_MS, canNotifyTyping } from '../utils/typing';
 import { SheetData, SheetStore } from '../../../core/services/sheet-store';
 import { FxDrawing, buildFx, seededRandom } from '../utils/effects';
 import { decodeMask, nextExplored } from '../utils/fog-memory';
@@ -197,6 +198,8 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 /** Intervalo mínimo entre envios de uma rajada (arrastar, WASD, memória da névoa) na mesa online. */
 const BURST_MS = 100;
+/** Lugar do aviso "digitando" do chat (os das fichas usam o id da ficha). */
+const CHAT_TYPING = '#chat';
 /** Digitação na ficha (mesa online): envia depois desta pausa sem teclas… */
 const TYPING_PAUSE_MS = 800;
 /** …ou, digitando sem parar, a cada este tempo (os outros não ficam muito tempo sem ver). */
@@ -315,6 +318,12 @@ export class TableSessionService extends SheetStore {
     const me = this.me();
     return [{ userId: me?.id ?? 'local', name: me?.name ?? 'Você', role: this.role() }];
   });
+  /** Avisos "digitando" recebidos e ainda na tela: chave `lugar|conta` → onde (chat ou id da ficha) e quem. */
+  private readonly typingMarks = signal<ReadonlyMap<string, { target: string; userId: string }>>(new Map());
+  /** Quando cada aviso recebido some sozinho (renovado a cada aviso novo da mesma pessoa). */
+  private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Último aviso enviado por esta tela, por lugar (ritmo de `canNotifyTyping`). */
+  private readonly typingSent = new Map<string, number>();
   /**
    * Habilidades dos NPCs-referência: moram no NPC do mundo e aparecem aqui como ações
    * do NPC (valem em todas as mesas do mundo).
@@ -800,7 +809,73 @@ export class TableSessionService extends SheetStore {
   /** Envia uma mensagem de texto em nome da conta atual. */
   sendChat(text: string): void {
     const trimmed = text.trim();
-    if (trimmed) this.pushChat({ author: this.userName(), text: trimmed });
+    if (!trimmed) return;
+    this.pushChat({ author: this.userName(), text: trimmed });
+    // Quem viu "digitando" tira o aviso na hora (a mensagem chegou)
+    if (this.room && this.typingSent.delete(CHAT_TYPING)) this.room.sendEvent({ kind: 'typing', done: true });
+  }
+
+  // --- Aviso "digitando" (mesa online) ---------------------------------------
+
+  /**
+   * Esta conta está digitando no chat (sem `sheetId`) ou editando uma ficha: avisa os outros,
+   * no máximo a cada `TYPING_NOTICE_MS` por lugar. Passageiro: não é gravado. Mesa local: nada.
+   */
+  notifyTyping(sheetId?: string): void {
+    if (!this.room) return;
+    const target = sheetId ?? CHAT_TYPING;
+    const now = Date.now();
+    if (!canNotifyTyping(this.typingSent.get(target), now)) return;
+    this.typingSent.set(target, now);
+    this.room.sendEvent({ kind: 'typing', ...(sheetId !== undefined && { sheetId }) });
+  }
+
+  /** Nomes de quem está digitando no chat agora (sem você). */
+  chatTypists(): string[] {
+    return this.typistsIn(CHAT_TYPING);
+  }
+
+  /** Nomes de quem está editando a ficha agora (sem você): o aviso no topo da ficha. */
+  override editorsOf(id: string): string[] {
+    return this.typistsIn(id);
+  }
+
+  private typistsIn(target: string): string[] {
+    const me = this.accountId();
+    const names = new Map(this.people().map((p) => [p.userId, p.name]));
+    return [...this.typingMarks().values()]
+      .filter((m) => m.target === target && m.userId !== me)
+      .map((m) => names.get(m.userId) ?? 'Alguém');
+  }
+
+  /** Aviso recebido: fica na tela por `TYPING_SHOW_MS` (renovado a cada aviso) ou sai na hora (`done`). */
+  private markTyping(userId: string, target: string, done: boolean): void {
+    const key = `${target}|${userId}`;
+    clearTimeout(this.typingTimers.get(key));
+    if (done) {
+      this.unmarkTyping(key);
+      return;
+    }
+    if (!this.typingMarks().has(key)) this.typingMarks.update((marks) => new Map(marks).set(key, { target, userId }));
+    this.typingTimers.set(key, setTimeout(() => this.unmarkTyping(key), TYPING_SHOW_MS));
+  }
+
+  private unmarkTyping(key: string): void {
+    this.typingTimers.delete(key);
+    this.typingMarks.update((marks) => {
+      if (!marks.has(key)) return marks;
+      const next = new Map(marks);
+      next.delete(key);
+      return next;
+    });
+  }
+
+  /** Saiu da sala: esquece os avisos (recebidos e enviados). */
+  private clearTyping(): void {
+    for (const timer of this.typingTimers.values()) clearTimeout(timer);
+    this.typingTimers.clear();
+    this.typingSent.clear();
+    this.typingMarks.set(new Map());
   }
 
   clearChat(): void {
@@ -1032,6 +1107,7 @@ export class TableSessionService extends SheetStore {
     this.files = this.localFiles;
     this.online.set(null);
     this.presence.set([]);
+    this.clearTyping();
     this.serverVision.set(null);
     this.roomStatus.set('offline');
   }
@@ -1073,13 +1149,20 @@ export class TableSessionService extends SheetStore {
         this.presence.set(message.people);
         return;
       case 'event':
-        this.onRoomEvent(message.event);
+        this.onRoomEvent(message.event, message.by);
         return;
     }
   }
 
-  /** Ping ou efeito de outra pessoa: aparece aqui se for a cena aberta (efeito: na camada em foco). */
-  private onRoomEvent(event: RoomEvent): void {
+  /**
+   * Evento de outra pessoa (`by`): "digitando" (chat ou ficha) ou ping/efeito, que aparece se for
+   * a cena aberta (efeito: na camada em foco).
+   */
+  private onRoomEvent(event: RoomEvent, by: string): void {
+    if (event.kind === 'typing') {
+      this.markTyping(by, event.sheetId ?? CHAT_TYPING, !!event.done);
+      return;
+    }
     if (event.sceneId !== this.activeSceneId()) return;
     if (event.kind === 'ping') {
       this.remotePing.set({ x: event.x, y: event.y });
@@ -1520,6 +1603,7 @@ export class TableSessionService extends SheetStore {
 
   /** Altera campos da ficha (NPC-referência: a ficha base no bestiário; token: a cópia dele). */
   updateSheet(id: string, patch: Partial<CharacterSheet>): void {
+    this.notifyTyping(id);
     const placementId = tokenSheetPlacement(id);
     if (placementId) {
       // Token com cópia própria: só os campos alterados (patchSheet). Token antigo, que ainda usa a
@@ -1542,6 +1626,7 @@ export class TableSessionService extends SheetStore {
   }
 
   updateStatus(id: string, patch: { bars?: TokenBar[]; tags?: TokenTag[] }): void {
+    this.notifyTyping(id);
     const placementId = tokenSheetPlacement(id);
     if (!placementId) return void this.updateEntryToken(id, patch);
     // Token de NPC: barras e etiquetas são só dele

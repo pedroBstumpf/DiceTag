@@ -225,6 +225,7 @@ src/
             │   ├── selection.ts        # seleção de vários tokens (principal, Shift, caixa, formação) + spec
             │   ├── race.ts             # raça/sub-raça na ficha: rótulos e modificadores de status (aplicar/desfazer) + spec
             │   ├── dice.ts             # rolagem 2d12/3d6, faixas de resultado, effectiveModifier (fixo + níveis das tags ligadas) + spec
+            │   ├── typing.ts           # aviso "digitando": ritmo (canNotifyTyping) e texto (typingText) + spec
             │   └── effects.ts          # buildFx: os 20 efeitos descritos como dados (partes SVG + animações)
             └── components/
                 ├── map-stage/          # ORQUESTRADOR do mapa: zoom, pan, tela↔mundo, roteamento por ferramenta, WASD
@@ -622,6 +623,14 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   Na tela, `OnlinePlayers` (`components/online-players`):
   cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
   escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7).
+- **Aviso "digitando" / "editando esta ficha":** evento passageiro da sala `{ kind: 'typing', sheetId?, done? }` (sem
+  `sheetId` = chat; `done` = mandou a mensagem). `session.notifyTyping(sheetId?)` envia no máximo a cada
+  `TYPING_NOTICE_MS` = 2 s por lugar (chat: `(input)` do campo; ficha: todo `updateSheet`/`updateStatus`); quem recebe
+  mostra por `TYPING_SHOW_MS` = 4 s, renovado a cada aviso (`markTyping`). Regras e texto em `utils/typing.ts` + spec
+  ("Ana e Bruno estão digitando…"). O servidor (`Room.broadcastTyping`) nunca devolve à mesma conta e, na ficha, só
+  repassa se quem avisa a edita e a quem pode abri-la (`sheetEditNoticeVisible` em `state/permissions.ts` + spec): o NPC
+  secreto do mestre não vaza. Na tela: linha fixa acima do campo do chat (`session.chatTypists`) e, na ficha, a ponta
+  direita da barra de abas (`SheetStore.editorsOf`, vazio fora da mesa online). Não é gravado.
 - **Rolagens no servidor:** `useAction` devolve `RollSent` e `quickRoll` devolve `null`; o resultado chega no chat e em
   `session.serverRoll` (aviso da página). O servidor soma temas e itens equipados (`equippedTagLevels`), gasta a Mana e
   treina os estudos (`realtime/rolls.ts`). O "Rolar" envia o que foi escolhido (`RollConfig` com os ids); só o modificador

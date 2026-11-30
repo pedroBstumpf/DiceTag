@@ -23,6 +23,7 @@ export {
   controlsNpc,
   ownsCharacter,
   sheetAccess,
+  sheetEditNoticeVisible,
   wallsBlockMovement,
   type Viewer,
 } from '../../../src/app/features/game-table/state/permissions';

@@ -51,6 +51,14 @@ export abstract class SheetStore {
   /** Barras e etiquetas do token da ficha (as barras de status são sempre mantidas). */
   abstract updateStatus(id: string, patch: { bars?: TokenBar[]; tags?: Tag[] }): void;
 
+  /**
+   * Nomes de outras pessoas editando a ficha `id` agora (aviso "editando esta ficha"). Só a mesa
+   * online tem várias pessoas: aqui, ninguém. Lê signals: use no template ou em computed.
+   */
+  editorsOf(_id: string): string[] {
+    return [];
+  }
+
   // --- Inventário (cópias dos itens por ficha) -----------------------------
 
   /** Itens do inventário da ficha. */
