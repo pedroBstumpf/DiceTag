@@ -5,6 +5,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ROLL_OUTCOMES, RollOutcome, RollResult } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
 import { characterModifier, finalPower, formatModifier, powerModifier } from '../../utils/dice';
+import { typingText } from '../../utils/typing';
 
 /** Como cada resultado do 2d12 muda o modificador no Poder Final (dica do cartão). */
 const POWER_RULES: Partial<Record<RollOutcome, string>> = {
@@ -107,6 +108,11 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
       }
     </div>
 
+    <!-- Quem está digitando (mesa online): linha de altura fixa, para o chat não pular quando o aviso aparece -->
+    @if (session.online()) {
+      <p class="h-5 shrink-0 truncate px-3 text-[11px] italic leading-5 text-slate-400" aria-live="polite">{{ typingText() }}</p>
+    }
+
     <!-- Escrever -->
     <footer class="flex shrink-0 items-end gap-1 border-t border-white/5 p-2">
       @if (session.role() === 'gm' && session.chat().length) {
@@ -120,6 +126,7 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
         class="max-h-28 min-h-9 min-w-0 flex-1 resize-none rounded-lg bg-ink-950/70 px-3 py-2 text-sm text-slate-100 outline-none ring-1 ring-white/5 placeholder:text-slate-500 focus:ring-astral-400/50"
         [placeholder]="session.role() === 'gm' ? 'Mensagem como Mestre…' : 'Mensagem…'"
         (keydown.enter)="onEnter($event, input)"
+        (input)="session.notifyTyping()"
       ></textarea>
       <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-astral-300 hover:bg-astral-500/15" matTooltip="Enviar (Enter)" (click)="send(input)">
         <mat-icon class="!text-[20px]">send</mat-icon>
@@ -137,6 +144,11 @@ export class ChatPanel {
       this.session.chat().length;
       untracked(() => requestAnimationFrame(() => this.scrollToEnd()));
     });
+  }
+
+  /** "Ana está digitando…" (vazio = ninguém; você não aparece). */
+  typingText(): string {
+    return typingText(this.session.chatTypists(), 'digitando');
   }
 
   /** Enter envia; Shift+Enter quebra a linha. */

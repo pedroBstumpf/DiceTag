@@ -1,11 +1,25 @@
 import type { WebSocket } from 'ws';
-import { applyCommand, nextExplored, normalizeState, type TableCommand, type TableRole, type TableState, type Viewer } from '../domain';
+import {
+  applyCommand,
+  findPlacement,
+  nextExplored,
+  normalizeState,
+  sheetEditNoticeVisible,
+  tokenSheetPlacement,
+  type TableCommand,
+  type TableEntry,
+  type TableRole,
+  type TableState,
+  type TokenBar,
+  type TokenPlacement,
+  type Viewer,
+} from '../domain';
 import type { TokenBucket } from '../lib/limiter';
 import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rules';
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
 import { eventVisibleTo, playerVision, projectState } from './projection';
-import type { ServerMessage, TableEvent } from './protocol';
+import type { SceneEvent, ServerMessage, TypingEvent } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -46,6 +60,11 @@ const WORLD_NOTICE_MS = 1500;
 const EXPLORE_MS = 200;
 /** Autor dos comandos que a própria sala aplica (memória da névoa). */
 const ROOM_AUTHOR = 'servidor';
+
+/** A conta da conexão nas regras de acesso, com várias contas na mesa (`shared`). */
+function sharedViewer(c: Client): Viewer {
+  return { role: c.role, userId: c.userId, shared: true };
+}
 
 export interface RoomStore {
   load(tableId: string): { state: unknown; version: number } | null;
@@ -214,11 +233,37 @@ export class Room {
   }
 
   /** Evento efêmero (ping, efeito): repassado só a quem pode vê-lo. */
-  broadcastEvent(event: TableEvent, from: Client): void {
+  broadcastEvent(event: SceneEvent, from: Client): void {
     const message: ServerMessage = { t: 'event', event, by: from.userId };
     for (const c of this.clients) {
       if (c !== from && eventVisibleTo(event, c, c.role === 'gm' ? null : this.playerScene())) this.send(c, message);
     }
+  }
+
+  /**
+   * Aviso passageiro "digitando": no chat, a todos; numa ficha, só se quem avisa pode editá-la e
+   * só a quem pode abri-la (`sheetEditNoticeVisible`: o NPC secreto do mestre não vaza). Nunca
+   * volta para a mesma conta (outras abas dela).
+   */
+  broadcastTyping(event: TypingEvent, from: Client): void {
+    const subject = event.sheetId === undefined ? null : this.sheetSubject(event.sheetId);
+    if (event.sheetId !== undefined && !subject) return;
+    const message: ServerMessage = { t: 'event', event, by: from.userId };
+    for (const c of this.clients) {
+      if (c.userId === from.userId) continue;
+      if (subject && !sheetEditNoticeVisible(sharedViewer(from), sharedViewer(c), subject.sheet, subject.placement)) continue;
+      this.send(c, message);
+    }
+  }
+
+  /** Entrada, token e barras da ficha `sheetId` (id da entrada ou `npc:<id do token>`), para as regras de acesso. */
+  private sheetSubject(sheetId: string): { sheet: { entry: TableEntry; bars: TokenBar[] }; placement?: TokenPlacement } | null {
+    const placementId = tokenSheetPlacement(sheetId);
+    const placement = placementId ? findPlacement(this.state.scenes, placementId) : undefined;
+    if (placementId && !placement) return null;
+    const entry = this.state.entries.find((e) => e.id === (placement ? placement.entryId : sheetId));
+    if (entry?.kind !== 'character' && entry?.kind !== 'npc') return null;
+    return { sheet: { entry, bars: placement?.bars ?? this.world.tokenOf(entry).bars }, placement };
   }
 
   /** Quem está na sala agora vai a todos (alguém entrou ou saiu). */

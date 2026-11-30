@@ -10,6 +10,7 @@ import {
   controlsNpc,
   ownsCharacter,
   sheetAccess,
+  sheetEditNoticeVisible,
 } from './permissions';
 
 const gm: Viewer = { role: 'gm', userId: 'mestre' };
@@ -118,6 +119,30 @@ describe('permissões: lore e itens da mesa', () => {
 
     it('na mesa local os personagens continuam livres', () => {
       expect(canEdit(other, { role: 'player', userId: 'u1' })).toBe(true);
+    });
+
+    describe('aviso "editando esta ficha"', () => {
+      const u2 = { role: 'player' as const, userId: 'u2', shared: true };
+      const master = { ...gm, shared: true };
+      const npc = { id: 'n', kind: 'npc' as const, name: 'Goblin', createdAt: 0 };
+
+      it('quem edita avisa a quem pode abrir a ficha', () => {
+        expect(sheetEditNoticeVisible(shared, master, { entry: own, bars: [] })).toBe(true);
+        expect(sheetEditNoticeVisible(shared, u2, { entry: own, bars: [] })).toBe(true); // só leitura também vê
+        expect(sheetEditNoticeVisible(master, shared, { entry: own, bars: [] })).toBe(true);
+      });
+
+      it('quem não edita a ficha não avisa', () => {
+        expect(sheetEditNoticeVisible(u2, master, { entry: own, bars: [] })).toBe(false);
+        expect(sheetEditNoticeVisible(shared, master, null)).toBe(false);
+      });
+
+      it('NPC do mestre: o jogador só recebe se o token liberou a ficha ou o inventário', () => {
+        expect(sheetEditNoticeVisible(master, shared, { entry: npc, bars: alive })).toBe(false);
+        const token = { id: 't', entryId: 'n', x: 0, y: 0 };
+        expect(sheetEditNoticeVisible(master, shared, { entry: npc, bars: alive }, token)).toBe(false);
+        expect(sheetEditNoticeVisible(master, shared, { entry: npc, bars: alive }, { ...token, sheetPublic: true })).toBe(true);
+      });
     });
   });
 });

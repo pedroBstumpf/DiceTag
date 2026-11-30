@@ -18,6 +18,14 @@
         }
       </button>
     }
+    <!-- Mesa online: outra pessoa mexendo nesta ficha agora (na barra das abas: não empurra o conteúdo) -->
+    @let editors = store.editorsOf(sheetId());
+    @if (editors.length) {
+      <span class="ml-auto flex min-w-0 shrink items-center gap-1 self-center pb-1 pl-2 text-[11px] italic text-slate-300 animate-fade-in" aria-live="polite">
+        <mat-icon class="!size-4 shrink-0 !text-[16px] text-astral-300">edit_note</mat-icon>
+        <span class="truncate">{{ editingText(editors) }}</span>
+      </span>
+    }
   </nav>
 
   @if (!canEdit()) {

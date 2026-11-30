@@ -22,7 +22,7 @@ import {
   type WorldItem,
 } from '../domain';
 import { canEditEntry } from './command-rules';
-import type { TableEvent } from './protocol';
+import type { SceneEvent } from './protocol';
 import type { PlayerScene } from './vision';
 
 /**
@@ -63,7 +63,7 @@ export function playerVision(viewer: Viewer, view: PlayerScene | null): PlayerSc
  * névoa, efeitos que começam ou terminam numa área visível da camada dele. Pings sempre: são um
  * aviso intencional de quem marcou.
  */
-export function eventVisibleTo(event: TableEvent, viewer: Viewer, view: PlayerScene | null): boolean {
+export function eventVisibleTo(event: SceneEvent, viewer: Viewer, view: PlayerScene | null): boolean {
   if (viewer.role === 'gm') return true;
   if (!view || event.sceneId !== view.scene.id) return false;
   if (event.kind === 'ping') return true;

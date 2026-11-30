@@ -285,7 +285,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | 2 | ~~Avançar e voltar músicas e sons~~ **feita** (#34) | `feat/avancar-musica` | — | Pequena/média |
 | 3 | ~~Ficha sem envio a cada tecla~~ **feita** | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
 | 4 | ~~Jogadores online na mesa~~ **feita** | `feat/jogadores-online` | — | Média |
-| 5 | "Fulano está digitando / editando esta ficha" | `feat/aviso-digitando` | 4 | Média |
+| 5 | ~~"Fulano está digitando / editando esta ficha"~~ **feita** | `feat/aviso-digitando` | 4 | Média |
 | 6 | Ficha de guilda | `feat/ficha-guilda` | explicação do dono | Média/grande |
 | 7 | Câmera e voz na mesa | `feat/camera-e-voz` | 4 | Grande |
 | 8 | Modo Streamer | `feat/modo-streamer` | 4, 7 | Grande |
@@ -323,6 +323,8 @@ ou na mesa local), porque ali também vai ficar a própria câmera. Detalhes no 
 ficha". Evento passageiro pela sala (`sendEvent`, sem gravar), enviado no máximo a cada ~2 s enquanto a pessoa digita
 e que some sozinho depois de ~4 s sem novo aviso. O da ficha só vai para quem pode abrir aquela ficha (regra em
 `state/permissions.ts`, reaplicada no servidor). Nome vem da lista do item 4.
+*Feita:* como planejado, com o aviso do chat numa linha fixa acima do campo e o da ficha na barra de abas (não empurra
+o conteúdo). Mandar a mensagem tira o "digitando" na hora. Detalhes no `CLAUDE.md` ("Aviso digitando").
 
 **6. Ficha de guilda.** Terceiro tipo de ficha, além de personagem e NPC. **Aguardando a explicação do dono do projeto**
 de como ela deve ser antes de qualquer spec. Campo novo em fichas exige esquema no servidor (`SHEET_SCHEMA_IS_COMPLETE`).

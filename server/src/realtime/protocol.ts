@@ -10,7 +10,7 @@ import type { PresencePerson } from './presence';
  * Cliente → servidor
  * - `cmd`   { seq, type, payload }  comando da mesa (o servidor valida, aplica e repassa);
  * - `roll`  { seq, sheetId?, roll, label, icon, studies? }  rolagem feita NO SERVIDOR;
- * - `event` { event }  evento efêmero (ping, efeito): repassado, não salvo;
+ * - `event` { event }  evento efêmero (ping, efeito, "digitando"): repassado, não salvo;
  * - `sync`  {}  pede o estado completo de novo.
  *
  * Servidor → cliente
@@ -50,6 +50,8 @@ const eventSchema = z.discriminatedUnion('kind', [
       level: z.int().min(0).max(10).optional(),
     }),
   }),
+  // "Fulano está digitando" (sem sheetId: no chat) ou "está editando esta ficha"; done = mandou a mensagem
+  z.strictObject({ kind: z.literal('typing'), sheetId: z.string().max(80).optional(), done: z.boolean().optional() }),
 ]);
 
 export const clientMessage = z.discriminatedUnion('t', [
@@ -69,6 +71,10 @@ export const clientMessage = z.discriminatedUnion('t', [
 
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type TableEvent = z.infer<typeof eventSchema>;
+/** Evento do mapa (ping, efeito): sempre de uma cena. */
+export type SceneEvent = Exclude<TableEvent, { kind: 'typing' }>;
+/** Aviso de digitação (chat ou ficha): sem cena, repassado por `Room.broadcastTyping`. */
+export type TypingEvent = Extract<TableEvent, { kind: 'typing' }>;
 
 export type ServerMessage =
   | {

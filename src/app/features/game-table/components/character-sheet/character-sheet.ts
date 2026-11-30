@@ -38,6 +38,7 @@ import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
 import { formatRoll } from '../../utils/dice';
 import { inventoryRow } from '../../utils/inventory';
 import { applyRace, raceKey } from '../../utils/race';
+import { typingText } from '../../utils/typing';
 import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory';
 import { SheetNotes } from '../sheet-notes/sheet-notes';
 
@@ -494,5 +495,10 @@ export class CharacterSheetView {
   formula(action: TableEntry): string {
     if (this.worldAbilities() || !this.session) return formatRoll(action.roll ?? DEFAULT_ROLL);
     return this.session.formulaOf(action, this.sheetId());
+  }
+
+  /** "Ana está editando esta ficha…" (mesa online; `editors` = outras pessoas, de `store.editorsOf`). */
+  editingText(editors: string[]): string {
+    return typingText(editors, 'editando esta ficha');
   }
 }

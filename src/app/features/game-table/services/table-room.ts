@@ -33,7 +33,9 @@ export type RoomMessage =
 /** Evento efêmero: repassado a quem pode vê-lo, sem ser gravado (espelho de `eventSchema` do servidor). */
 export type RoomEvent =
   | { kind: 'ping'; sceneId: string; x: number; y: number }
-  | { kind: 'fx'; sceneId: string; fx: { kind: FxKind; color: string; from: Point; to: Point; seed: number; scale: number; level?: number } };
+  | { kind: 'fx'; sceneId: string; fx: { kind: FxKind; color: string; from: Point; to: Point; seed: number; scale: number; level?: number } }
+  /** "Fulano está digitando" (sem `sheetId`: no chat) ou "editando esta ficha"; `done`: mandou a mensagem. */
+  | { kind: 'typing'; sheetId?: string; done?: boolean };
 
 /** Pedido de rolagem: o servidor sorteia, recalcula as tags com a ficha atual e grava no chat. */
 export interface RoomRoll {
