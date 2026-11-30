@@ -3,6 +3,7 @@ import { applyCommand, nextExplored, normalizeState, type TableCommand, type Tab
 import type { TokenBucket } from '../lib/limiter';
 import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rules';
 import { COMMAND_SCHEMAS } from './command-schemas';
+import { presenceOf } from './presence';
 import { eventVisibleTo, playerVision, projectState } from './projection';
 import type { ServerMessage, TableEvent } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
@@ -218,6 +219,12 @@ export class Room {
     for (const c of this.clients) {
       if (c !== from && eventVisibleTo(event, c, c.role === 'gm' ? null : this.playerScene())) this.send(c, message);
     }
+  }
+
+  /** Quem está na sala agora vai a todos (alguém entrou ou saiu). */
+  broadcastPresence(): void {
+    const message: ServerMessage = { t: 'presence', people: presenceOf(this.clients) };
+    for (const c of this.clients) this.send(c, message);
   }
 
   // --- Envio ---------------------------------------------------------------------

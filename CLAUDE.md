@@ -238,6 +238,7 @@ src/
                 ├── chat-panel/         # aba Chat: mensagens e cartões de rolagem
                 ├── sound-list/         # aba Sons: mixer
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
+                ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis)
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
                 ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Habilidades)
@@ -613,6 +614,14 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   `lighter` = mistura exata, sem piscar); quadros a menos de 50 ms um do outro (arrasto desta tela) trocam na hora.
 - **Papel da conta:** `welcome.you.role`; `setRole` não faz nada online e a barra de ações mostra só o rótulo. A conta
   usada nas regras (`viewer`, chat, dono de personagem/item/efeito) é `me` = a do servidor.
+- **Quem está na mesa:** mensagem `presence { people }` (conta, nome, papel; uma linha por conta, mestre primeiro e
+  depois por nome: `presenceOf` em `server/src/realtime/presence.ts` + teste), enviada a todos por `Room.broadcastPresence`
+  quando alguém entra ou sai (o `RealtimeHub.presence` do Painel do Mestre conta pela mesma função). Na sessão,
+  `session.presence` (a lista do servidor) e `session.people` (o que os cards mostram: **sempre com você**, mesmo
+  sozinho; até a lista chegar, só você; na mesa local, só você, com o papel da barra de ações).
+  Na tela, `OnlinePlayers` (`components/online-players`):
+  cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
+  escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7).
 - **Rolagens no servidor:** `useAction` devolve `RollSent` e `quickRoll` devolve `null`; o resultado chega no chat e em
   `session.serverRoll` (aviso da página). O servidor soma temas e itens equipados (`equippedTagLevels`), gasta a Mana e
   treina os estudos (`realtime/rolls.ts`). O "Rolar" envia o que foi escolhido (`RollConfig` com os ids); só o modificador

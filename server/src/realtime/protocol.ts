@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Point, TableRole, TableState } from '../domain';
 import { idSchema as id } from '../lib/ids';
 import { COMMAND_TYPES, fxKindSchema, rollConfig } from './command-schemas';
+import type { PresencePerson } from './presence';
 
 /**
  * Protocolo da sala da mesa (WebSocket em `/ws/tables/:id`). Mensagens JSON com o campo `t`.
@@ -20,6 +21,7 @@ import { COMMAND_TYPES, fxKindSchema, rollConfig } from './command-schemas';
  * - `state`   { version, state, vision }  estado projetado (jogadores, quando a visão deles muda; ou após `sync`);
  * - `event`   { event, by }  evento efêmero de outra pessoa (só se ela pode vê-lo);
  * - `world`   {}  o Worldbuild da mesa mudou: o jogador busca de novo o que pode ver (`/tables/:id/lore`);
+ * - `presence` { people }  quem está na sala (conta, nome, papel), a todos, quando alguém entra ou sai;
  * - `error`   { code, message }  mensagem inválida, limite de taxa…
  *
  * `vision`: polígonos de visão da cena aberta, calculados pelo servidor (jogador com névoa; null
@@ -83,6 +85,7 @@ export type ServerMessage =
   | { t: 'state'; version: number; state: TableState; vision: Point[][] | null }
   | { t: 'event'; event: TableEvent; by: string }
   | { t: 'world' }
+  | { t: 'presence'; people: PresencePerson[] }
   | { t: 'error'; code: string; message: string };
 
 /** Códigos de fechamento próprios (4000–4999 são livres para a aplicação). */
