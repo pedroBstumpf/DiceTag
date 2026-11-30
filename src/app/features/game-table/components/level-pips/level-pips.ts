@@ -7,6 +7,8 @@ import { SHEET_MAX_LEVEL } from '../../../../core/models/table-session.model';
  * `negative` (defeitos): os mesmos losangos, em vermelho, valendo -1 a -6.
  * `reverse`: o primeiro losango fica à direita e o número à esquerda (ex.: abandono do objetivo,
  * que cresce do centro para a esquerda); o número aparece sem sinal.
+ * `step`: quanto vale cada losango no número exibido (guilda: 2, de 2 a 12). O valor emitido e o
+ * `value` recebido continuam em losangos (1 a 6).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,7 +17,7 @@ import { SHEET_MAX_LEVEL } from '../../../../core/models/table-session.model';
   template: `
     @if (reverse()) {
       <span class="mr-1 w-5 text-center text-xs font-semibold tabular-nums" [class]="negative() ? 'text-red-300' : 'text-star-300'">
-        {{ size() }}
+        {{ size() * step() }}
       </span>
     }
     @for (n of levels(); track n) {
@@ -24,8 +26,8 @@ import { SHEET_MAX_LEVEL } from '../../../../core/models/table-session.model';
         role="radio"
         class="grid size-5 place-items-center"
         [attr.aria-checked]="n === size()"
-        [attr.aria-label]="'Nível ' + signed(n)"
-        [title]="'Nível ' + signed(n)"
+        [attr.aria-label]="'Nível ' + shown(n)"
+        [title]="'Nível ' + shown(n)"
         (click)="picked.emit(signed(n))"
       >
         <span class="size-2.5 rotate-45 transition-colors" [class]="pipClass(n)"></span>
@@ -33,7 +35,7 @@ import { SHEET_MAX_LEVEL } from '../../../../core/models/table-session.model';
     }
     @if (!reverse()) {
       <span class="ml-1 w-5 text-center text-xs font-semibold tabular-nums" [class]="negative() ? 'text-red-300' : 'text-star-300'">
-        {{ value() }}
+        {{ value() * step() }}
       </span>
     }
   `,
@@ -47,6 +49,8 @@ export class LevelPips {
   readonly label = input('Nível');
   /** Losangos da direita para a esquerda, com o número à esquerda. */
   readonly reverse = input(false);
+  /** Quanto vale cada losango no número exibido (padrão 1). */
+  readonly step = input(1);
   readonly picked = output<number>();
 
   readonly levels = computed(() => {
@@ -59,6 +63,11 @@ export class LevelPips {
   /** Valor do losango n com o sinal do modo. */
   signed(n: number): number {
     return this.negative() ? -n : n;
+  }
+
+  /** Valor exibido do losango n (com o sinal e o `step`). */
+  shown(n: number): number {
+    return this.signed(n) * this.step();
   }
 
   pipClass(n: number): string {

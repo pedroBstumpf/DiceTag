@@ -33,6 +33,14 @@ const OUTCOME_GUIDE: Record<DiceKind, { outcome: RollOutcome; range: string }[]>
     { outcome: 'neutral', range: '10–12' },
     { outcome: 'good-luck', range: '13+' },
   ],
+  // Guilda (não tem ações; fica pela completude do tipo): as faixas do 2d12 em dobro
+  '4d12': [
+    { outcome: 'critical-failure', range: '< 0' },
+    { outcome: 'failure', range: '0–23' },
+    { outcome: 'partial', range: '24–35' },
+    { outcome: 'success', range: '36–47' },
+    { outcome: 'critical-success', range: '48+' },
+  ],
 };
 
 /**

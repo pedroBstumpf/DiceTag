@@ -8,6 +8,7 @@ import {
   canEditTableItem,
   canSeeLoreItem,
   controlsNpc,
+  isGuildMember,
   ownsCharacter,
   sheetAccess,
   sheetEditNoticeVisible,
@@ -34,6 +35,21 @@ describe('permissões: fichas', () => {
     expect(canEdit(npc, bia)).toBe(false);
     expect(controlsNpc(npc, bia)).toBe(false);
     expect(canEdit(entry('character', { ownerUserId: 'ana' }), bia)).toBe(true);
+  });
+
+  it('guilda: mestre e membros editam e veem tudo; os outros, nada (mesa local: qualquer um)', () => {
+    const guild = entry('guild', { memberUserIds: ['ana'] });
+    const online = (v: Viewer): Viewer => ({ ...v, shared: true });
+    expect(isGuildMember(guild, ana)).toBe(true);
+    expect(isGuildMember(guild, bia)).toBe(false);
+    expect(canEdit(guild, online(gm))).toBe(true);
+    expect(canEdit(guild, online(ana))).toBe(true);
+    expect(canEdit(guild, online(bia))).toBe(false);
+    expect(canEdit(guild, bia)).toBe(true);
+    expect(sheetAccess(online(ana), { entry: guild, bars: [] })).toEqual(FULL_ACCESS);
+    expect(sheetAccess(online(bia), { entry: guild, bars: [] })).toEqual(NO_ACCESS);
+    expect(sheetEditNoticeVisible(online(ana), online(bia), { entry: guild, bars: [] })).toBe(false);
+    expect(sheetEditNoticeVisible(online(ana), online(gm), { entry: guild, bars: [] })).toBe(true);
   });
 
   it('personagem sem dono é de qualquer conta', () => {

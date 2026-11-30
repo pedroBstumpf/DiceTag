@@ -1,3 +1,4 @@
+import { normalizeGuild } from '../../../core/models/guild.model';
 import { CharacterSheet, InventoryEntry, TableEntry, TableState, TokenPlacement, normalizeSheet } from '../../../core/models/table-session.model';
 import { addOne, quantityOf, takeOne, unitOf } from '../utils/inventory';
 import { addDrop, findDrop, removeDrop } from './drops';
@@ -13,14 +14,18 @@ import { findPlacement, mapPlacement, tokenSheetPlacement } from './helpers';
  * servidor). Aqui só valem os limites do próprio dado: sem unidade ou sem Eiros, o estado não muda.
  */
 
+/** O que todo dono de inventário tem (ficha de personagem/NPC ou guilda). */
+export type InventoryOwner = Pick<CharacterSheet, 'inventory' | 'eiros'>;
+
 /** Onde mora um inventário dentro do estado da mesa. */
 export interface InventoryHolder {
   /** Ficha dona das permissões. */
   entry: TableEntry;
   /** Token de NPC, quando a ficha é a cópia dele. */
   placement?: TokenPlacement;
-  sheet: CharacterSheet;
-  /** NPC mantém a linha mesmo em 0 (loja esgotada); personagem perde a linha ao zerar. */
+  /** A ficha (ou a guilda) inteira: gravar é `{ ...sheet, inventory }`. */
+  sheet: InventoryOwner;
+  /** NPC mantém a linha mesmo em 0 (loja esgotada); personagem e guilda perdem a linha ao zerar. */
   keepEmpty: boolean;
 }
 
@@ -29,6 +34,8 @@ export interface InventoryHolder {
  * mesa: ficha inexistente ou NPC-referência, cuja ficha base mora no Worldbuild.
  */
 export function inventoryHolder(state: TableState, sheetId: string): InventoryHolder | null {
+  const guild = state.entries.find((e) => e.id === sheetId && e.kind === 'guild');
+  if (guild) return { entry: guild, sheet: normalizeGuild(guild.guild), keepEmpty: false };
   const placementId = tokenSheetPlacement(sheetId);
   if (placementId) {
     const placement = findPlacement(state.scenes, placementId);
@@ -41,11 +48,17 @@ export function inventoryHolder(state: TableState, sheetId: string): InventoryHo
   return { entry, sheet: normalizeSheet(entry.sheet), keepEmpty: entry.kind === 'npc' };
 }
 
-/** Grava a ficha no lugar dela (só a entrada ou o token muda de referência). */
-function writeSheet(state: TableState, sheetId: string, sheet: CharacterSheet): TableState {
+/** Grava a ficha (ou a guilda) no lugar dela (só a entrada ou o token muda de referência). */
+function writeSheet(state: TableState, sheetId: string, sheet: InventoryOwner): TableState {
   const placementId = tokenSheetPlacement(sheetId);
-  if (placementId) return mapPlacement(state, placementId, (p) => ({ ...p, sheet }));
-  return { ...state, entries: state.entries.map((e) => (e.id === sheetId ? { ...e, sheet } : e)) };
+  if (placementId) return mapPlacement(state, placementId, (p) => ({ ...p, sheet: sheet as CharacterSheet }));
+  return {
+    ...state,
+    entries: state.entries.map((e) => {
+      if (e.id !== sheetId) return e;
+      return e.kind === 'guild' ? { ...e, guild: { ...normalizeGuild(e.guild), ...sheet } } : { ...e, sheet: sheet as CharacterSheet };
+    }),
+  };
 }
 
 /**

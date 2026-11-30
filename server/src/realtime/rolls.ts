@@ -4,8 +4,10 @@ import {
   baseTagId,
   equippedTagLevels,
   findPlacement,
+  guildAsSheet,
   levelUpText,
   manaCost,
+  normalizeGuild,
   normalizeSheet,
   npcSheetOf,
   npcTokenOf,
@@ -77,7 +79,7 @@ interface SheetSource {
   spend: ((bars: TokenBar[]) => TableCommand) | null;
   /** NPC do bestiário cuja ficha base está em uso: o gasto de Mana é gravado nele. */
   worldNpc?: WorldItem;
-  /** Comando que grava os estudos (só personagens têm estudos). */
+  /** Comando que grava os estudos (personagens; na guilda, as pesquisas). */
   saveSheet?: (sheet: CharacterSheet) => TableCommand;
 }
 
@@ -97,6 +99,18 @@ function sheetSource(state: TableState, sheetId: string, world: WorldView): Shee
     };
   }
   const entry = state.entries.find((e) => e.id === sheetId);
+  if (entry?.kind === 'guild') {
+    // Guilda: a mesma projeção do front (níveis dobrados, pesquisas como estudos); sem Mana
+    const guild = normalizeGuild(entry.guild);
+    return {
+      entry,
+      name: entry.name,
+      sheet: guildAsSheet(guild),
+      bars: guild.bars,
+      spend: null,
+      saveSheet: (sheet) => ({ type: 'patchGuild', payload: { entryId: entry.id, patch: { researches: sheet.studies } } }),
+    };
+  }
   if (entry?.kind !== 'character' && entry?.kind !== 'npc') return null;
   const base = worldNpcOf(entry, world);
   if (base) return { entry, name: base.name, sheet: npcSheetOf(base), bars: npcTokenOf(base).bars, spend: null, worldNpc: base };
@@ -140,6 +154,11 @@ export function performRoll(
   const source = request.sheetId ? sheetSource(state, request.sheetId, world) : null;
   if (request.sheetId && !source) return { ok: false, reason: 'Ficha não encontrada.' };
   if (source && !canEditEntry(state, source.entry, viewer)) return { ok: false, reason: 'Você não pode rolar por esta ficha.' };
+  // A guilda rola 4d12 no lugar do 2d12; o 4d12 é só dela
+  const guild = source?.entry.kind === 'guild';
+  if (request.roll.dice === '4d12' ? !guild : guild && request.roll.dice === '2d12') {
+    return { ok: false, reason: guild ? 'A guilda rola 4d12.' : 'Só a guilda rola 4d12.' };
+  }
 
   // Níveis atuais (defeitos já são negativos) e tags mágicas
   const levels = levelsOf(source?.sheet, state, world);

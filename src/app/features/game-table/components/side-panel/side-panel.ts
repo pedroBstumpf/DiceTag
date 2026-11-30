@@ -81,6 +81,8 @@ export class SidePanel {
   readonly characters = computed(() => this.byKind('character'));
   /** NPCs visíveis: o jogador só vê os que controla (os demais, só pelos tokens no mapa). */
   readonly npcs = computed(() => this.byKind('npc').filter((e) => this.session.canEdit(e)));
+  /** Guildas visíveis: o mestre vê todas; o jogador, as de que é membro. */
+  readonly guilds = computed(() => this.byKind('guild').filter((e) => this.session.canEdit(e)));
 
   // --- Lore da mesa --------------------------------------------------------
 
@@ -117,7 +119,7 @@ export class SidePanel {
   finishRename(entry: TableEntry, value: string): void {
     if (this.renamingId() !== entry.id) return;
     // Fichas renomeiam pelo store (NPC-referência renomeia a ficha base no bestiário)
-    if (hasSheet(entry.kind)) this.session.renameSheet(entry.id, value);
+    if (hasSheet(entry.kind) || entry.kind === 'guild') this.session.renameSheet(entry.id, value);
     else if (value.trim()) this.session.updateEntry(entry.id, { name: value.trim() });
     this.renamingId.set(null);
   }
@@ -147,15 +149,17 @@ export class SidePanel {
     event.dataTransfer.effectAllowed = 'copy';
   }
 
-  /** Imagem do token da ficha (para o avatar da lista). */
+  /** Imagem do token da ficha (guilda: a imagem dela), para o avatar da lista. */
   tokenImage(entry: TableEntry): string | null {
-    return this.blobs.url(entry.token?.blobId);
+    return this.blobs.url(entry.kind === 'guild' ? entry.guild?.blobId : entry.token?.blobId);
   }
 
   remove(entry: TableEntry): void {
     const question = entry.worldNpcId
       ? `Tirar "${entry.name}" da mesa? A ficha base continua no bestiário (Worldbuild).`
-      : `Excluir "${entry.name}"?`;
+      : entry.kind === 'guild'
+        ? `Excluir a guilda "${entry.name}"? A ficha, o inventário e a hierarquia dela serão apagados.`
+        : `Excluir "${entry.name}"?`;
     if (!confirm(question)) return;
     this.session.removeEntry(entry.id);
     this.removed.emit([entry.id]);

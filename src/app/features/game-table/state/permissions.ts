@@ -41,10 +41,19 @@ export function ownsCharacter(entry: TableEntry, viewer: Viewer): boolean {
   return !entry.ownerUserId || entry.ownerUserId === viewer.userId;
 }
 
-/** Pode editar a ficha: o mestre sempre; NPC só o jogador autorizado; personagens seguem livres. */
+/** A conta faz parte da guilda (o mestre escolhe os membros). */
+export function isGuildMember(entry: TableEntry, viewer: Viewer): boolean {
+  return entry.kind === 'guild' && !!viewer.userId && !!entry.memberUserIds?.includes(viewer.userId);
+}
+
+/**
+ * Pode editar a ficha: o mestre sempre; NPC só o jogador autorizado; guilda só os membros (na mesa
+ * local, onde há uma pessoa só, qualquer um); personagens seguem livres.
+ */
 export function canEdit(entry: TableEntry, viewer: Viewer): boolean {
   if (viewer.role === 'gm') return true;
   if (entry.kind === 'npc') return controlsNpc(entry, viewer);
+  if (entry.kind === 'guild') return !viewer.shared || isGuildMember(entry, viewer);
   return !viewer.shared || entry.kind !== 'character' || ownsCharacter(entry, viewer);
 }
 
@@ -54,6 +63,7 @@ export function canEdit(entry: TableEntry, viewer: Viewer): boolean {
  * - token de NPC (`placement`): os jogadores veem a ficha e/ou o inventário que o mestre deixou
  *   públicos naquele token — e o inventário de um token derrotado sempre;
  * - personagem de outro jogador (mesa online): ficha e inventário em só leitura;
+ * - guilda: os membros (e o mestre) tudo; os outros, nada;
  * - NPC do painel (ficha base, sem `placement`): só quem edita.
  * `sheet`: a entrada dona da ficha (ausente fora da mesa) e as barras de status exibidas.
  */

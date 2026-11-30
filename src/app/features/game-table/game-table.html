@@ -88,6 +88,9 @@
             @case ('sheet') {
               <app-character-sheet [sheetId]="win.id" (openEntry)="open($event)" (used)="onActionUsed($event, win.id)" />
             }
+            @case ('guild') {
+              <app-guild-sheet [guildId]="win.id" (openEntry)="open($event)" />
+            }
             @case ('token') {
               <app-token-window [placementId]="placementOf(win.id)" (openEntry)="open($event)" />
             }

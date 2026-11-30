@@ -28,14 +28,19 @@ export function sheetPatchOf(patch: Partial<CharacterSheet>): SheetPatch {
   return out;
 }
 
-/** Ficha com os campos do patch aplicados (`null` apaga o campo). */
-export function applySheetPatch(sheet: CharacterSheet, patch: SheetPatch): CharacterSheet {
-  const next: Record<string, unknown> = { ...sheet };
+/** Objeto com os campos do patch aplicados (`null` apaga o campo). Vale para a ficha e para a guilda. */
+export function applyFieldPatch<T extends object>(target: T, patch: { [K in keyof T]?: T[K] | null }): T {
+  const next = { ...target } as Record<string, unknown>;
   for (const [key, value] of Object.entries(patch)) {
     if (value === null) delete next[key];
     else if (value !== undefined) next[key] = value;
   }
-  return next as unknown as CharacterSheet;
+  return next as T;
+}
+
+/** Ficha com os campos do patch aplicados (`null` apaga o campo). */
+export function applySheetPatch(sheet: CharacterSheet, patch: SheetPatch): CharacterSheet {
+  return applyFieldPatch(sheet, patch);
 }
 
 /**

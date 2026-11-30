@@ -59,6 +59,27 @@ describe('rollOutcome', () => {
     expect(rollOutcome('2d12', 30)).toBe('critical-success');
   });
 
+  it('4d12 (guilda): as mesmas faixas do 2d12, em dobro', () => {
+    expect(rollOutcome('4d12', -1)).toBe('critical-failure');
+    expect(rollOutcome('4d12', 23)).toBe('failure');
+    expect(rollOutcome('4d12', 24)).toBe('partial');
+    expect(rollOutcome('4d12', 35)).toBe('partial');
+    expect(rollOutcome('4d12', 36)).toBe('success');
+    expect(rollOutcome('4d12', 47)).toBe('success');
+    expect(rollOutcome('4d12', 48)).toBe('critical-success');
+  });
+
+  it('4d12: quatro dados, usa as etiquetas, tem Poder Final e treina como o 2d12', () => {
+    const r = rollDice({ dice: '4d12', modifier: 2, attributes: ['frota'] }, sequence(0.999), new Map([['frota', 6]]));
+    expect(r.rolls).toEqual([12, 12, 12, 12]);
+    expect(r.total).toBe(56);
+    expect(rollUsesTags('4d12')).toBe(true);
+    expect(finalPower({ dice: '4d12', outcome: 'success', modifier: 8 })).toBe(8);
+    // Falha no 4d12 pode passar de 12 no total e não treina
+    expect(studyGain(20, 'failure')).toBe(0);
+    expect(studyGain(30, 'partial')).toBe(1);
+  });
+
   it('3d6: azar, neutro e sorte (inclusive fora de 3–18 com modificador)', () => {
     expect(rollOutcome('3d6', 1)).toBe('bad-luck');
     expect(rollOutcome('3d6', 9)).toBe('bad-luck');

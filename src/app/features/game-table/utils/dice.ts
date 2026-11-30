@@ -4,6 +4,8 @@ import { CharacterStudy, DiceKind, RollConfig, RollOutcome, RollResult } from '.
 const DICE: Record<DiceKind, { count: number; sides: number }> = {
   '2d12': { count: 2, sides: 12 },
   '3d6': { count: 3, sides: 6 },
+  // Guilda: o 2d12 dela (níveis e faixas em dobro)
+  '4d12': { count: 4, sides: 12 },
 };
 
 /** Fonte de aleatoriedade (0 ≤ x < 1); injetável nos testes. */
@@ -45,11 +47,11 @@ export function keepValidItemTags(attributes: readonly string[], valid: Readonly
 }
 
 /**
- * A rolagem usa etiquetas (tags dos temas, itens, status, estudos)? Só o 2d12: o 3d6 (sorte)
- * recebe apenas o modificador fixo escolhido na hora.
+ * A rolagem usa etiquetas (tags dos temas, itens, status, estudos)? O 2d12 (e o 4d12 da guilda):
+ * o 3d6 (sorte) recebe apenas o modificador fixo escolhido na hora.
  */
 export function rollUsesTags(dice: DiceKind): boolean {
-  return dice === '2d12';
+  return dice !== '3d6';
 }
 
 /** Soma o nível atual das tags ligadas (penalidades subtraem); `only` filtra quais entram. 3d6 = 0. */
@@ -122,7 +124,7 @@ export function powerModifier(modifier: number, outcome: RollOutcome): number {
 export function finalPower(
   roll: Pick<RollResult, 'dice' | 'outcome' | 'modifier' | 'itemModifier' | 'itemsAdded'>,
 ): number | null {
-  if (roll.dice !== '2d12') return null;
+  if (!rollUsesTags(roll.dice)) return null;
   const items = roll.itemsAdded === false ? 0 : (roll.itemModifier ?? 0);
   return powerModifier(characterModifier(roll), roll.outcome) + items;
 }
@@ -199,14 +201,16 @@ export function rollDice(roll: RollConfig, random: Random = Math.random, levels:
 /**
  * Resultado do total:
  * - 2d12: < 0 falha crítica · < 12 falha · 12–17 sucesso parcial · 18–23 sucesso · 24+ sucesso crítico
+ * - 4d12 (guilda): as faixas do 2d12 em dobro — < 0 · < 24 · 24–35 · 36–47 · 48+
  * - 3d6: até 9 azar · 10–12 neutro · 13+ sorte
  */
 export function rollOutcome(dice: DiceKind, total: number): RollOutcome {
   if (dice === '3d6') return total <= 9 ? 'bad-luck' : total <= 12 ? 'neutral' : 'good-luck';
+  const step = dice === '4d12' ? 2 : 1;
   if (total < 0) return 'critical-failure';
-  if (total < 12) return 'failure';
-  if (total < 18) return 'partial';
-  if (total < 24) return 'success';
+  if (total < 12 * step) return 'failure';
+  if (total < 18 * step) return 'partial';
+  if (total < 24 * step) return 'success';
   return 'critical-success';
 }
 
@@ -221,6 +225,8 @@ export function studyGain(total: number, outcome: RollOutcome): number {
   if (outcome === 'bad-luck' || outcome === 'neutral' || outcome === 'good-luck') return 0;
   if (outcome === 'critical-success') return 2;
   if (outcome === 'critical-failure') return -1;
+  // Falha não treina (no 4d12 da guilda, o total de uma falha pode passar de 12)
+  if (outcome === 'failure') return 0;
   return total >= 12 ? 1 : 0;
 }
 

@@ -56,7 +56,7 @@
       </button>
       @for (e of actingOptions(); track e.id) {
         <button mat-menu-item (click)="session.gmActing.set(e.id)">
-          <mat-icon [class]="e.kind === 'npc' ? 'text-violet-300' : 'text-astral-300'">{{ e.kind === 'npc' ? 'smart_toy' : 'person' }}</mat-icon>
+          <mat-icon [class]="metaOf(e).color">{{ metaOf(e).icon }}</mat-icon>
           <span>{{ e.name }}</span>
         </button>
       }

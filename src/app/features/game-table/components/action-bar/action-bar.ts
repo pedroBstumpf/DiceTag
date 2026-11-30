@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TableEntry, hasSheet } from '../../../../core/models/table-session.model';
+import { TABLE_ENTRY_META, TableEntry, hasSheet } from '../../../../core/models/table-session.model';
 import { ACT_SELECTION, TableSessionService } from '../../services/table-session.service';
 import { QuickRoll } from '../quick-roll/quick-roll';
 
@@ -45,11 +45,13 @@ export class ActionBar {
   });
 
   /** Só o mestre cria ações pela barra; o jogador cria na aba Habilidades da própria ficha. */
-  readonly canCreate = computed(() => this.session.role() === 'gm');
+  /** O mestre cria ações nos espaços vazios (a guilda não tem ações: ela só usa o "Rolar"). */
+  readonly canCreate = computed(() => this.session.role() === 'gm' && this.session.actor()?.kind !== 'guild');
 
   /** Dica do espaço vazio. */
   readonly emptyHint = computed(() => {
     if (this.canCreate()) return 'Nova ação para ' + this.actorLabel();
+    if (this.session.actor()?.kind === 'guild') return 'A guilda não tem ações: use o botão Rolar';
     return this.session.actor() ? 'Crie ações na aba Habilidades da sua ficha' : 'Crie um personagem para ter ações';
   });
 
@@ -66,8 +68,13 @@ export class ActionBar {
   readonly selection = ACT_SELECTION;
   /** O mestre está seguindo o token selecionado (senão, a escolha é fixa). */
   readonly following = computed(() => this.session.gmActing() === ACT_SELECTION);
-  /** Personagens e NPCs da mesa, para o mestre agir como eles. */
-  readonly actingOptions = computed(() => this.session.entries().filter((e) => hasSheet(e.kind)));
+  /** Personagens, NPCs e guildas da mesa, para o mestre agir como eles. */
+  readonly actingOptions = computed(() => this.session.entries().filter((e) => hasSheet(e.kind) || e.kind === 'guild'));
+
+  /** Ícone e cor do tipo da ficha (personagem, NPC, guilda). */
+  metaOf(entry: TableEntry): { icon: string; color: string } {
+    return TABLE_ENTRY_META[entry.kind];
+  }
 
   // --- Rolagem básica (ação padrão, sempre disponível) ---------------------
 

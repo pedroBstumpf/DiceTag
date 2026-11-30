@@ -3,6 +3,7 @@ import {
   applyCommand,
   findPlacement,
   nextExplored,
+  normalizeGuild,
   normalizeState,
   sheetEditNoticeVisible,
   tokenSheetPlacement,
@@ -262,6 +263,8 @@ export class Room {
     const placement = placementId ? findPlacement(this.state.scenes, placementId) : undefined;
     if (placementId && !placement) return null;
     const entry = this.state.entries.find((e) => e.id === (placement ? placement.entryId : sheetId));
+    // Guilda: o aviso vai só aos membros e ao mestre (as regras de acesso já sabem disso)
+    if (entry?.kind === 'guild' && !placement) return { sheet: { entry, bars: normalizeGuild(entry.guild).bars } };
     if (entry?.kind !== 'character' && entry?.kind !== 'npc') return null;
     return { sheet: { entry, bars: placement?.bars ?? this.world.tokenOf(entry).bars }, placement };
   }

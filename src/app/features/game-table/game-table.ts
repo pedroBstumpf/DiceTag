@@ -21,6 +21,7 @@ import { DEFAULT_WORLD_ID } from '../../core/models/world.model';
 import { WorldsService } from '../../core/services/worlds.service';
 import { ActionBar } from './components/action-bar/action-bar';
 import { CharacterSheetView } from './components/character-sheet/character-sheet';
+import { GuildSheetView } from './components/guild-sheet/guild-sheet';
 import { EntryWindow } from './components/entry-window/entry-window';
 import { EquippedItemWindow, parseEquippedWindow } from './components/equipped-item-window/equipped-item-window';
 import { OnlinePlayers } from './components/online-players/online-players';
@@ -46,7 +47,7 @@ interface WindowContent {
   icon: string;
   color: string;
   /** Tipo de conteúdo, usado para escolher o componente. */
-  type: 'entry' | 'sheet' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race';
+  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race';
 }
 
 /** Prefixo do id das janelas "Token" (token:<id do token colocado>). */
@@ -56,6 +57,7 @@ const TOKEN_WINDOW = 'token:';
 const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: number }> = {
   entry: { width: 520, height: 480 },
   sheet: { width: 880, height: 700 },
+  guild: { width: 880, height: 700 },
   token: { width: 460, height: 560 },
   equipped: { width: 420, height: 600 },
   'table-item': { width: 420, height: 600 },
@@ -102,6 +104,7 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     OnlinePlayers,
     EntryWindow,
     CharacterSheetView,
+    GuildSheetView,
     TokenWindow,
     EquippedItemWindow,
     TableItemWindow,
@@ -287,6 +290,12 @@ export class GameTablePage {
       return { title: `${token.name} (token)`, icon: 'smart_toy', color: TABLE_ENTRY_META.npc.color, type: 'sheet' };
     }
     const entry = this.session.entryById().get(id);
+    // Guilda: só os membros e o mestre abrem
+    if (entry?.kind === 'guild') {
+      if (!this.session.canEditGuild(entry.id)) return null;
+      const meta = TABLE_ENTRY_META.guild;
+      return { title: entry.name, icon: meta.icon, color: meta.color, type: 'guild' };
+    }
     // Sons não abrem janela: são controlados direto no mixer da aba Sons.
     // NPC do painel só abre para quem o edita (os jogadores veem NPCs pelos tokens).
     if (entry && entry.kind !== 'sound' && (!hasSheet(entry.kind) || this.session.canOpenSheet(entry.id))) {

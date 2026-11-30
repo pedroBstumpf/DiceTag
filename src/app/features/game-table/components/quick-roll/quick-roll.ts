@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { DICE_KINDS, DiceKind, ROLL_OUTCOMES, RollConfig } from '../../../../core/models/table-session.model';
+import { DICE_KINDS, DiceKind, GUILD_DICE_KINDS, ROLL_OUTCOMES, RollConfig } from '../../../../core/models/table-session.model';
 import { Tag } from '../../../../core/models/tag.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { SheetTagOption, TableSessionService } from '../../services/table-session.service';
@@ -44,16 +44,22 @@ export class QuickRoll {
   /** Rolou ou foi fechado (quem abriu esconde o painel). */
   readonly done = output();
 
-  readonly diceKinds = DICE_KINDS;
-  readonly dice = signal<DiceKind>('2d12');
+  /** A guilda rola 4d12 no lugar do 2d12 (faixas de resultado em dobro). */
+  private readonly isGuild = computed(() => this.data()?.kind === 'guild');
+  readonly diceKinds = computed(() => (this.isGuild() ? GUILD_DICE_KINDS : DICE_KINDS));
+  /** Dado escolhido: começa no primeiro de quem rola e volta a ele se quem rola mudar. */
+  readonly dice = linkedSignal<DiceKind>(() => this.diceKinds()[0]);
   /** Modificador fixo digitado. */
   readonly fixed = signal(0);
   /** O dado escolhido aceita etiquetas? (3d6: só o modificador fixo) */
   readonly usesTags = computed(() => rollUsesTags(this.dice()));
 
+  /** Ficha que rola, no lugar de quem age na barra (ex.: "Rolar pela guilda", na janela da guilda). */
+  readonly forSheet = input<string | null>(null);
+
   // --- Ficha de quem rola --------------------------------------------------
 
-  private readonly sheetId = this.session.actorSheetId;
+  private readonly sheetId = computed(() => this.forSheet() ?? this.session.actorSheetId());
   private readonly data = computed(() => {
     const id = this.sheetId();
     return id ? this.session.sheetData(id) : null;
