@@ -93,6 +93,29 @@
         </button>
       </div>
 
+      <!-- Posição da faixa: arrastar avança ou volta (online, só enquanto toca: vale para todos) -->
+      @let pos = mixer.progress().get(entry.id);
+      @if (pos && (playing || !session.online())) {
+        @let at = positionOf(entry, pos.time);
+        <div class="flex items-center gap-2 pl-[38px] pr-1">
+          <span class="w-9 shrink-0 text-right text-[10px] tabular-nums text-slate-400">{{ timeText(at) }}</span>
+          <input
+            #seekInput
+            type="range"
+            min="0"
+            step="1"
+            class="h-1 min-w-0 flex-1 accent-astral-400"
+            [attr.aria-label]="'Posição de ' + entry.name"
+            [attr.aria-valuetext]="timeText(at) + ' de ' + timeText(pos.duration)"
+            [max]="pos.duration"
+            [value]="at"
+            (input)="scrub(entry, seekInput.value)"
+            (change)="seek(entry, seekInput.value)"
+          />
+          <span class="w-9 shrink-0 text-[10px] tabular-nums text-slate-500">{{ timeText(pos.duration) }}</span>
+        </div>
+      }
+
       <!-- Volume da faixa -->
       <label class="flex items-center gap-2 pl-[38px] pr-1">
         <mat-icon class="!size-4 shrink-0 !text-[16px] text-slate-500">volume_down</mat-icon>

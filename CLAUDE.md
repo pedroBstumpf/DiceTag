@@ -636,7 +636,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   (`WorldImportService`; o mundo local não muda).
 - **Pings e efeitos** (`TableRoom.sendEvent`, mensagem `event`): repassados sem gravar; o efeito leva a semente, então
   todas as máquinas desenham o mesmo. A névoa vale (`eventVisibleTo`).
-- **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor). O mixer
+- **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor; avançar ou
+  voltar = `setSoundPlaying` com `offset`, ver "Sons (mixer)"). O mixer
   online segue essa lista em todas as máquinas e entra no ponto certo da faixa (`trackOffset`, `utils/sound.ts`). O jogador
   recebe só o som que está tocando, sem o nome. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
   primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).
@@ -928,6 +929,11 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
 - Volume efetivo = `volume` da faixa (padrão 0.8) × volume mestre (`TableState.soundMaster`, padrão 1).
   `volume`, `loop` (padrão `true`) e o mestre são persistidos; tocando/pausado não.
 - Envio de vários arquivos `audio/*` (ou extensão de áudio) pelo botão ou arrastando para a aba Sons.
+- **Avançar e voltar:** barra de posição em cada faixa carregada (tempo atual e duração, `formatTrackTime`), com a
+  posição em `SoundMixerService.progress` (no máximo uma mudança por segundo de faixa). Arrastar só mostra o ponto;
+  soltar (ou as setas do teclado) chama `seek`, limitado por `clampSeek` (`utils/sound.ts` + spec). Mesa local: pula
+  só nesta máquina, tocando ou pausada. Mesa online: a barra aparece enquanto a faixa toca, e soltar envia
+  `setSoundPlaying` com `offset` (ms); o servidor carimba `startedAt` = agora − `offset` e todas as máquinas pulam.
 
 ### Tokens — regra de vínculo (único lugar: `resolveToken` / `splitTokenPatch` em `state/tokens.ts`)
 - `TableEntry.token` (ficha): `blobId`, `size` (0.5–6 quadrados; `TOKEN_SIZES` vai até 6 para criaturas enormes), `vision { enabled, range (m) }`, `speed?`, `bars`, `tags`

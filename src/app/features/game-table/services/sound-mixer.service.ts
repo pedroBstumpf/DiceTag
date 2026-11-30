@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { DEFAULT_SOUND_VOLUME, SoundPlay, TableEntry } from '../../../core/models/table-session.model';
-import { trackOffset } from '../utils/sound';
+import { clampSeek, trackOffset } from '../utils/sound';
 import { TableSessionService } from './table-session.service';
 
 /** Faixa carregada: o elemento de áudio e a URL temporária do arquivo. */
@@ -9,12 +9,19 @@ interface Track {
   url: string;
 }
 
+/** Posição de uma faixa carregada, em segundos (a barra de avançar/voltar). */
+export interface TrackProgress {
+  time: number;
+  duration: number;
+}
+
 /** Volume deste navegador (preferência de quem ouve: não muda para os outros). */
 const LOCAL_VOLUME_KEY = 'dicetag.soundVolume';
 
 /**
  * Mixer de sons da mesa: toca várias faixas ao mesmo tempo, cada uma com
- * volume e repetição próprios, multiplicados pelo volume mestre.
+ * volume e repetição próprios, multiplicados pelo volume mestre, e com a
+ * posição (`progress`) para avançar ou voltar (`seek`).
  *
  * Mantém um HTMLAudioElement por som, independente de janelas.
  * Fornecido na página da mesa: ao sair dela, todos os sons param nesta máquina.
@@ -35,6 +42,11 @@ export class SoundMixerService {
   private readonly loading = new Map<string, Promise<Track | undefined>>();
   /** Ids dos sons tocando agora. */
   readonly playing = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Posição das faixas carregadas com duração conhecida (por id). Muda no máximo uma vez por
+   * segundo de faixa, para a lista de sons não redesenhar a cada `timeupdate`.
+   */
+  readonly progress = signal<ReadonlyMap<string, TrackProgress>>(new Map());
   /** Volume só desta máquina (0–1), multiplicado pelo resto. */
   readonly localVolume = signal(readLocalVolume());
   /** O navegador bloqueou o som até a pessoa interagir com a página. */
@@ -96,6 +108,20 @@ export class SoundMixerService {
     // Faixa que terminou (sem repetição) recomeça do início
     if (track.audio.ended) track.audio.currentTime = 0;
     await track.audio.play().catch(() => this.setPlaying(entry.id, false));
+  }
+
+  /**
+   * Avança ou volta a faixa até `seconds`. Mesa local: só nesta máquina, tocando ou pausada.
+   * Mesa online (mestre): toca a partir desse ponto para todos (o servidor carimba o início).
+   */
+  async seek(entry: TableEntry, seconds: number): Promise<void> {
+    if (this.session.online()) {
+      const duration = this.tracks.get(entry.id)?.audio.duration ?? Number.NaN;
+      this.session.setSoundPlaying(entry.id, true, clampSeek(seconds, duration) * 1000);
+      return;
+    }
+    const track = await this.trackOf(entry);
+    if (track) track.audio.currentTime = clampSeek(seconds, track.audio.duration);
   }
 
   /** Para todas as faixas e volta cada uma ao início. */
@@ -185,6 +211,9 @@ export class SoundMixerService {
     const audio = new Audio(url);
     audio.addEventListener('play', () => this.setPlaying(entry.id, true));
     audio.addEventListener('pause', () => this.setPlaying(entry.id, false));
+    for (const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked']) {
+      audio.addEventListener(type, () => this.setProgress(entry.id, audio));
+    }
     audio.addEventListener('ended', () => {
       this.setPlaying(entry.id, false);
       // Mesa online: a faixa acabou; o mestre tira da lista (a de quem chega depois não recomeça)
@@ -212,6 +241,21 @@ export class SoundMixerService {
     URL.revokeObjectURL(track.url);
     this.tracks.delete(id);
     this.setPlaying(id, false);
+    this.progress.update((map) => {
+      if (!map.has(id)) return map;
+      const next = new Map(map);
+      next.delete(id);
+      return next;
+    });
+  }
+
+  /** Guarda a posição da faixa (segundos inteiros), se a duração for conhecida. */
+  private setProgress(id: string, audio: HTMLAudioElement): void {
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const time = Math.floor(audio.currentTime);
+    const current = this.progress().get(id);
+    if (current?.time === time && current.duration === audio.duration) return;
+    this.progress.update((map) => new Map(map).set(id, { time, duration: audio.duration }));
   }
 
   private setPlaying(id: string, on: boolean): void {
