@@ -11,10 +11,12 @@ import { LibraryPicker } from '../../../../shared/components/library-picker/libr
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { SoundMixerService } from '../../services/sound-mixer.service';
 import { TableSessionService } from '../../services/table-session.service';
+import { formatTrackTime } from '../../utils/sound';
 
 /**
  * Aba "Sons" do painel da mesa: mixer com várias faixas simultâneas.
- * Cada faixa tem play/pausa, volume e repetição na própria linha (sem janela).
+ * Cada faixa tem play/pausa, volume, repetição e a barra de posição (avançar/voltar)
+ * na própria linha (sem janela).
  * Aceita envio de vários arquivos de áudio pelo botão ou arrastando para a aba.
  */
 @Component({
@@ -44,6 +46,8 @@ export class SoundList {
   readonly sounds = computed(() => this.session.entries().filter((e) => e.kind === 'sound'));
   readonly renamingId = signal<string | null>(null);
   readonly dragOver = signal(false);
+  /** Barra de posição sendo arrastada (faixa e ponto), até soltar. */
+  readonly scrubbing = signal<{ id: string; value: number } | null>(null);
   /** Delays das barras do equalizador (efeito "tocando"). */
   readonly eqDelays = ['0ms', '-300ms', '-600ms'];
 
@@ -59,6 +63,29 @@ export class SoundList {
 
   setVolume(entry: TableEntry, value: string): void {
     this.session.updateEntry(entry.id, { volume: Number(value) });
+  }
+
+  // --- Avançar e voltar ----------------------------------------------------
+
+  /** Posição da barra: a que a pessoa está arrastando ou, fora disso, a da faixa. */
+  positionOf(entry: TableEntry, time: number): number {
+    const dragging = this.scrubbing();
+    return dragging?.id === entry.id ? dragging.value : time;
+  }
+
+  /** Arrastando a barra: só mostra o ponto, sem pular ainda (a faixa não "gagueja"). */
+  scrub(entry: TableEntry, value: string): void {
+    this.scrubbing.set({ id: entry.id, value: Number(value) });
+  }
+
+  /** Soltou a barra (ou usou as setas): pula para o ponto escolhido. */
+  seek(entry: TableEntry, value: string): void {
+    this.scrubbing.set(null);
+    void this.mixer.seek(entry, Number(value));
+  }
+
+  timeText(seconds: number): string {
+    return formatTrackTime(seconds);
   }
 
   toggleLoop(entry: TableEntry): void {

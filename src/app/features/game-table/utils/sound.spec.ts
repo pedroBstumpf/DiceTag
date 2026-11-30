@@ -1,4 +1,26 @@
-import { trackOffset } from './sound';
+import { clampSeek, formatTrackTime, trackOffset } from './sound';
+
+describe('avançar e voltar', () => {
+  it('o ponto pedido fica entre 0 e um pouco antes do fim', () => {
+    expect(clampSeek(30, 60)).toBe(30);
+    expect(clampSeek(-5, 60)).toBe(0);
+    expect(clampSeek(60, 60)).toBe(59.75);
+    expect(clampSeek(Number.NaN, 60)).toBe(0);
+  });
+
+  it('duração desconhecida só não deixa negativo', () => {
+    expect(clampSeek(90, Number.NaN)).toBe(90);
+    expect(clampSeek(-1, Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  it('tempo como texto', () => {
+    expect(formatTrackTime(0)).toBe('0:00');
+    expect(formatTrackTime(5.9)).toBe('0:05');
+    expect(formatTrackTime(195)).toBe('3:15');
+    expect(formatTrackTime(3723)).toBe('1:02:03');
+    expect(formatTrackTime(Number.NaN)).toBe('–:––');
+  });
+});
 
 describe('trackOffset', () => {
   it('quem acabou de receber o comando começa do início', () => {

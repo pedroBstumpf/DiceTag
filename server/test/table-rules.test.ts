@@ -275,6 +275,14 @@ describe('sons em tempo real', () => {
     expect(run('setSoundPlaying', { ...start, entryId: 'pc-ana' }, gm, withSound(false)).ok).toBe(false);
   });
 
+  it('avançar ou voltar a faixa: o início fica offset ms antes do horário do servidor', () => {
+    const seek = { entryId: 'trilha', playing: true, startedAt: 999, offset: 30 };
+    expect(run('setSoundPlaying', seek, ana, withSound(true)).ok).toBe(false);
+    expect(run('setSoundPlaying', seek, gm, withSound(true)).payload.startedAt).toBe(12);
+    // Nunca antes do horário 0
+    expect(run('setSoundPlaying', { ...seek, offset: 1000 }, gm, withSound(true)).payload.startedAt).toBe(0);
+  });
+
   it('o jogador recebe só o som que está tocando, sem o nome da faixa', () => {
     expect(viewOf(withSound(false)).entries.some((e) => e.kind === 'sound')).toBe(false);
     const sound = viewOf(withSound(true)).entries.find((e) => e.kind === 'sound');
