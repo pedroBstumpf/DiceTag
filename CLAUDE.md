@@ -804,6 +804,12 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   só o escudo fica apagado — o número nunca é riscado, para continuar legível). `RollResult.itemModifier` guarda o valor dos itens e `RollResult.itemsAdded` se ele
   entrou no total; rolagens antigas (sem `itemsAdded`) somaram os itens. `characterModifier` (puro) separa a parte do
   personagem nos dois casos.
+- **Poder Final** (só 2d12; destaque dourado no cartão do chat, com a conta na dica): o modificador do personagem
+  ajustado pelo resultado + o dos itens, que só conta se entrou no total ("Somar itens ao total"). Ajuste
+  (`powerModifier`): falha crítica → negativo, nunca abaixo de −2 (`MIN_CRITICAL_FAILURE_POWER`) · falha → 1 · sucesso
+  parcial → metade, arredondada para cima · sucesso → igual · sucesso crítico → dobro. Calculado na exibição
+  (`finalPower`, `utils/dice.ts` + spec) a partir do que o `RollResult` já guarda: não é gravado, vale para rolagens
+  antigas e não muda o servidor.
 
 ### Ficha de NPC (mesma `CharacterSheetView`, `isNpc`)
 - Igual à do personagem, **sem a aba Anotações e sem o card Relações** (abas Ficha, Inventário, Habilidades).

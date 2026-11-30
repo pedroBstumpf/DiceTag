@@ -2,15 +2,25 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ROLL_OUTCOMES, RollResult } from '../../../../core/models/table-session.model';
+import { ROLL_OUTCOMES, RollOutcome, RollResult } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
-import { characterModifier, formatModifier } from '../../utils/dice';
+import { characterModifier, finalPower, formatModifier, powerModifier } from '../../utils/dice';
+
+/** Como cada resultado do 2d12 muda o modificador no Poder Final (dica do cartão). */
+const POWER_RULES: Partial<Record<RollOutcome, string>> = {
+  'critical-failure': 'Falha crítica: modificador negativo, no mínimo −2',
+  failure: 'Falha: o modificador vira 1',
+  partial: 'Sucesso parcial: metade do modificador, arredondada para cima',
+  success: 'Sucesso: o modificador inteiro',
+  'critical-success': 'Sucesso crítico: o dobro do modificador',
+};
 
 /**
  * Aba Chat do painel da mesa: mensagens digitadas e resultados das rolagens,
  * em ordem, como num chat comum (guardados com a mesa, até MAX_CHAT_MESSAGES).
  * Cartão de rolagem: resultado grande no topo, dados e total no centro e, embaixo,
- * o modificador do personagem e o dos itens equipados, separados por ícones.
+ * o modificador do personagem e o dos itens equipados, separados por ícones, e o
+ * Poder Final em destaque (só 2d12; regra em `finalPower`, `utils/dice.ts`).
  * Enter envia; Shift+Enter quebra a linha.
  */
 @Component({
@@ -59,6 +69,15 @@ import { characterModifier, formatModifier } from '../../utils/dice';
                 </span>
               }
             </div>
+
+            <!-- Poder Final (só 2d12): modificador ajustado pelo resultado + itens somados -->
+            @let power = finalPower(roll);
+            @if (power !== null) {
+              <div class="flex items-center gap-2 rounded-lg bg-astral-400/10 px-3 py-1 ring-1 ring-astral-400/50" [matTooltip]="powerHint(roll)">
+                <span class="inscription text-[10px] text-astral-300">Poder Final</span>
+                <span class="font-display text-2xl leading-none tabular-nums text-astral-300">{{ power }}</span>
+              </div>
+            }
 
             <footer class="flex w-full items-center gap-1.5 border-t border-white/5 pt-1.5 text-[11px]">
               <mat-icon class="!size-3.5 !text-[14px] text-amber-300">{{ roll.icon }}</mat-icon>
@@ -149,6 +168,22 @@ export class ChatPanel {
   /** Modificador das etiquetas dos itens equipados (rolagens antigas: ±0). */
   itemModifier(roll: RollResult): string {
     return formatModifier(roll.itemModifier ?? 0) || '±0';
+  }
+
+  /** Poder Final como texto ("4", "−2"); null no 3d6, que não tem Poder Final. */
+  finalPower(roll: RollResult): string | null {
+    const power = finalPower(roll);
+    if (power === null) return null;
+    return power < 0 ? `−${Math.abs(power)}` : `${power}`;
+  }
+
+  /** Dica do Poder Final: a regra do resultado, a conta do modificador e os itens, se somados. */
+  powerHint(roll: RollResult): string {
+    const modifier = characterModifier(roll);
+    const sign = (n: number) => formatModifier(n) || '±0';
+    const items = roll.itemsAdded !== false && roll.itemModifier ? ` + itens (${sign(roll.itemModifier)})` : '';
+    const rule = POWER_RULES[roll.outcome] ?? '';
+    return `${rule} (${sign(modifier)} → ${sign(powerModifier(modifier, roll.outcome))})${items}`;
   }
 
   private scrollToEnd(): void {
