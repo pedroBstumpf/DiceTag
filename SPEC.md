@@ -251,6 +251,7 @@ Pendências conhecidas, em ordem sugerida. Nenhuma bloqueia o uso com os amigos.
 | 8 | **Testes de componentes** | Com o OnPush, pegariam a tela que deixa de atualizar | Começar pelas camadas do mapa e pela ficha |
 | 9 | **Dependências de desenvolvimento** | `npm audit` aponta 2 alertas moderados no Vitest do servidor (só desenvolvimento) | Atualizar o Vitest quando houver versão compatível, com autorização do dono do projeto |
 | 10 | **Modo Streamer** (futuro, feature grande) | Uma terceira visão da partida, para transmitir | Ver §6.1. **Só anotado**: não começar sem o dono do projeto pedir |
+| 11 | **Próximas features** (fila definida em 2026-11-30) | Pedidas pelo dono do projeto, uma de cada vez | Ver §6.2: ordem, branch e critérios de cada uma |
 
 ### 6.1 Modo Streamer (ideia anotada em 2026-11-27, não iniciada)
 
@@ -267,3 +268,67 @@ Uma **terceira visão** do jogo, além da do mestre e da do jogador, pensada par
 Pontos a decidir quando a feature começar (spec → plano): o que a visão enxerga sob a névoa (provavelmente o mesmo
 que os jogadores: um `Viewer` próprio em `state/player-view.ts` e `server/src/realtime/projection.ts`), como a aba
 se autentica na mesa online sem uma conta de jogador, e quais eventos geram foco (lista configurável no painel).
+
+Acrescentado em 2026-11-30: a aba também mostra as **câmeras dos jogadores e do mestre** (depende do item 7 de §6.2)
+e o foco automático inclui **personagem morrendo** e **efeito especial usado**, além de rolagens e itens no mapa.
+
+### 6.2 Fila das próximas features (definida em 2026-11-30, nenhuma iniciada)
+
+Uma de cada vez, na ordem abaixo: das mais simples para as mais complexas, e as que servem de base antes das que
+dependem delas. Cada uma tem a sua branch, criada a partir da `main` em 2026-11-30 (sem nº de issue, porque as issues
+ainda não existem: ao abrir a issue, renomear com `git branch -m feat/<nº>-<descrição>`). Antes de começar cada uma:
+atualizar a branch (`git pull --rebase origin main`), spec curta → plano → código.
+
+| # | Feature | Branch | Depende de | Tamanho |
+|---|---|---|---|---|
+| 1 | ~~Poder Final no cartão de rolagem~~ **feita** (#32) | `feat/poder-final-rolagem` | — | Pequena |
+| 2 | Avançar e voltar músicas e sons | `feat/avancar-musica` | — | Pequena/média |
+| 3 | Ficha sem envio a cada tecla | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
+| 4 | Jogadores online na mesa | `feat/jogadores-online` | — | Média |
+| 5 | "Fulano está digitando / editando esta ficha" | `feat/aviso-digitando` | 4 | Média |
+| 6 | Ficha de guilda | `feat/ficha-guilda` | explicação do dono | Média/grande |
+| 7 | Câmera e voz na mesa | `feat/camera-e-voz` | 4 | Grande |
+| 8 | Modo Streamer | `feat/modo-streamer` | 4, 7 | Grande |
+
+**1. Poder Final no cartão de rolagem.** O Poder Final = modificador da rolagem ajustado pelo resultado + modificador
+de itens (que se soma depois da rolagem). Ajuste do modificador da rolagem (a parte do personagem, `characterModifier`):
+falha crítica → vira negativo · falha → 1 · sucesso parcial → metade · sucesso → igual · sucesso crítico → dobro.
+Mostrar o Poder Final em destaque no cartão do chat (`chat-panel`).
+*Feita (#32), com as decisões do dono do projeto:* falha crítica = `−|mod|`, nunca abaixo de −2; a metade arredonda
+para cima; os itens só entram com "Somar itens ao total" ligado; só 2d12. Calculado na exibição (`finalPower`), sem
+mudar o servidor. Regra completa no `CLAUDE.md` ("Poder Final").
+
+**2. Avançar e voltar músicas e sons.** Barra de posição (e tempo) em cada faixa do mixer (`sound-list`) para pular
+partes. Local: `audio.currentTime`. Online: comando novo com o valor final (ex.: `seekSound { id, offsetMs }`; o
+servidor recalcula o horário de início, como no `setSoundPlaying`), com esquema em `command-schemas.ts` e regra em
+`command-rules.ts` (só o mestre); as outras máquinas reposicionam por `trackOffset`. Arrastar a barra = rajada
+(`burstKey`), só o último valor.
+
+**3. Ficha sem envio a cada tecla.** Hoje os campos de texto da ficha (nome da relação, tema, objetivo, estudos, tags)
+usam `(input)`: cada tecla vira um `patchSheet` enviado ao servidor, gravado e repassado a todos (é o "ver o outro
+digitando em tempo real"). Trocar por envio depois de uma pausa curta e ao sair do campo (debounce + `blur`), com a tela
+de quem digita atualizando na hora. Menos mensagens, gravações e redesenhos; o aviso do item 5 cobre o "alguém está
+mexendo aqui".
+
+**4. Jogadores online na mesa.** Cards com o nome de quem está conectado no canto inferior esquerdo da mesa (mesmo
+lugar onde ficarão as câmeras). O servidor já conta a presença (`RealtimeHub.presence`): passar a enviar à sala a lista
+(conta, nome, papel) quando alguém entra ou sai (mensagem nova no protocolo da sala, `TableRoom`). Mesa local: só você.
+Respeitar o modo imersivo e não cobrir o mapa (cards pequenos, escondíveis).
+
+**5. Aviso "está digitando / editando".** No chat: "{nome} está digitando". Na ficha aberta: "{nome} está editando esta
+ficha". Evento passageiro pela sala (`sendEvent`, sem gravar), enviado no máximo a cada ~2 s enquanto a pessoa digita
+e que some sozinho depois de ~4 s sem novo aviso. O da ficha só vai para quem pode abrir aquela ficha (regra em
+`state/permissions.ts`, reaplicada no servidor). Nome vem da lista do item 4.
+
+**6. Ficha de guilda.** Terceiro tipo de ficha, além de personagem e NPC. **Aguardando a explicação do dono do projeto**
+de como ela deve ser antes de qualquer spec. Campo novo em fichas exige esquema no servidor (`SHEET_SCHEMA_IS_COMPLETE`).
+
+**7. Câmera e voz na mesa.** Quadrados pequenos no canto inferior esquerdo (nos cards do item 4), cada pessoa liga e
+desliga a própria câmera e o microfone, sem programa externo. WebRTC nativo do navegador (sem biblioteca nova), em malha
+(cada um liga a cada um; serve para ~6 pessoas), com a sinalização (oferta, resposta, candidatos) passando pela sala
+WebSocket que já existe, só entre membros da mesma mesa. *A decidir na spec:* o Tailscale Funnel só passa HTTPS (TCP);
+o áudio e o vídeo vão direto entre as máquinas e, em algumas redes, precisam de um servidor TURN (serviço externo ou
+próprio) — escolher sem expor dados desnecessários (STUN público revela o IP aos outros participantes); ajustar a CSP;
+permissão de câmera/microfone exige HTTPS (o Funnel e o `localhost` atendem).
+
+**8. Modo Streamer.** Ver §6.1, com as câmeras do item 7 e os focos novos (morte de personagem, efeito especial).

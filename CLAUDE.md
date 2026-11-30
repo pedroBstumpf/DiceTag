@@ -1095,6 +1095,9 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
   Peso no inventário e trocar o mundo de uma mesa já criada foram **descartados** pelo dono do projeto.
 - **Modo Streamer** (terceira visão, só mapa, foco automático nos eventos, controlada por um painel do mestre):
   **só anotado** no `SPEC.md` §6.1. Não começar sem o dono do projeto pedir.
+- **Fila das próximas features** (2026-11-30): `SPEC.md` §6.2 — Poder Final, avançar músicas, ficha sem envio por
+  tecla, jogadores online, aviso "digitando", ficha de guilda, câmera e voz, Modo Streamer. Uma de cada vez, nessa ordem,
+  cada uma na sua branch (já criadas).
 - A lista de jogadores para o controle do NPC vem dos donos dos personagens (`session.players`), não dos membros da mesa.
 - Efeitos não saem do token automaticamente. (Na mesa online, efeitos, pings, sons e chat já chegam a todos; na mesa
   local, só a própria tela os vê.)
