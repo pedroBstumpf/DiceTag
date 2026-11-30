@@ -601,7 +601,11 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   (confirmado + pendentes = tela; `ack` confirma com o payload final, `nack` desfaz e avisa, `cmd` de outra pessoa entra
   no confirmado, `state` do jogador substitui) e envia; `flush` não grava nada (o estado online nunca vai para o
   IndexedDB). **Rajadas** (`burstKey`: mover tokens, memória da névoa e controles de volume) vão agrupadas a cada `BURST_MS` = 100 ms, só com
-  o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. Por isso, na tela
+  o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. **Digitação na ficha**
+  (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, sem barras) também é rajada, por ficha e
+  campos, mas vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
+  sem parar (`scheduleTyping`). Quem digita vê na hora; os outros, ao parar (não há mais "ver o outro digitando").
+  Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. Por isso, na tela
   de quem assiste, o token **desliza** entre as posições recebidas (`TokensLayer.glide`: transição de 100 ms em
   `left/top`, igual a `BURST_MS`); os tokens que a própria tela está movendo (`pendingMoveIds` em `state/sync.ts` →
   `session.localMoves`, atualizado junto com o estado) não deslizam. A névoa faz o mesmo: na mesa online
