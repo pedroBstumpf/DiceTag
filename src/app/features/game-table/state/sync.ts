@@ -66,13 +66,34 @@ export function replaceState(sync: SyncState, state: TableState, version: number
   return withView({ ...sync, confirmed: state, version });
 }
 
-// --- Rajadas (arrastar, WASD, memória da névoa) ---------------------------
+// --- Rajadas (arrastar, WASD, memória da névoa, digitação na ficha) --------
 
 /**
- * Comandos de valor absoluto que chegam em rajada (um por quadro) e podem ir ao servidor
- * agrupados: só o último valor importa. Mesma chave = mesma rajada; null = enviar na hora.
+ * Campos da ficha editados digitando (cada tecla vira um `patchSheet` com o campo inteiro: a
+ * lista de relações, os temas, os estudos, as páginas de anotações).
+ */
+const TYPED_SHEET_FIELDS: ReadonlySet<string> = new Set(['relations', 'themes', 'studies', 'notes']);
+
+/**
+ * É digitação na ficha? Um `patchSheet` só com campos de texto (sem barras de status). Vai ao
+ * servidor depois de uma pausa na digitação, não a cada tecla: a tela de quem digita muda na
+ * hora; a dos outros, quando a pessoa para (ou sai do campo ou da mesa).
+ */
+export function isSheetTyping(command: TableCommand): command is Extract<TableCommand, { type: 'patchSheet' }> {
+  if (command.type !== 'patchSheet' || command.payload.bars) return false;
+  const fields = Object.keys(command.payload.patch);
+  return fields.length > 0 && fields.every((f) => TYPED_SHEET_FIELDS.has(f));
+}
+
+/**
+ * Comandos de valor absoluto que chegam em rajada (um por quadro ou por tecla) e podem ir ao
+ * servidor agrupados: só o último valor importa. Mesma chave = mesma rajada; null = enviar na hora.
  */
 export function burstKey(command: TableCommand): string | null {
+  if (isSheetTyping(command)) {
+    const fields = Object.keys(command.payload.patch).sort().join(',');
+    return `sheet:${command.payload.sheetId}:${fields}`;
+  }
   switch (command.type) {
     case 'moveToken':
     case 'moveTokens':
