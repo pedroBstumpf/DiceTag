@@ -55,6 +55,11 @@
     </div>
   }
 
+  <!-- Canto inferior esquerdo: quem está na mesa online (some no modo imersivo) -->
+  @if (!session.immersive()) {
+    <app-online-players class="absolute bottom-3 left-3 z-10" />
+  }
+
   <!-- ===== Camada 2: janelas (podem ficar em qualquer lugar da tela) ===== -->
   <div #windowLayer class="pointer-events-none absolute inset-0 isolate z-20">
     @for (win of windows.windows(); track win.id) {

@@ -23,6 +23,7 @@ import { ActionBar } from './components/action-bar/action-bar';
 import { CharacterSheetView } from './components/character-sheet/character-sheet';
 import { EntryWindow } from './components/entry-window/entry-window';
 import { EquippedItemWindow, parseEquippedWindow } from './components/equipped-item-window/equipped-item-window';
+import { OnlinePlayers } from './components/online-players/online-players';
 import { DROP_WINDOW, DropWindow } from './components/drop-window/drop-window';
 import { itemSources } from './components/sheet-inventory/sheet-inventory';
 import { inventoryRow } from './utils/inventory';
@@ -98,6 +99,7 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     ToolBar,
     SidePanel,
     ActionBar,
+    OnlinePlayers,
     EntryWindow,
     CharacterSheetView,
     TokenWindow,

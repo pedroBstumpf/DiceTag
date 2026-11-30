@@ -220,7 +220,8 @@ Mensagens JSON com o campo `t`; o protocolo completo está em `src/realtime/prot
 - Cliente envia `cmd` (um dos comandos da mesa, os mesmos do `TableSessionService`), `roll`, `event`
   (ping/efeito, não salvo) e `sync`. Cada tipo tem o próprio limite de tamanho (`realtime/budgets.ts`).
 - Servidor responde `welcome` (estado inicial), `ack`/`nack` (aceito/recusado), `cmd` (para o mestre),
-  `state` (para jogadores: o estado já filtrado, só quando muda para eles), `event`, `world` (o mundo mudou) e `error`.
+  `state` (para jogadores: o estado já filtrado, só quando muda para eles), `event`, `world` (o mundo mudou),
+  `presence` (quem está na sala: conta, nome e papel, a todos, quando alguém entra ou sai) e `error`.
 - Com névoa, `welcome`/`state` levam `vision`: os polígonos de visão calculados no servidor. O jogador
   não recebe as paredes (revelariam a planta), só as portas que já viu.
 

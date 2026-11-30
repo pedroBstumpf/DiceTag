@@ -49,6 +49,21 @@ describe('abertura da conexão', () => {
     a.ws.close();
     b.ws.close();
   });
+
+  it('quem está na sala: todos recebem a lista ao entrar e ao sair alguém', async () => {
+    const a = await openSocket(port, tableId, gm.cookie);
+    expect((await a.next('presence')).people).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
+    const b = await openSocket(port, tableId, player.cookie);
+    const both = [
+      { userId: gm.id, name: 'Mestre', role: 'gm' },
+      { userId: player.id, name: 'Jogadora', role: 'player' },
+    ];
+    expect((await b.next('presence')).people).toEqual(both);
+    expect((await a.next('presence')).people).toEqual(both);
+    b.ws.close();
+    expect((await a.next('presence')).people).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
+    a.ws.close();
+  });
 });
 
 describe('comandos em tempo real', () => {

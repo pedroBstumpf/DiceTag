@@ -2,7 +2,10 @@ import { Point } from '../../../core/models/geometry.model';
 import { FxKind, RollConfig, TableRole, TableState } from '../../../core/models/table-session.model';
 import { TableCommandType } from '../state/commands';
 
-/** Quem está conectado, segundo o servidor (o papel vem da conta: dono = mestre). */
+/**
+ * Uma conta conectada, segundo o servidor (o papel vem da conta: dono = mestre). É o `you` do
+ * `welcome` e cada pessoa da lista `presence` (quem está na sala).
+ */
 export interface RoomIdentity {
   userId: string;
   name: string;
@@ -24,6 +27,7 @@ export type RoomMessage =
   | { t: 'state'; version: number; state: TableState; vision: Point[][] | null }
   | { t: 'event'; event: RoomEvent; by: string }
   | { t: 'world' }
+  | { t: 'presence'; people: RoomIdentity[] }
   | { t: 'error'; code: string; message: string };
 
 /** Evento efêmero: repassado a quem pode vê-lo, sem ser gravado (espelho de `eventSchema` do servidor). */

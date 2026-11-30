@@ -284,7 +284,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | 1 | ~~Poder Final no cartão de rolagem~~ **feita** (#32) | `feat/poder-final-rolagem` | — | Pequena |
 | 2 | ~~Avançar e voltar músicas e sons~~ **feita** (#34) | `feat/avancar-musica` | — | Pequena/média |
 | 3 | ~~Ficha sem envio a cada tecla~~ **feita** | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
-| 4 | Jogadores online na mesa | `feat/jogadores-online` | — | Média |
+| 4 | ~~Jogadores online na mesa~~ **feita** | `feat/jogadores-online` | — | Média |
 | 5 | "Fulano está digitando / editando esta ficha" | `feat/aviso-digitando` | 4 | Média |
 | 6 | Ficha de guilda | `feat/ficha-guilda` | explicação do dono | Média/grande |
 | 7 | Câmera e voz na mesa | `feat/camera-e-voz` | 4 | Grande |
@@ -316,6 +316,8 @@ todas as páginas a cada tecla) virou rajada enviada após 800 ms de pausa ou a 
 lugar onde ficarão as câmeras). O servidor já conta a presença (`RealtimeHub.presence`): passar a enviar à sala a lista
 (conta, nome, papel) quando alguém entra ou sai (mensagem nova no protocolo da sala, `TableRoom`). Mesa local: só você.
 Respeitar o modo imersivo e não cobrir o mapa (cards pequenos, escondíveis).
+*Feita:* mensagem `presence` da sala e cards `OnlinePlayers`. O próprio card aparece sempre, mesmo sozinho (online
+ou na mesa local), porque ali também vai ficar a própria câmera. Detalhes no `CLAUDE.md` ("Quem está na mesa").
 
 **5. Aviso "está digitando / editando".** No chat: "{nome} está digitando". Na ficha aberta: "{nome} está editando esta
 ficha". Evento passageiro pela sala (`sendEvent`, sem gravar), enviado no máximo a cada ~2 s enquanto a pessoa digita

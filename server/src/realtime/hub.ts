@@ -13,6 +13,7 @@ import { readCookie, sessionCookieName } from '../security/cookie';
 import { isAllowedOrigin } from '../security/origin';
 import { MAX_MESSAGE_BYTES, budgetOf } from './budgets';
 import type { RuleContext } from './command-rules';
+import { presenceOf } from './presence';
 import { CLOSE, clientMessage, type ClientMessage } from './protocol';
 import { Room, type Client, type ClientView } from './room';
 import { cryptoRandom, performRoll } from './rolls';
@@ -119,6 +120,7 @@ export class RealtimeHub {
     ws.on('close', () => this.leave(room, client));
     ws.on('error', (err) => this.log.warn({ err: err.message, tableId }, 'erro no WebSocket'));
     room.sendState(client, 'welcome', { userId: client.userId, name: client.userName, role: client.role });
+    room.broadcastPresence();
     this.log.info({ tableId, userId: client.userId, role: client.role }, 'entrou na mesa');
   }
 
@@ -127,8 +129,10 @@ export class RealtimeHub {
     const count = (this.socketsByUser.get(client.userId) ?? 1) - 1;
     if (count > 0) this.socketsByUser.set(client.userId, count);
     else this.socketsByUser.delete(client.userId);
+    // Quem ficou vê a lista nova (a mesma conta com outra aba aberta continua nela)
+    if (room.clients.size) room.broadcastPresence();
     // Último a sair: grava e libera a memória da sala
-    if (!room.clients.size) {
+    else {
       // Mesa vazia: a música não fica "tocando" até a próxima sessão
       room.apply({ type: 'stopAllSounds', payload: {} }, SERVER_AUTHOR);
       room.close(true);
@@ -280,7 +284,7 @@ export class RealtimeHub {
 
   /** Quantas contas diferentes estão conectadas à sala agora (0 = sala fechada). */
   presence(tableId: string): number {
-    return new Set([...(this.rooms.get(tableId)?.clients ?? [])].map((c) => c.userId)).size;
+    return presenceOf(this.rooms.get(tableId)?.clients ?? []).length;
   }
 
   /** A sala está aberta (na memória, com estado próprio): gravar direto no banco seria sobrescrito. */

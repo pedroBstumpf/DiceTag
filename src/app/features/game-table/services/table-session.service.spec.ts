@@ -44,6 +44,13 @@ describe('TableSessionService (fachada)', () => {
     await session.load('mesa');
   });
 
+  it('cards da mesa: sozinho na mesa local, só você, com o papel escolhido', () => {
+    expect(session.people()).toHaveLength(1);
+    expect(session.people()[0].role).toBe(session.role());
+    session.setRole('player');
+    expect(session.people()[0].role).toBe('player');
+  });
+
   it('cria cena, coloca, move e remove um token', async () => {
     const scene = await session.addScene();
     expect(session.activeScene()?.id).toBe(scene.id);

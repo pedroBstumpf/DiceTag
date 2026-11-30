@@ -280,6 +280,8 @@ export class TableSessionService extends SheetStore {
   private typingSince?: number;
   /** Conta conectada e papel dela, segundo o servidor (null = mesa local). */
   readonly online = signal<RoomIdentity | null>(null);
+  /** Mesa online: quem está na sala agora (mestre primeiro), segundo o servidor. Mesa local: vazio. */
+  readonly presence = signal<readonly RoomIdentity[]>([]);
   readonly roomStatus = signal<RoomStatus>('offline');
   /** Motivo de a conexão ter caído de vez (sessão encerrada, mesa excluída…). */
   readonly roomProblem = signal('');
@@ -303,6 +305,16 @@ export class TableSessionService extends SheetStore {
   });
   /** Id da conta atual (a do servidor, na mesa online). */
   readonly accountId = computed(() => this.me()?.id);
+  /**
+   * Quem aparece nos cards da mesa (sempre com você, mesmo sozinho): online, a lista do servidor
+   * (ou só você, até ela chegar); na mesa local, só você, com o papel escolhido na barra de ações.
+   */
+  readonly people = computed<readonly RoomIdentity[]>(() => {
+    const online = this.online();
+    if (online) return this.presence().length ? this.presence() : [online];
+    const me = this.me();
+    return [{ userId: me?.id ?? 'local', name: me?.name ?? 'Você', role: this.role() }];
+  });
   /**
    * Habilidades dos NPCs-referência: moram no NPC do mundo e aparecem aqui como ações
    * do NPC (valem em todas as mesas do mundo).
@@ -1019,6 +1031,7 @@ export class TableSessionService extends SheetStore {
     this.localMoves.set(new Set());
     this.files = this.localFiles;
     this.online.set(null);
+    this.presence.set([]);
     this.serverVision.set(null);
     this.roomStatus.set('offline');
   }
@@ -1055,6 +1068,9 @@ export class TableSessionService extends SheetStore {
         return;
       case 'world':
         this.worldbuild.refreshOnline();
+        return;
+      case 'presence':
+        this.presence.set(message.people);
         return;
       case 'event':
         this.onRoomEvent(message.event);
