@@ -1320,9 +1320,13 @@ export class TableSessionService extends SheetStore {
     this.dispatch('setSoundMaster', { volume });
   }
 
-  /** Mesa online (mestre): toca ou para um som para todos. */
-  setSoundPlaying(entryId: string, playing: boolean): void {
-    this.dispatch('setSoundPlaying', { entryId, playing, startedAt: Date.now() });
+  /**
+   * Mesa online (mestre): toca ou para um som para todos. `offset` (ms) = tocar a partir desse
+   * ponto da faixa (avançar/voltar); o servidor carimba o horário de início com ele.
+   */
+  setSoundPlaying(entryId: string, playing: boolean, offset?: number): void {
+    const at = Math.max(0, Math.round(offset ?? 0));
+    this.dispatch('setSoundPlaying', { entryId, playing, startedAt: Date.now() - at, ...(offset !== undefined && { offset: at }) });
   }
 
   /** Mesa online (mestre): para todos os sons. */

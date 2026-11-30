@@ -250,10 +250,12 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     return own && canEditEntry(ctx.state, entry, ctx.viewer) ? allow(p) : deny(NOT_ALLOWED);
   },
   setSoundMaster: gmOnly(),
-  // Quem chega depois entra no ponto certo da faixa: o horário vem do servidor, não do cliente
+  // Quem chega depois entra no ponto certo da faixa: o horário vem do servidor, não do cliente.
+  // Avançar/voltar (offset) = a faixa "começou" offset ms antes de agora.
   setSoundPlaying: (p, ctx) => {
     if (!isGm(ctx)) return deny(ONLY_GM);
-    return entryOf(ctx.state, p.entryId)?.kind === 'sound' ? allow({ ...p, startedAt: ctx.now }) : deny('Som não encontrado.');
+    if (entryOf(ctx.state, p.entryId)?.kind !== 'sound') return deny('Som não encontrado.');
+    return allow({ ...p, startedAt: Math.max(0, ctx.now - (p.playing ? (p.offset ?? 0) : 0)) });
   },
   stopAllSounds: gmOnly(),
 

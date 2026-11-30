@@ -34,8 +34,13 @@ export function setSoundMaster(state: TableState, { volume }: { volume: number }
 /**
  * Mesa online: toca ou para um som para todos. `startedAt` (carimbado pelo servidor) é o que faz
  * quem entra depois ouvir o mesmo ponto da faixa. Tocar de novo recomeça do início.
+ * Avançar ou voltar a faixa = tocar de novo com `offset` (ms desde o começo da faixa): o servidor
+ * carimba `startedAt` = agora − `offset`, e todas as máquinas pulam para esse ponto.
  */
-export function setSoundPlaying(state: TableState, p: { entryId: string; playing: boolean; startedAt: number }): TableState {
+export function setSoundPlaying(
+  state: TableState,
+  p: { entryId: string; playing: boolean; startedAt: number; offset?: number },
+): TableState {
   const others = (state.playing ?? []).filter((s) => s.entryId !== p.entryId);
   if (p.playing) return { ...state, playing: [...others, { entryId: p.entryId, startedAt: p.startedAt }] };
   return others.length === (state.playing?.length ?? 0) ? state : { ...state, playing: others };

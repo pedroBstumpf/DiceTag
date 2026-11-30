@@ -283,7 +283,8 @@ export const COMMAND_SCHEMAS = {
   // `bars`: só o servidor define (raça que muda o máximo); a regra ignora o que o jogador mandar
   patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, bars: z.array(barSchema).max(20).optional() }),
   setSoundMaster: z.strictObject({ volume: z.number().min(0).max(1) }),
-  setSoundPlaying: z.strictObject({ entryId: id, playing: z.boolean(), startedAt: timestamp }),
+  // offset: ponto da faixa (ms) ao avançar ou voltar; até 24 h
+  setSoundPlaying: z.strictObject({ entryId: id, playing: z.boolean(), startedAt: timestamp, offset: z.int().min(0).max(86_400_000).optional() }),
   stopAllSounds: z.strictObject({}),
   // Tokens
   placeToken: z.strictObject({ sceneId: id, placement }),
