@@ -393,6 +393,16 @@ describe('ficha: regras do servidor para o jogador', () => {
     expect(updateSheet({ ...sheet(['A']), admin: true }, gm).ok).toBe(false);
   });
 
+  it('relações: positivas (1 a 6) ou negativas (-1 a -6), no personagem e no NPC; 0 e fora disso, não', () => {
+    const rel = (level: number, sheetId = 'pc-ana', viewer = ana) =>
+      run('patchSheet', { sheetId, patch: { relations: [{ id: 'r', name: 'Rival', level, description: '' }] } }, viewer);
+    expect(rel(-6).ok).toBe(true);
+    expect(rel(3).ok).toBe(true);
+    expect(rel(0).ok).toBe(false);
+    expect(rel(-7).ok).toBe(false);
+    expect(rel(-2, 'npc-pet').ok).toBe(true);
+  });
+
   it('jogador muda o valor das barras de status, mas não o máximo nem as remove; o mestre muda', () => {
     const hurt = bars().map((b) => (b.id === 'status-body' ? { ...b, value: 10 } : b));
     const stronger = bars().map((b) => (b.id === 'status-body' ? { ...b, max: 99 } : b));

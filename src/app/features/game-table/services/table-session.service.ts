@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Point } from '../../../core/models/geometry.model';
+import { GuildMember, GuildSheet, guildAsSheet, guildBlobIds, guildFieldsOf, normalizeGuild, withGuildBars } from '../../../core/models/guild.model';
 import { WorldItem, npcSheetOf, npcTokenOf } from '../../../core/models/world-item.model';
 import { WorldbuildService } from '../../worldbuild/services/worldbuild.service';
 import {
@@ -85,6 +86,7 @@ import {
 import { findDrop } from '../state/drops';
 import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
+import { guildPatchOf } from '../state/guilds';
 import { sheetPatchOf } from '../state/sheets';
 import { EMPTY_UNDO, UndoEntry, UndoStacks, extendLastUndo, inverseOf, inverseOfAll, recordUndo, undoKey } from '../state/undo';
 import { NO_SELECTION, TokenSelection, keepOnly, selectMany, selectOne, toggleInSelection, without } from '../utils/selection';
@@ -1499,6 +1501,8 @@ export class TableSessionService extends SheetStore {
     if (entry?.token?.blobId) void this.files.remove(entry.token.blobId);
     // Imagens personalizadas dos itens do inventário
     this.deleteInventoryBlobs(entry?.sheet?.inventory);
+    // Guilda: a imagem dela, as do inventário e as dos cards de imagem da hierarquia
+    if (entry?.kind === 'guild') this.removeGuildImages(guildBlobIds(this.guildOf(entry)));
   }
 
   /**
@@ -1553,8 +1557,12 @@ export class TableSessionService extends SheetStore {
   // O id da ficha é o id da entrada (personagem ou NPC). NPC-referência lê e grava
   // a ficha base no bestiário.
 
-  /** Ficha da entrada com os valores padrão dos campos ausentes (sempre 3 temas e 1+ página). */
+  /**
+   * Ficha da entrada com os valores padrão dos campos ausentes (sempre 3 temas e 1+ página).
+   * Guilda: a projeção para as peças comuns (`guildAsSheet`: níveis dobrados, pesquisas como estudos).
+   */
   sheetOf(entry: TableEntry): CharacterSheet {
+    if (entry.kind === 'guild') return guildAsSheet(this.guildOf(entry));
     const base = this.worldNpcOf(entry);
     return base ? npcSheetOf(base) : normalizeSheet(entry.sheet);
   }
@@ -1563,6 +1571,10 @@ export class TableSessionService extends SheetStore {
     const placementId = tokenSheetPlacement(id);
     if (placementId) return this.tokenSheetData(id, placementId);
     const entry = this.entryById().get(id);
+    if (entry?.kind === 'guild') {
+      const guild = this.guildOf(entry);
+      return { id, kind: 'guild', level: 'guild', name: entry.name, blobId: guild.blobId, sheet: guildAsSheet(guild), bars: guild.bars, tags: guild.tags, entry };
+    }
     if (!entry || !hasSheet(entry.kind)) return null;
     const token = this.tokenOf(entry);
     const isBase = !!this.worldNpcOf(entry);
@@ -1594,8 +1606,9 @@ export class TableSessionService extends SheetStore {
     this.updateEntry(id, { name: trimmed });
   }
 
-  /** A imagem é sempre a da ficha do NPC (a mesma em todos os tokens dele). */
+  /** A imagem é sempre a da ficha do NPC (a mesma em todos os tokens dele). Guilda: a imagem dela. */
   setSheetImage(id: string, file: File): Promise<void> {
+    if (this.entryById().get(id)?.kind === 'guild') return this.setGuildImage(id, file);
     const placementId = tokenSheetPlacement(id);
     const entryId = placementId ? this.findPlacement(placementId)?.entryId : id;
     return entryId ? this.setTokenImage(entryId, file) : Promise.resolve();
@@ -1617,6 +1630,10 @@ export class TableSessionService extends SheetStore {
     }
     const entry = this.entryById().get(id);
     if (!entry) return;
+    if (entry.kind === 'guild') {
+      this.updateGuild(id, guildFieldsOf(patch));
+      return;
+    }
     const base = this.worldNpcOf(entry);
     if (base) this.worldServiceOf(entry).update(base.id, { sheet: { ...npcSheetOf(base), ...patch } });
     // Só os campos alterados: quem aplica junta com a ficha atual (duas pessoas não se apagam)
@@ -1627,6 +1644,10 @@ export class TableSessionService extends SheetStore {
 
   updateStatus(id: string, patch: { bars?: TokenBar[]; tags?: TokenTag[] }): void {
     this.notifyTyping(id);
+    if (this.entryById().get(id)?.kind === 'guild') {
+      this.updateGuild(id, { ...(patch.bars && { bars: withGuildBars(patch.bars) }), ...(patch.tags && { tags: patch.tags }) });
+      return;
+    }
     const placementId = tokenSheetPlacement(id);
     if (!placementId) return void this.updateEntryToken(id, patch);
     // Token de NPC: barras e etiquetas são só dele
@@ -1648,6 +1669,58 @@ export class TableSessionService extends SheetStore {
       tags: token.tags,
       entry: token.entry,
     };
+  }
+
+  // --- Guildas -------------------------------------------------------------
+  // Modelo próprio (`TableEntry.guild`, comandos `patchGuild`/`setGuildMembers`). Inventário,
+  // anotações, equipados e rolagens a veem como ficha (`sheetOf`/`sheetData` acima).
+
+  /** Guildas que a conta vê no painel: o mestre (e a mesa local) todas; o jogador online, as de que é membro. */
+  readonly guilds = computed(() => this.entries().filter((e) => e.kind === 'guild' && rules.canEdit(e, this.viewer())));
+
+  /** Guilda da entrada com os valores padrão dos campos ausentes. */
+  guildOf(entry: TableEntry): GuildSheet {
+    return normalizeGuild(entry.guild);
+  }
+
+  /** A conta faz parte da guilda? (o mestre e a mesa local: todas) */
+  canEditGuild(id: string): boolean {
+    const entry = this.entryById().get(id);
+    return entry?.kind === 'guild' && rules.canEdit(entry, this.viewer());
+  }
+
+  /** Altera campos da guilda (só os alterados vão no comando; quem aplica junta com a guilda atual). */
+  updateGuild(id: string, patch: Partial<GuildSheet>): void {
+    if (!Object.keys(patch).length) return;
+    this.notifyTyping(id);
+    this.dispatch('patchGuild', { entryId: id, patch: guildPatchOf(patch) });
+  }
+
+  /** Mestre: as contas que fazem parte da guilda (valor final). */
+  setGuildMembers(id: string, userIds: string[]): void {
+    this.dispatch('setGuildMembers', { entryId: id, userIds });
+  }
+
+  /** Troca a imagem da guilda (apaga a anterior). */
+  async setGuildImage(id: string, file: File): Promise<void> {
+    const entry = this.entryById().get(id);
+    if (entry?.kind !== 'guild') return;
+    const old = this.guildOf(entry).blobId;
+    const blobId = await this.uploadFile(file);
+    if (!blobId) return;
+    this.updateGuild(id, { blobId });
+    if (old) void this.files.remove(old);
+  }
+
+  /** Envia uma imagem e devolve o card dela para a hierarquia (null = envio recusado; o aviso explica). */
+  async guildImageMember(file: File): Promise<GuildMember | null> {
+    const blobId = await this.uploadFile(file);
+    return blobId ? { id: newId(), blobId } : null;
+  }
+
+  /** Apaga as imagens de cards de imagem que saíram da hierarquia. */
+  removeGuildImages(blobIds: readonly string[]): void {
+    for (const blobId of blobIds) void this.files.remove(blobId);
   }
 
   // --- Tags dos temas nas ações --------------------------------------------
@@ -1696,13 +1769,17 @@ export class TableSessionService extends SheetStore {
       });
   }
 
-  /** Estudos e Treinos do personagem com etiqueta preenchida (ligados à rolagem sem modificador). */
+  /**
+   * Estudos e Treinos do personagem (na guilda, Pesquisas e Construções) com etiqueta preenchida
+   * (ligados à rolagem sem modificador).
+   */
   studyTagsOf(sheetId: string | undefined): SheetTagOption[] {
     const data = sheetId ? this.sheetData(sheetId) : null;
-    if (data?.kind !== 'character') return [];
+    if (data?.kind !== 'character' && data?.kind !== 'guild') return [];
+    const theme = data.kind === 'guild' ? 'Pesquisas e Construções' : 'Estudos e Treinos';
     return data.sheet.studies
       .filter((s) => s.text.trim())
-      .map((s) => ({ id: s.id, text: s.text.trim(), level: 0, theme: 'Estudos e Treinos', flaw: false, study: true }));
+      .map((s) => ({ id: s.id, text: s.text.trim(), level: 0, theme, flaw: false, study: true }));
   }
 
   /** Tudo o que pode ser ligado a uma rolagem: tags dos temas, etiquetas dos itens equipados e estudos. */

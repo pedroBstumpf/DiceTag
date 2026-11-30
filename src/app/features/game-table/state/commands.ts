@@ -5,6 +5,7 @@ import { addWall, removeWall, setDoorOpen, setExplored, setFog, setFogMemory, se
 import { addStroke, eraseStrokes, restoreStrokes } from './drawings';
 import { addDrop, moveDrop, removeDrop, setDropQuantity, updateDrop } from './drops';
 import { addFixedFx, clearFixedFx, removeFixedFx } from './fixed-fx';
+import { patchGuild, setGuildMembers } from './guilds';
 import { dropFromInventory, pickUpDrop, transferItem } from './inventory';
 import { addLevel, removeLevel, renameLevel, setLevelImage, setPlayerLevel } from './levels';
 import { addTableItem, setLoreReveal, updateTableItem } from './lore';
@@ -53,6 +54,9 @@ export const TABLE_COMMANDS = {
   removeEntry,
   // Ficha por campo (personagem, NPC da mesa, cópia do token de NPC)
   patchSheet,
+  // Ficha de guilda (por campo) e quem faz parte dela (só o mestre)
+  patchGuild,
+  setGuildMembers,
   setSoundMaster,
   setSoundPlaying,
   stopAllSounds,

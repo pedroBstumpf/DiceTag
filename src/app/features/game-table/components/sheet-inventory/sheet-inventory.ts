@@ -146,7 +146,7 @@ export class SheetInventory {
    * Itens podem ser arrastados até o mapa (larga uma unidade no chão): só na mesa, por quem
    * edita a ficha, em fichas que moram na mesa (a ficha base do bestiário é o "molde" das cópias).
    */
-  readonly canDrop = computed(() => !this.readonly() && this.tableItemsAllowed());
+  readonly canDrop = computed(() => !this.readonly() && this.tableItemsAllowed() && !this.isGuild());
 
   onDragStart(event: DragEvent, row: InventoryRow): void {
     if (!this.canDrop() || row.missing || row.quantity < 1 || !event.dataTransfer) {
@@ -202,12 +202,18 @@ export class SheetInventory {
 
   // --- Dar itens a outros personagens --------------------------------------
 
-  /** Personagens da mesa que podem receber itens desta ficha (menos ela mesma). */
-  readonly recipients = computed(() =>
-    this.data()?.level !== 'character' || !this.session
-      ? []
-      : this.session.entries().filter((e) => e.kind === 'character' && e.id !== this.sheetId()),
-  );
+  /**
+   * Quem pode receber itens desta ficha (menos ela mesma): do personagem, os outros personagens e
+   * as guildas de que a conta faz parte (o tesouro da guilda); da guilda, os personagens.
+   */
+  readonly recipients = computed(() => {
+    const level = this.data()?.level;
+    const session = this.session;
+    if (!session || (level !== 'character' && level !== 'guild')) return [];
+    return session.entries().filter((e) => e.id !== this.sheetId() && (e.kind === 'character' || (level === 'character' && e.kind === 'guild' && session.canEditGuild(e.id))));
+  });
+  /** Itens da guilda não vão ao chão do mapa (ela não tem token). */
+  private readonly isGuild = computed(() => this.data()?.level === 'guild');
 
   /** Dá uma unidade do item (com nome, etiquetas e imagem personalizados) a outro personagem. */
   async give(row: InventoryRow, target: TableEntry): Promise<void> {

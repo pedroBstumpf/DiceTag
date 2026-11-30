@@ -1,0 +1,145 @@
+<p class="mb-3 text-xs leading-relaxed text-slate-400">
+  Do topo para a base: cada linha tem um cargo e até {{ maxMembers }} membros (personagens, NPCs da mesa ou imagens).
+</p>
+
+<div class="flex flex-col">
+  @for (rank of ranks(); track rank.id; let first = $first; let last = $last) {
+    <!-- Filete dourado ligando uma linha à seguinte (efeito de árvore) -->
+    @if (!first) {
+      <div class="grid grid-cols-[minmax(7rem,10rem)_1fr] gap-3" aria-hidden="true">
+        <span></span>
+        <span class="mx-auto h-5 w-px bg-astral-500/50"></span>
+      </div>
+    }
+    <div class="grid grid-cols-[minmax(7rem,10rem)_1fr] items-center gap-3">
+      <!-- Cargo -->
+      <div class="flex min-w-0 flex-col gap-1">
+        <input
+          #rankTitle
+          class="sheet-input w-full font-book text-sm"
+          placeholder="Cargo"
+          aria-label="Cargo da linha"
+          [value]="rank.title"
+          [disabled]="!canEdit()"
+          (input)="renameRank(rank, rankTitle.value)"
+        />
+        @if (canEdit()) {
+          <div class="flex gap-0.5">
+            <button type="button" class="grid size-6 place-items-center rounded text-slate-500 hover:bg-white/10 hover:text-slate-200 disabled:opacity-30" aria-label="Subir linha" matTooltip="Subir" [disabled]="first" (click)="moveRank(rank, -1)">
+              <mat-icon class="!text-[16px]">arrow_upward</mat-icon>
+            </button>
+            <button type="button" class="grid size-6 place-items-center rounded text-slate-500 hover:bg-white/10 hover:text-slate-200 disabled:opacity-30" aria-label="Descer linha" matTooltip="Descer" [disabled]="last" (click)="moveRank(rank, 1)">
+              <mat-icon class="!text-[16px]">arrow_downward</mat-icon>
+            </button>
+            <button type="button" class="grid size-6 place-items-center rounded text-slate-500 hover:bg-red-500/15 hover:text-red-300" aria-label="Excluir linha" matTooltip="Excluir linha" (click)="removeRank(rank)">
+              <mat-icon class="!text-[16px]">delete</mat-icon>
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Cards da linha -->
+      <div class="flex min-h-20 flex-wrap items-start justify-center gap-2 rounded-xl bg-white/[0.02] p-2 ring-1 ring-astral-500/15">
+        @for (view of membersOf(rank); track view.member.id) {
+          <div class="group relative flex w-16 flex-col items-center gap-1">
+            <button
+              type="button"
+              class="grid size-12 place-items-center overflow-hidden rounded-full bg-ink-800 ring-1 ring-astral-500/40 transition-shadow enabled:hover:ring-astral-300"
+              [disabled]="!view.entry"
+              [matTooltip]="view.entry ? 'Abrir ' + view.name : ''"
+              [attr.aria-label]="view.entry ? 'Abrir ' + view.name : view.name || 'Imagem'"
+              (click)="open(view)"
+            >
+              @if (blobs.url(view.blobId); as src) {
+                <img [src]="src" alt="" class="size-full object-cover object-top" />
+              } @else {
+                <mat-icon class="!text-[22px]" [class]="view.color">{{ view.icon }}</mat-icon>
+              }
+            </button>
+            @if (view.entry || !canEdit()) {
+              <span class="w-full truncate text-center text-[10px] leading-tight text-slate-300" [title]="view.name">{{ view.name || '—' }}</span>
+            } @else {
+              <!-- Card de imagem: legenda editável -->
+              <input
+                #caption
+                class="w-full rounded bg-transparent text-center text-[10px] leading-tight text-slate-300 outline-none placeholder:text-slate-600 focus:bg-ink-950 focus:ring-1 focus:ring-astral-500/60"
+                placeholder="Legenda"
+                aria-label="Legenda da imagem"
+                [value]="view.member.name ?? ''"
+                (blur)="renameMember(rank, view.member, caption.value)"
+                (keydown.enter)="caption.blur()"
+              />
+            }
+            @if (canEdit()) {
+              <button
+                type="button"
+                class="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-ink-900 text-slate-400 opacity-0 ring-1 ring-white/15 hover:text-red-300 group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100"
+                [attr.aria-label]="'Tirar ' + (view.name || 'imagem')"
+                (click)="removeMember(rank, view.member)"
+              >
+                <mat-icon class="!text-[12px]">close</mat-icon>
+              </button>
+            }
+          </div>
+        }
+        @if (canEdit() && !isFull(rank)) {
+          <div class="flex w-16 flex-col items-center gap-1">
+            <button
+              type="button"
+              class="grid size-12 place-items-center rounded-full border border-dashed border-astral-500/50 text-astral-300 hover:bg-astral-500/10"
+              aria-label="Adicionar membro à linha"
+              matTooltip="Adicionar membro"
+              [matMenuTriggerFor]="addMenu"
+            >
+              <mat-icon>add</mat-icon>
+            </button>
+            <span class="text-[10px] text-slate-500">{{ rank.members.length }}/{{ maxMembers }}</span>
+          </div>
+          <input #imageInput type="file" accept="image/*" hidden (change)="onImagePicked(rank, imageInput)" />
+          <mat-menu #addMenu="matMenu">
+            <p class="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Personagens</p>
+            @for (c of characters(); track c.id) {
+              <button mat-menu-item [disabled]="inRank(rank, c)" (click)="addEntry(rank, c)">
+                <mat-icon class="text-astral-300">person</mat-icon>
+                <span>{{ c.name }}</span>
+              </button>
+            } @empty {
+              <p class="px-4 pb-2 text-xs text-slate-500">Nenhum personagem na mesa.</p>
+            }
+            <p class="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">NPCs</p>
+            @for (n of npcs(); track n.id) {
+              <button mat-menu-item [disabled]="inRank(rank, n)" (click)="addEntry(rank, n)">
+                <mat-icon class="text-violet-300">smart_toy</mat-icon>
+                <span>{{ n.name }}</span>
+              </button>
+            } @empty {
+              <p class="px-4 pb-2 text-xs text-slate-500">Nenhum NPC na mesa.</p>
+            }
+            <button mat-menu-item (click)="imageInput.click()">
+              <mat-icon class="text-astral-300">add_photo_alternate</mat-icon>
+              <span>Enviar imagem</span>
+            </button>
+            @if (canUseLibrary()) {
+              <button mat-menu-item (click)="pickFromLibrary(rank)">
+                <mat-icon class="text-astral-300">perm_media</mat-icon>
+                <span>Imagem da biblioteca</span>
+              </button>
+            }
+          </mat-menu>
+        }
+        @if (!membersOf(rank).length && (!canEdit() || isFull(rank))) {
+          <p class="self-center text-xs text-slate-600">Ninguém nesta linha.</p>
+        }
+      </div>
+    </div>
+  } @empty {
+    <p class="py-8 text-center text-sm text-slate-500">A hierarquia está vazia. Crie a primeira linha (o topo da guilda).</p>
+  }
+</div>
+
+@if (canEdit()) {
+  <button type="button" class="mt-4 flex items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="addRank()">
+    <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+    Nova linha
+  </button>
+}

@@ -35,7 +35,8 @@ organizar toda a atmosfera de uma campanha.
 | **Desfazer/refazer** (Ctrl+Z / Ctrl+Y) das ações do mapa, como comandos (valem na mesa online) | Pronto |
 | **Itens no mapa** (largar da Lore ou do inventário; abrir o cartão; pegar com personagem ou NPC) | Pronto |
 | **Ficha de personagem** (abas Ficha, Inventário, Anotações, Habilidades; cards Básico, Status, Relações, 3 Temas) | Pronto |
-| **Ficha de NPC** (igual à de personagem, sem Anotações nem Relações; controle por jogador; ficha/inventário públicos; **loja em Eiros**) | Pronto |
+| **Ficha de NPC** (igual à de personagem, sem Anotações; controle por jogador; ficha/inventário públicos; **loja em Eiros**) | Pronto |
+| **Ficha de guilda** (modelo próprio; membros escolhidos pelo mestre; 5 status, temas de 2 a 12, Pesquisas e Construções, **Hierarquia**; rola pelo "Rolar") | Pronto |
 | **Automações** (dono personagem/NPC/geral, ícone, rolagem 2d12/3d6 + modificador, efeito especial) | Pronto |
 | **Rolagem de dados** (2d12: falha crítica…sucesso crítico; 3d6: azar/neutro/sorte) + **chat** da mesa | Pronto |
 | **Efeitos especiais** no mapa (20 efeitos em 4 grupos; 13 cores por elemento) | Pronto |
@@ -137,6 +138,7 @@ src/
     │   │   ├── game-table.model.ts     # GameTable, GAME_SYSTEMS, TABLE_ACCENTS
     │   │   ├── table-session.model.ts  # Scene, TableEntry, TableState, tokens, paredes, traços, anotações,
     │   │   │                           # ficha (CharacterSheet, STATUS_BARS, withStatusBars), constantes + spec
+    │   │   ├── guild.model.ts          # GuildSheet (ficha de guilda), GUILD_STATUS_BARS, normalizeGuild, guildAsSheet + spec
     │   │   ├── tag.model.ts            # Tag (etiqueta: texto, cor, nível) e TAG_COLORS
     │   │   ├── world-item.model.ts     # WorldItem (inclui `item`), TimelineEvent, TimelineLink, WORLD_ITEM_META, TIMELINE_COLORS
     │   │   ├── world.model.ts          # World (mundo), MAX_WORLDS = 2, DEFAULT_WORLD_ID, worldbuildKey
@@ -208,6 +210,7 @@ src/
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
+            │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
             │   ├── permissions.ts      # canEdit, sheetAccess, canSeeLoreItem… com Viewer { role, userId }
             │   ├── player-view.ts      # o que o jogador vê sob a névoa (tokens, anotações, portas)
@@ -226,6 +229,7 @@ src/
             │   ├── race.ts             # raça/sub-raça na ficha: rótulos e modificadores de status (aplicar/desfazer) + spec
             │   ├── dice.ts             # rolagem 2d12/3d6, faixas de resultado, effectiveModifier (fixo + níveis das tags ligadas) + spec
             │   ├── typing.ts           # aviso "digitando": ritmo (canNotifyTyping) e texto (typingText) + spec
+            │   ├── guild-hierarchy.ts  # linhas e cards da Hierarquia da guilda (até 7 por linha) + spec
             │   └── effects.ts          # buildFx: os 20 efeitos descritos como dados (partes SVG + animações)
             └── components/
                 ├── map-stage/          # ORQUESTRADOR do mapa: zoom, pan, tela↔mundo, roteamento por ferramenta, WASD
@@ -243,6 +247,8 @@ src/
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
                 ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Habilidades)
+                ├── guild-sheet/        # FICHA de guilda (abas Ficha, Inventário, Anotações, Hierarquia; "Rolar pela guilda")
+                ├── guild-hierarchy/    # aba Hierarquia: cargos e cards (personagens, NPCs, imagens)
                 ├── sheet-inventory/    # aba Inventário: lista de itens + cartão; equipado; no NPC, preços e compra (loja)
                 ├── equipped-item-window/ # janela do cartão de um item equipado (lista "Equipados" da aba Ficha)
                 ├── table-item-window/  # janela do cartão de um item criado na mesa (aba Lore)
@@ -467,7 +473,7 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   `femaleBlobId` — só guardadas por enquanto — e `statusMods` por barra de status; editor `RaceCard`, menu Criar →
   "Raça"; `setRaceImage` / `clearRaceImage`; excluir apaga as imagens).
 - **Bestiário (NPCs):** aba **NPCs** do explorador (e "NPC" no menu Criar). A ficha base abre com a mesma
-  `CharacterSheetView` + `WorldNpcStore` (diretiva `appWorldNpcSheet`), sem Relações nem Anotações. A aba
+  `CharacterSheetView` + `WorldNpcStore` (diretiva `appWorldNpcSheet`), sem Anotações. A aba
   **Habilidades** edita ali mesmo (nome, dados, modificador; ícone, tags e efeito só na mesa) as `WorldItem.abilities`
   do NPC, que valem em todas as mesas do mundo (ver "Ações automatizadas").
   Excluir um NPC do Worldbuild apaga a imagem e as imagens personalizadas do inventário dele.
@@ -763,7 +769,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
     **Máximo das barras de status:** na mesa, só o mestre edita à mão (`canEditStatusMax` em `state/permissions.ts`;
     campo desabilitado na ficha e na janela "Token", `TokenEditor.lockStatusMax`). O jogador muda o valor atual, e o
     máximo dele só muda pela raça. Fora da mesa (bestiário no Worldbuild) quem edita a ficha edita o máximo.
-  - **Relações:** nome, nível **1–6** (`LevelPips`) e descrição.
+  - **Relações** (personagem, NPC e guilda): nome, sinal (botão **+/−**: positiva ou negativa), nível **1–6** ou
+    **−1 a −6** (`LevelPips`, vermelho quando negativa) e descrição. O servidor aceita −6…−1 e 1…6 (nunca 0).
   - **Temas (3):** nome + tags com nível **1–6** (cada tag pode ser **mágica**, ver "Tags mágicas") e, embaixo, **Defeitos** (`flaws`) com nível **-1 a -6**
     (`LevelPips` com `negative`). Fichas antigas ganham `flaws: []` em `sheetOf`. Só personagem: **Objetivo** abaixo dos
     defeitos (`goal`, texto, + `goalProgress` de 0 a `GOAL_STEPS` = 5 marcadores azuis; clicar no último aceso desmarca)
@@ -835,7 +842,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   antigas e não muda o servidor.
 
 ### Ficha de NPC (mesma `CharacterSheetView`, `isNpc`)
-- Igual à do personagem, **sem a aba Anotações e sem o card Relações** (abas Ficha, Inventário, Habilidades).
+- Igual à do personagem, **sem a aba Anotações** (abas Ficha, Inventário, Habilidades). Tem o card Relações (desde a
+  ficha de guilda, com relações positivas ou negativas).
   NPCs também têm as barras de status (`hasSheet`). Ações de NPC também usam as tags dos temas.
 - **Três níveis** (`SheetData.level`), todos pela mesma tela e pelo `SheetStore`:
   1. **Bestiário** (`world`): a ficha base no Worldbuild do mundo.
@@ -876,7 +884,45 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
 - **NPC derrotado** (`isDown`: alguma barra de status em 0; `isDefeated`: na ficha ou em qualquer token dele): o token
   ganha um **X vermelho** e, com o inventário visível, o jogador vê **"Lootear"** em vez de "Comprar" (pega sem pagar).
 - **"Dar para…"** (cartão do item, inventário de personagem, quem edita a ficha): lista os outros personagens da mesa
-  e passa uma unidade com a personalização do dono.
+  e as guildas de que a conta é membro, e passa uma unidade com a personalização do dono. Do inventário da guilda,
+  lista os personagens.
+
+### Ficha de guilda (`GuildSheetView`, `TableEntry.guild`, modelo próprio) — `core/models/guild.model.ts` + spec
+- **Terceiro tipo de ficha** (`kind: 'guild'`), com modelo próprio (`GuildSheet`) e comandos próprios: `patchGuild`
+  (por campo, `null` apaga; `state/guilds.ts`) e `setGuildMembers` (valor final). Painel direito, aba Fichas, seção
+  **Guildas**: só o mestre cria ("+") e exclui; o jogador vê só as de que é membro (sem nenhuma, a seção some).
+  Não vai ao mapa (sem token; itens dela não são largados no chão) e não tem ações (barra de baixo vazia com ela agindo).
+- **Membros** (`TableEntry.memberUserIds`, só o mestre; caixas no topo da aba Ficha com `session.players`): veem,
+  editam e rolam pela guilda (`isGuildMember`; `canEdit` da guilda = mestre ou membro; na mesa local, qualquer um).
+  Os outros não a recebem (projeção do servidor) nem a abrem.
+- **Conteúdo:** imagem (`GuildSheet.blobId`), nome, **Relações** positivas (1 a 6) ou negativas (−1 a −6; botão +/−
+  ao lado dos losangos, que ficam vermelhos), **Status** com cinco barras fixas
+  `GUILD_STATUS_BARS` (Defesa vermelho, Intriga verde, Magia azul, Riqueza roxo, População amarelo; 24/24;
+  `withGuildBars`) + etiquetas, **3 temas** (`GuildTheme`: aspectos, **um** defeito e objetivo com avanço/abandono),
+  **Equipados**, **Pesquisas e Construções** (`researches`, 3, as regras dos Estudos), **Inventário** com Eiros (o
+  tesouro) e **Anotações** (de todos os membros; o servidor não as esconde). Sem raça, rótulos, tag mágica nem Habilidades.
+- **Níveis valem 2** (`GUILD_LEVEL_STEP`): guardados de 1 a 6 (defeito −1 a −6) e exibidos/rolados em dobro (2 a 12;
+  `LevelPips` com `step`). Máximo das barras e SN das pesquisas: só o mestre (como na ficha; conferido no servidor por
+  `playerGuildPatch` em `realtime/sheet-rules.ts`).
+- **Peças comuns por projeção:** `sheetOf`/`sheetData` devolvem a guilda como ficha (`guildAsSheet`: aspectos e
+  defeito dobrados, defeito sem texto fora, pesquisas como estudos; `SheetData.kind`/`level` = `'guild'`) e
+  `updateSheet`/`updateStatus` traduzem de volta (`guildFieldsOf`) num `patchGuild`. Assim `SheetInventory`,
+  `SheetNotes`, `EquippedItemWindow`, `transferItem` (`inventoryHolder` aceita guilda) e as rolagens servem às duas.
+- **Rolagem:** "Rolar pela guilda" na janela (membros e mestre; `QuickRoll` com `forSheet`) e a guilda no menu
+  "Agindo" do mestre. A guilda rola **4d12** no lugar do 2d12 (`GUILD_DICE_KINDS` = 4d12 e 3d6; o `QuickRoll` troca os
+  dados conforme quem rola), com as faixas do 2d12 em dobro: < 0 falha crítica · < 24 falha · 24–35 sucesso parcial ·
+  36–47 sucesso · 48+ sucesso crítico (`rollOutcome`). O servidor recusa 2d12 da guilda e 4d12 de qualquer outra ficha.
+  Sai no chat em nome da guilda; aspectos +2×nível, defeito −2×nível, itens equipados, etiquetas e pesquisas (treino:
+  falha não treina). Tem Poder Final, como o 2d12. Sem Mana. As tags da guilda **não** entram nas rolagens dos personagens. No servidor,
+  `rolls.ts` usa a mesma projeção e grava o treino com `patchGuild { researches }`.
+- **Hierarquia** (`GuildRank { title, members }`, `GuildHierarchy`, regras em `utils/guild-hierarchy.ts` + spec): linhas
+  sem limite, a primeira é o topo; cargo em texto livre à esquerda; até `GUILD_RANK_MAX_MEMBERS` = 7 cards por linha:
+  personagem ou NPC da mesa (`entryId`; imagem e nome da ficha; clique abre a ficha, se a conta puder) ou imagem
+  enviada (`blobId` + legenda). A mesma ficha não se repete na linha; ficha excluída some na leitura (`liveMembers`).
+  Estar na hierarquia não dá acesso. O servidor manda aos membros os NPCs citados (nome e token, sem a ficha) e só
+  aceita do jogador card novo de personagem ou de NPC que ele já vê (controla ou com token na cena aberta).
+- **Excluir** a guilda apaga a imagem, as do inventário e as dos cards de imagem (`guildBlobIds`). Cópia do navegador:
+  `memberUserIds` sai (como `controllerUserId`). Ctrl+Z não cobre a guilda (como a ficha).
 
 ### Ações automatizadas (automações)
 - **Dono** (`TableEntry.ownerEntryId`): personagem = ação do jogador dele; NPC = ação do mestre para aquele NPC
@@ -901,7 +947,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   quem age (`actorSheetId`); cada etiqueta (de status ou de item) vira bônus ou penalidade (clique: + → − → fora; sem nível vale 1), regra
   pura em `quickModifier` (`utils/dice.ts`). `session.quickRoll` grava no chat ("Rolagem", ícone `casino`).
 - **Rolagem** (`RollConfig { dice: '2d12' | '3d6', modifier, attributes? }`, puro em `utils/dice.ts`):
-  2d12 → total < 0 falha crítica · < 12 falha · 12–17 sucesso parcial · 18–23 sucesso · **24+ sucesso crítico**;
+  2d12 → total < 0 falha crítica · < 12 falha · 12–17 sucesso parcial · 18–23 sucesso · **24+ sucesso crítico**
+  (4d12, só da guilda: as mesmas faixas em dobro);
   3d6 → até 9 azar · 10–12 neutro · 13+ sorte. O modificador passa sempre por `effectiveModifier(roll, levels)`:
   valor fixo + nível atual das tags dos temas ligadas em `roll.attributes` (defeitos subtraem).
   **3d6 não usa etiquetas** (`rollUsesTags`): nem temas, itens, status ou estudos; vale só o modificador fixo. As tags
@@ -1092,7 +1139,7 @@ O `MapStage` recebe `insets` para enquadrar o mapa só na área livre entre as b
 | `worlds:<userId>` | `World[]` (mundos do usuário; ausente = só o primeiro) |
 | `worldbuild:<userId>` | `WorldItem[]` do primeiro mundo (`DEFAULT_WORLD_ID`; itens, NPCs do bestiário, raças…) |
 | `worldbuild:<userId>:<worldId>` | `WorldItem[]` dos outros mundos |
-| `table-state:<tableId>` | `TableState` (cenas com tokens/névoa/memória/paredes/portas/desenhos/anotações/itens no chão/camadas/vista, pastas de cenas, cena ativa, arquivos — com a ficha do personagem em `sheet` e os NPCs como referência ao bestiário —, tokens de NPC com ficha própria, volume mestre, chat, organização da Lore, itens criados na mesa por jogadores) |
+| `table-state:<tableId>` | `TableState` (cenas com tokens/névoa/memória/paredes/portas/desenhos/anotações/itens no chão/camadas/vista, pastas de cenas, cena ativa, arquivos — com a ficha do personagem em `sheet`, as guildas em `guild` e os NPCs como referência ao bestiário —, tokens de NPC com ficha própria, volume mestre, chat, organização da Lore, itens criados na mesa por jogadores) |
 | `blob:<id>` | `Blob` de imagem/mapa/áudio/imagem de token (via `LocalFileStore`; na mesa online, no servidor) |
 | `desk:<userId>:<worldId>` | `OpenWindow[]`: janelas da mesa de trabalho do Worldbuild daquele mundo (posição, tamanho, estado) |
 | `localStorage: dicetag.session` | id do usuário logado |

@@ -1,5 +1,7 @@
 import {
+  GUILD_STATUS_BARS,
   STATUS_BARS,
+  applyFieldPatch,
   applyRace,
   applySheetPatch,
   canEditStatusMax,
@@ -8,9 +10,13 @@ import {
   npcSheetOf,
   npcTokenOf,
   raceTraitsOf,
+  withGuildBars,
   withStatusBars,
   type CharacterSheet,
   type CharacterStudy,
+  type GuildPatch,
+  type GuildRank,
+  type GuildSheet,
   type InventoryEntry,
   type RaceChoice,
   type SheetPatch,
@@ -155,6 +161,52 @@ function newItemsAllowed(ctx: RuleContext, before: readonly InventoryEntry[], ne
     if (entry.table) return (ctx.state.items ?? []).some((i) => i.id === entry.itemId);
     return ctx.world.item(entry.itemId)?.type === 'item' && canSeeLoreItem(revealed, parentOf, entry.itemId, false, ctx.viewer);
   });
+}
+
+// --- Guilda ----------------------------------------------------------------------
+
+/** Pedido de alteração da guilda (`patchGuild`), como chega do cliente (já validado). */
+type GuildPatchInput = ValidPayload<'patchGuild'>;
+
+/**
+ * Guilda por campo (`patchGuild`) de um MEMBRO (o mestre não passa por aqui): junta o patch à
+ * guilda gravada e confere o que é do mestre ou poderia vazar:
+ * - SN das pesquisas e máximo das cinco barras: só o mestre; as barras não podem sumir;
+ * - item novo no inventário: as mesmas regras da ficha (`newItemsAllowed`);
+ * - card novo na hierarquia: personagem da mesa ou NPC que a conta já vê (controla ou tem token na
+ *   cena aberta) — um NPC escondido entraria na projeção dos membros com nome e imagem.
+ */
+export function playerGuildPatch(ctx: RuleContext, before: GuildSheet, p: GuildPatchInput): RuleResult<GuildPatchInput> {
+  const next = applyFieldPatch(before, p.patch as GuildPatch);
+  if (studyGoalChanged(before.researches, next.researches)) return { ok: false, reason: 'Só o mestre define o SN das pesquisas.' };
+  if (!GUILD_STATUS_BARS.every((s) => next.bars.some((b) => b.id === s.id))) return { ok: false, reason: 'As barras de status não podem ser removidas.' };
+  if (!canEditStatusMax(ctx.viewer) && guildMaxChanged(before.bars, next.bars)) {
+    return { ok: false, reason: 'Só o mestre altera o máximo das barras de status.' };
+  }
+  if (!newItemsAllowed(ctx, before.inventory, next.inventory)) return { ok: false, reason: 'Item não encontrado.' };
+  if (!newMembersAllowed(ctx, before.hierarchy, next.hierarchy)) return { ok: false, reason: 'Esse NPC não pode entrar na hierarquia.' };
+  return { ok: true, payload: p };
+}
+
+/** Algum máximo das cinco barras da guilda mudou? */
+function guildMaxChanged(before: readonly TokenBar[], next: readonly TokenBar[]): boolean {
+  const want = withGuildBars(before);
+  return GUILD_STATUS_BARS.some((s) => next.find((b) => b.id === s.id)?.max !== want.find((b) => b.id === s.id)?.max);
+}
+
+/** Fichas novas na hierarquia: personagens da mesa ou NPCs que a conta vê. As que já estavam ficam. */
+function newMembersAllowed(ctx: RuleContext, before: readonly GuildRank[], next: readonly GuildRank[]): boolean {
+  const old = new Set(before.flatMap((r) => r.members.flatMap((m) => (m.entryId ? [m.entryId] : []))));
+  const active = ctx.state.scenes.find((s) => s.id === ctx.state.activeSceneId);
+  const onMap = new Set((active?.tokens ?? []).map((t) => t.entryId));
+  return next.every((rank) =>
+    rank.members.every((m) => {
+      if (!m.entryId || old.has(m.entryId)) return true;
+      const entry = ctx.state.entries.find((e) => e.id === m.entryId);
+      if (entry?.kind === 'character') return true;
+      return entry?.kind === 'npc' && (controlsNpc(entry, ctx.viewer) || onMap.has(entry.id));
+    }),
+  );
 }
 
 /** Alteração pedida por quem controla um NPC do bestiário (o resto do item é do mestre). */

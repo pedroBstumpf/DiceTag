@@ -3,7 +3,9 @@ import {
   controlsNpc,
   doorSeen,
   isDown,
+  isGuildMember,
   isPointVisible,
+  normalizeGuild,
   levelOf,
   ownsCharacter,
   visibleDoorsFor,
@@ -37,19 +39,26 @@ import type { PlayerScene } from './vision';
  *   e os polígonos de visão vão à parte (`vision` na mensagem); sem névoa, as da camada dele;
  * - anotações públicas vistas ou exploradas; itens no chão e efeitos fixos visíveis, da camada dele.
  *
- * E, das fichas: personagens (sem as anotações pessoais dos outros), NPCs que controla ou cujo
- * token está à vista (sem a ficha base), e só as ações dele. Sons: só os que estão tocando, sem o
+ * E, das fichas: personagens (sem as anotações pessoais dos outros), NPCs que controla, cujo
+ * token está à vista ou que estão na hierarquia de uma guilda dele (sem a ficha base), as guildas
+ * de que é membro e só as ações dele. Sons: só os que estão tocando, sem o
  * nome (o nome da faixa pode entregar o que vem por aí); o resto da aba Sons é do mestre.
  */
 export function projectState(state: TableState, viewer: Viewer, view: PlayerScene | null): TableState {
   if (viewer.role === 'gm') return state;
   const scene = view ? projectScene(view, viewer) : null;
   const onMap = new Set(scene?.tokens?.map((t) => t.entryId));
+  // NPCs citados na hierarquia das guildas da conta: vão com nome e imagem (sem a ficha) para o card
+  const inGuilds = new Set(
+    state.entries
+      .filter((e) => isGuildMember(e, viewer))
+      .flatMap((g) => normalizeGuild(g.guild).hierarchy.flatMap((r) => r.members.flatMap((m) => (m.entryId ? [m.entryId] : [])))),
+  );
   return {
     ...state,
     sceneFolders: [],
     scenes: scene ? [scene] : [],
-    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap)).map((e) => projectEntry(e, viewer)),
+    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
   };
 }
 
@@ -97,12 +106,15 @@ function projectPlacement(placement: TokenPlacement, entry: TableEntry, viewer: 
 
 // --- Fichas ------------------------------------------------------------------------
 
-function entryVisible(entry: TableEntry, state: TableState, viewer: Viewer, onMap: ReadonlySet<string>): boolean {
+function entryVisible(entry: TableEntry, state: TableState, viewer: Viewer, onMap: ReadonlySet<string>, inGuilds: ReadonlySet<string>): boolean {
   switch (entry.kind) {
     case 'character':
       return true;
     case 'npc':
-      return controlsNpc(entry, viewer) || onMap.has(entry.id);
+      return controlsNpc(entry, viewer) || onMap.has(entry.id) || inGuilds.has(entry.id);
+    case 'guild':
+      // Só os membros recebem a guilda (com as anotações: são de todos eles)
+      return isGuildMember(entry, viewer);
     case 'automation':
       // Só as ações dele (personagem ou NPC que controla); as gerais e as de NPCs são do mestre
       return !!entry.ownerEntryId && canEditEntry(state, entry, viewer);

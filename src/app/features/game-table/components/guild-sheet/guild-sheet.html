@@ -1,0 +1,472 @@
+@if (entry(); as e) {
+  @if (guild(); as g) {
+    <!-- ===== Abas + "Rolar pela guilda" ===== -->
+    <nav class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-astral-500/30 bg-ink-900/60 px-2 pt-1.5">
+      @for (t of tabs; track t.id) {
+        <button
+          type="button"
+          class="flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-medium transition-colors"
+          [class]="tab() === t.id ? 'border-astral-400 text-astral-300' : 'border-transparent text-slate-400 hover:text-slate-200'"
+          (click)="tab.set(t.id)"
+        >
+          <mat-icon class="!size-4 !text-[16px]">{{ t.icon }}</mat-icon>
+          {{ t.label }}
+          @if (t.id === 'inventory') {
+            <span class="text-[10px] text-slate-500">{{ g.inventory.length }}</span>
+          }
+        </button>
+      }
+      <!-- Mesa online: outra pessoa mexendo nesta guilda agora -->
+      @let names = editors();
+      <span class="ml-auto flex min-w-0 shrink items-center gap-1 self-center pb-1 pl-2 text-[11px] italic text-slate-300" aria-live="polite">
+        @if (names.length) {
+          <mat-icon class="!size-4 shrink-0 !text-[16px] text-astral-300">edit_note</mat-icon>
+          <span class="truncate animate-fade-in">{{ editingText(names) }}</span>
+        }
+      </span>
+      @if (canEdit()) {
+        <button
+          #rollButton
+          type="button"
+          cdkOverlayOrigin
+          #rollOrigin="cdkOverlayOrigin"
+          class="mb-1 flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold ring-1 transition-colors"
+          [class]="rollOpen() ? 'bg-astral-500/35 text-astral-100 ring-astral-300/70' : 'bg-astral-500/15 text-astral-200 ring-astral-400/40 hover:bg-astral-500/25'"
+          matTooltip="Rolar dados em nome da guilda, com os aspectos, itens e pesquisas dela"
+          [attr.aria-expanded]="rollOpen()"
+          (click)="rollOpen.set(!rollOpen())"
+        >
+          <mat-icon class="!size-4 !text-[16px]">casino</mat-icon>
+          Rolar pela guilda
+        </button>
+        <ng-template
+          cdkConnectedOverlay
+          [cdkConnectedOverlayOrigin]="rollOrigin"
+          [cdkConnectedOverlayOpen]="rollOpen()"
+          [cdkConnectedOverlayPositions]="rollPositions"
+          (overlayOutsideClick)="onRollOutside($event, rollButton)"
+          (detach)="rollOpen.set(false)"
+        >
+          <app-quick-roll [forSheet]="e.id" (done)="rollOpen.set(false)" />
+        </ng-template>
+      }
+    </nav>
+
+    <div class="@container min-h-0 flex-1 overflow-y-auto p-4">
+      @switch (tab()) {
+        <!-- ================================================================= -->
+        <!-- Ficha                                                             -->
+        <!-- ================================================================= -->
+        @case ('sheet') {
+          @if (isGm()) {
+            <!-- Membros: quem vê, edita e rola pela guilda (só o mestre escolhe) -->
+            <section class="mb-3 rounded-lg bg-emerald-500/10 px-3 py-2 ring-1 ring-emerald-400/20">
+              <h4 class="sheet-label mb-1.5 flex items-center gap-1.5 !text-emerald-200">
+                <mat-icon class="!size-4 !text-[16px]">group</mat-icon>
+                Membros
+              </h4>
+              <div class="flex flex-wrap gap-x-4 gap-y-1">
+                @for (p of memberOptions(); track p.userId) {
+                  <label class="flex items-center gap-2 text-xs text-slate-200">
+                    <input type="checkbox" class="accent-astral-400" [checked]="isMember(p.userId)" (change)="toggleMember(p.userId)" />
+                    {{ p.label }}
+                  </label>
+                } @empty {
+                  <p class="text-xs text-slate-400">Os jogadores aparecem aqui quando tiverem um personagem na mesa.</p>
+                }
+              </div>
+              <p class="mt-1.5 text-[11px] text-slate-400">Membros veem, editam e rolam pela guilda. Os outros jogadores não a veem.</p>
+            </section>
+          }
+
+          <fieldset class="min-w-0" [disabled]="!canEdit()">
+            <div class="grid gap-3 @2xl:grid-cols-6">
+              <!-- ===== Básico ===== -->
+              <section class="sheet-card @2xl:col-span-4">
+                <div class="flex gap-4">
+                  <button
+                    type="button"
+                    class="group relative grid size-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-ink-700 ring-1 ring-white/15"
+                    [matTooltip]="g.blobId ? 'Trocar imagem da guilda' : 'Enviar imagem da guilda'"
+                    (click)="imageInput.click()"
+                  >
+                    @if (blobs.url(g.blobId); as src) {
+                      <img [src]="src" alt="" class="absolute inset-0 size-full object-cover object-top" />
+                    } @else {
+                      <span class="flex flex-col items-center gap-1 text-slate-500">
+                        <mat-icon class="!size-8 !text-[32px] text-emerald-300">castle</mat-icon>
+                        <span class="text-[10px]">Enviar imagem</span>
+                      </span>
+                    }
+                    <span class="absolute inset-0 grid place-items-center bg-black/60 opacity-0 transition-opacity group-hover:opacity-100">
+                      <mat-icon class="text-white">add_photo_alternate</mat-icon>
+                    </span>
+                  </button>
+                  <input #imageInput type="file" accept="image/*" hidden (change)="onImagePicked(imageInput)" />
+                  @if (canUseLibrary()) {
+                    <button type="button" class="-ml-3 self-end rounded p-1 text-slate-400 hover:bg-white/5 hover:text-astral-300" matTooltip="Imagem da biblioteca" aria-label="Imagem da biblioteca" (click)="pickImageFromLibrary()">
+                      <mat-icon class="!size-5 !text-xl">perm_media</mat-icon>
+                    </button>
+                  }
+                  <div class="flex min-w-0 flex-1 flex-col gap-2">
+                    <label class="sheet-label">
+                      Nome
+                      <input
+                        #nameInput
+                        class="w-full bg-transparent font-display text-2xl normal-case tracking-normal text-star-300 outline-none"
+                        [value]="e.name"
+                        (blur)="rename(nameInput.value)"
+                        (keydown.enter)="nameInput.blur()"
+                      />
+                    </label>
+                    <p class="flex items-center gap-1.5 text-xs text-slate-400">
+                      <mat-icon class="!size-4 !text-[16px]">group</mat-icon>
+                      {{ e.memberUserIds?.length ?? 0 }} {{ (e.memberUserIds?.length ?? 0) === 1 ? 'membro' : 'membros' }}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ===== Status: cinco barras + etiquetas ===== -->
+              <section class="sheet-card @2xl:col-span-2 @2xl:row-span-2">
+                <h3 class="sheet-title">
+                  <mat-icon class="!size-4 !text-[16px]">monitor_heart</mat-icon>
+                  Status
+                </h3>
+                <div class="flex flex-col gap-3">
+                  @for (bar of g.bars; track bar.id) {
+                    <div>
+                      <div class="mb-1 flex items-center justify-between text-xs">
+                        <span class="font-semibold" [style.color]="bar.color">{{ bar.label }}</span>
+                        <span class="flex items-center gap-0.5 tabular-nums text-slate-300">
+                          <button type="button" class="grid size-6 place-items-center rounded text-slate-400 hover:bg-white/10" [attr.aria-label]="'Diminuir ' + bar.label" (click)="stepBar(bar, -1)">
+                            <mat-icon class="!text-[14px]">remove</mat-icon>
+                          </button>
+                          <input
+                            #valueInput
+                            type="number"
+                            min="0"
+                            class="h-6 w-9 rounded bg-ink-950 text-center text-xs text-slate-100 outline-none ring-1 ring-white/10 focus:ring-astral-500/60"
+                            [attr.aria-label]="bar.label + ': valor'"
+                            [value]="bar.value"
+                            (change)="setBarNumber(bar, 'value', valueInput.value)"
+                          />
+                          <span class="text-slate-500">/</span>
+                          <input
+                            #maxInput
+                            type="number"
+                            min="0"
+                            class="h-6 w-9 rounded bg-ink-950 text-center text-xs text-slate-100 outline-none ring-1 ring-white/10 focus:ring-astral-500/60 disabled:text-slate-400 disabled:ring-white/5"
+                            [attr.aria-label]="bar.label + ': máximo'"
+                            [matTooltip]="canEditMax() ? '' : 'Só o mestre altera o máximo'"
+                            [disabled]="!canEditMax()"
+                            [value]="bar.max"
+                            (change)="setBarNumber(bar, 'max', maxInput.value)"
+                          />
+                          <button type="button" class="grid size-6 place-items-center rounded text-slate-400 hover:bg-white/10" [attr.aria-label]="'Aumentar ' + bar.label" (click)="stepBar(bar, 1)">
+                            <mat-icon class="!text-[14px]">add</mat-icon>
+                          </button>
+                        </span>
+                      </div>
+                      <div class="h-2.5 overflow-hidden rounded-sm bg-white/10 ring-1 ring-white/5">
+                        <div class="h-full transition-[width] duration-200" [style.width.%]="percent(bar)" [style.background]="bar.color"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+                <div class="mt-5">
+                  <div class="mb-2 flex items-center justify-between">
+                    <h4 class="sheet-label">Etiquetas</h4>
+                    <button type="button" class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="tagEditor.add()">
+                      <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+                      Etiqueta
+                    </button>
+                  </div>
+                  <app-tag-editor #tagEditor [tags]="g.tags" emptyText="Ex.: Em guerra, Sitiada, Próspera." (changed)="setTags($event)" />
+                </div>
+              </section>
+
+              <!-- ===== Relações ===== -->
+              <section class="sheet-card @2xl:col-span-4">
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="sheet-title !mb-0">
+                    <mat-icon class="!size-4 !text-[16px]">diversity_3</mat-icon>
+                    Relações
+                  </h3>
+                  <button type="button" class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="addRelation()">
+                    <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+                    Relação
+                  </button>
+                </div>
+                <div class="flex flex-col gap-2">
+                  @for (r of g.relations; track r.id) {
+                    <div class="rounded-lg bg-white/[0.03] p-2 ring-1 ring-white/5">
+                      <div class="flex items-center gap-2">
+                        <input
+                          #relName
+                          class="sheet-input min-w-0 flex-1"
+                          placeholder="Nome (pessoa, guilda, reino…)"
+                          aria-label="Nome da relação"
+                          [value]="r.name"
+                          (input)="updateRelation(r.id, { name: relName.value })"
+                        />
+                        <!-- Relação positiva (aliado, patrono) ou negativa (rival, inimigo) -->
+                        <button
+                          type="button"
+                          class="grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold ring-1 transition-colors"
+                          [class]="r.level < 0 ? 'bg-red-500/15 text-red-300 ring-red-400/40' : 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/40'"
+                          [attr.aria-label]="r.level < 0 ? 'Relação negativa: tornar positiva' : 'Relação positiva: tornar negativa'"
+                          [matTooltip]="r.level < 0 ? 'Negativa (clique para tornar positiva)' : 'Positiva (clique para tornar negativa)'"
+                          (click)="updateRelation(r.id, { level: -r.level })"
+                        >
+                          {{ r.level < 0 ? '−' : '+' }}
+                        </button>
+                        <app-level-pips [value]="r.level" [negative]="r.level < 0" label="Nível da relação" (picked)="updateRelation(r.id, { level: $event })" />
+                        <button type="button" class="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300" aria-label="Remover relação" (click)="removeRelation(r.id)">
+                          <mat-icon class="!text-[16px]">close</mat-icon>
+                        </button>
+                      </div>
+                      <textarea
+                        #relDesc
+                        rows="2"
+                        class="mt-1.5 w-full resize-none rounded-md bg-ink-950 px-2 py-1.5 text-xs leading-relaxed text-slate-200 outline-none ring-1 ring-white/10 placeholder:text-slate-600 focus:ring-astral-500/60"
+                        placeholder="Descrição da relação"
+                        aria-label="Descrição da relação"
+                        [value]="r.description"
+                        (input)="updateRelation(r.id, { description: relDesc.value })"
+                      ></textarea>
+                    </div>
+                  } @empty {
+                    <p class="text-xs text-slate-600">Aliados, rivais, patronos… cada relação é positiva ou negativa, com nível de 1 a {{ maxLevel }}.</p>
+                  }
+                </div>
+              </section>
+
+              <!-- ===== Temas (três): aspectos de 2 a 12, um defeito e o objetivo ===== -->
+              @for (theme of g.themes; track theme.id; let i = $index) {
+                <section class="sheet-card @2xl:col-span-2">
+                  <div class="mb-2 flex items-center gap-2">
+                    <mat-icon class="!size-4 shrink-0 !text-[16px] text-star-400">auto_awesome</mat-icon>
+                    <input
+                      #themeName
+                      class="min-w-0 flex-1 bg-transparent font-display text-base text-star-300 outline-none placeholder:text-slate-600"
+                      [placeholder]="'Tema ' + (i + 1)"
+                      [attr.aria-label]="'Nome do tema ' + (i + 1)"
+                      [value]="theme.name"
+                      (input)="updateTheme(theme.id, { name: themeName.value })"
+                    />
+                  </div>
+                  <!-- Aspectos: cada nível vale 2 -->
+                  <div class="flex flex-col gap-2">
+                    @for (a of theme.tags; track a.id) {
+                      <div class="rounded-lg bg-white/[0.03] p-1.5 ring-1 ring-white/5">
+                        <div class="flex items-center gap-1">
+                          <input
+                            #aspectText
+                            class="sheet-input min-w-0 flex-1"
+                            placeholder="Aspecto"
+                            aria-label="Aspecto do tema"
+                            [value]="a.text"
+                            (input)="updateAspect(theme, a.id, { text: aspectText.value })"
+                          />
+                          <button type="button" class="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300" aria-label="Remover aspecto" (click)="removeAspect(theme, a.id)">
+                            <mat-icon class="!text-[14px]">close</mat-icon>
+                          </button>
+                        </div>
+                        <app-level-pips class="mt-1" [value]="a.level" [step]="step" label="Nível do aspecto" (picked)="updateAspect(theme, a.id, { level: $event })" />
+                      </div>
+                    }
+                  </div>
+                  <button type="button" class="mt-2 flex items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="addAspect(theme)">
+                    <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+                    Aspecto
+                  </button>
+
+                  <!-- Defeito (um por tema, de -2 a -12) -->
+                  <div class="mt-3 border-t border-red-400/15 pt-2">
+                    <h4 class="sheet-label mb-1.5 !text-red-300/70">Defeito</h4>
+                    <div class="rounded-lg bg-red-500/[0.04] p-1.5 ring-1 ring-red-400/10">
+                      <input
+                        #flawText
+                        class="sheet-input w-full"
+                        placeholder="Defeito"
+                        [attr.aria-label]="'Defeito do tema ' + (i + 1)"
+                        [value]="theme.flaw.text"
+                        (input)="updateFlaw(theme, { text: flawText.value })"
+                      />
+                      <app-level-pips class="mt-1" [value]="theme.flaw.level" [negative]="true" [step]="step" label="Nível do defeito" (picked)="updateFlaw(theme, { level: $event })" />
+                    </div>
+                  </div>
+
+                  <!-- Objetivo: texto + abandono (vermelhos) | avanço (azuis) -->
+                  <div class="mt-3 border-t border-star-400/15 pt-2">
+                    <h4 class="sheet-label mb-1.5 !text-star-400/80">Objetivo</h4>
+                    <textarea
+                      #goalInput
+                      rows="2"
+                      class="w-full resize-none rounded-md bg-ink-950 px-2 py-1.5 text-xs leading-relaxed text-slate-200 outline-none ring-1 ring-white/10 placeholder:text-slate-600 focus:ring-astral-500/60"
+                      placeholder="O que a guilda busca neste tema"
+                      [attr.aria-label]="'Objetivo do tema ' + (i + 1)"
+                      [value]="theme.goal"
+                      (input)="updateTheme(theme.id, { goal: goalInput.value })"
+                    ></textarea>
+                    <div class="mt-1 flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5">
+                      <app-level-pips
+                        [value]="theme.goalAbandon"
+                        [max]="goalSteps"
+                        [negative]="true"
+                        [reverse]="true"
+                        label="Abandono do objetivo"
+                        title="Abandono: todos acesos = objetivo abandonado"
+                        (picked)="setGoalAbandon(theme, $event)"
+                      />
+                      <span class="h-4 w-px bg-white/15"></span>
+                      <app-level-pips [value]="theme.goalProgress" [max]="goalSteps" label="Avanço do objetivo" (picked)="setGoalProgress(theme, $event)" />
+                    </div>
+                    <div class="mt-0.5 flex justify-between px-1 text-[10px] uppercase tracking-wider">
+                      <span class="text-red-300/70">Abandono</span>
+                      <span class="text-slate-500">Avanço</span>
+                    </div>
+                    @if (theme.goalAbandon >= goalSteps) {
+                      <p class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-red-300">
+                        <mat-icon class="!size-3.5 !text-[14px]">flag</mat-icon>
+                        Objetivo abandonado
+                      </p>
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+          </fieldset>
+
+          <!-- ===== Equipados (fora do fieldset: abre os itens) ===== -->
+          <section class="sheet-card mt-3">
+            <h3 class="sheet-title">
+              <mat-icon class="!size-4 !text-[16px]">shield</mat-icon>
+              Equipados
+              <span class="font-sans text-xs text-slate-500">{{ equipped().length }}</span>
+            </h3>
+            <div class="grid gap-2 @xl:grid-cols-2 @2xl:grid-cols-3">
+              @for (row of equipped(); track row.entry.id) {
+                <button
+                  type="button"
+                  class="flex min-w-0 items-center gap-2.5 rounded-lg bg-white/[0.03] p-1.5 pr-2 text-left ring-1 ring-white/5 transition-colors hover:bg-white/[0.07] hover:ring-astral-400/30"
+                  [matTooltip]="'Ver ' + row.name"
+                  (click)="openEquipped(row.entry.id)"
+                >
+                  <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-ink-950 ring-1 ring-white/10">
+                    @if (blobs.url(row.blobId); as src) {
+                      <img [src]="src" alt="" class="size-full object-cover" />
+                    } @else {
+                      <mat-icon class="!size-5 !text-[20px] text-amber-300">inventory_2</mat-icon>
+                    }
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-col gap-1">
+                    <span class="truncate text-sm text-slate-200" [class.italic]="row.missing">{{ row.name }}</span>
+                    @if (row.tags.length) {
+                      <span class="flex max-h-[1.125rem] flex-wrap gap-1 overflow-hidden">
+                        @for (tag of row.tags; track tag.id) {
+                          <span class="whitespace-nowrap rounded-sm px-1 text-[10px] font-semibold leading-[1.125rem]" [style.background]="tag.color" [style.color]="textOn(tag.color)">
+                            {{ tag.text }}{{ tag.level ? ' ' + tag.level : '' }}
+                          </span>
+                        }
+                      </span>
+                    }
+                  </span>
+                </button>
+              } @empty {
+                <p class="text-xs text-slate-600">Nenhum item equipado. Marque a caixa ao lado dos itens na aba Inventário.</p>
+              }
+            </div>
+          </section>
+
+          <!-- ===== Pesquisas e Construções: etiqueta + SA / SN ===== -->
+          <section class="sheet-card mt-3">
+            <h3 class="sheet-title">
+              <mat-icon class="!size-4 !text-[16px]">construction</mat-icon>
+              Pesquisas e Construções
+            </h3>
+            <fieldset class="grid min-w-0 gap-3 @2xl:grid-cols-3" [disabled]="!canEdit()">
+              @for (study of g.researches; track study.id; let i = $index) {
+                @let done = study.sn > 0 && study.sa >= study.sn;
+                <div class="rounded-lg p-2 ring-1" [class]="done ? 'bg-amber-400/10 ring-amber-300/40' : 'bg-white/[0.03] ring-white/5'">
+                  <input
+                    #studyText
+                    class="sheet-input w-full"
+                    [placeholder]="'Pesquisa ou construção ' + (i + 1)"
+                    [attr.aria-label]="'Pesquisa ou construção ' + (i + 1)"
+                    [value]="study.text"
+                    (input)="updateResearch(study.id, { text: studyText.value })"
+                  />
+                  <div class="mt-2 grid grid-cols-2 gap-2">
+                    <label class="sheet-label" title="Sucessos Acumulados">
+                      SA
+                      <input #saInput type="number" min="0" class="sheet-input w-full text-center tabular-nums" [value]="study.sa" (change)="setResearchNumber(study.id, 'sa', saInput.value)" />
+                    </label>
+                    <label class="sheet-label" [title]="isGm() ? 'Sucessos Necessários' : 'Sucessos Necessários (definido pelo mestre)'">
+                      SN
+                      <input
+                        #snInput
+                        type="number"
+                        min="0"
+                        class="sheet-input w-full text-center tabular-nums disabled:opacity-60"
+                        [disabled]="!isGm()"
+                        [value]="study.sn || ''"
+                        placeholder="—"
+                        (change)="setResearchNumber(study.id, 'sn', snInput.value)"
+                      />
+                    </label>
+                  </div>
+                  <div class="mt-2 h-1.5 overflow-hidden rounded-sm bg-white/10">
+                    <div class="h-full bg-amber-300 transition-[width] duration-200" [style.width.%]="researchPercent(study)"></div>
+                  </div>
+                  @if (done) {
+                    <p class="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-200">
+                      <mat-icon class="!size-3.5 !text-[14px]">star</mat-icon>
+                      Concluída!
+                    </p>
+                  }
+                </div>
+              }
+            </fieldset>
+            <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+              Ligue uma pesquisa numa rolagem de 2d12 ("Rolar pela guilda"): sem modificador, 12+ soma 1 SA, sucesso crítico
+              soma 2 e falha crítica tira 1. O mestre define o SN.
+            </p>
+          </section>
+        }
+
+        <!-- ================================================================= -->
+        <!-- Inventário (o mesmo do personagem) + tesouro                      -->
+        <!-- ================================================================= -->
+        @case ('inventory') {
+          <fieldset class="mb-3 min-w-0" [disabled]="!canEdit()">
+            <label class="flex items-center gap-3 rounded-lg bg-amber-400/10 px-3 py-2 ring-1 ring-amber-300/25">
+              <mat-icon class="!size-5 !text-[20px] text-amber-300">paid</mat-icon>
+              <span class="font-display text-sm tracking-wide text-amber-200">{{ currency }}</span>
+              <input
+                #eirosInput
+                type="number"
+                min="0"
+                class="h-8 w-28 rounded-md bg-ink-950 px-2 text-right text-sm font-semibold tabular-nums text-amber-100 outline-none ring-1 ring-white/10 focus:ring-amber-400/60"
+                [attr.aria-label]="currency + ' da guilda'"
+                [value]="g.eiros"
+                (change)="setEiros(eirosInput.value)"
+              />
+              <span class="text-[11px] text-slate-500">Tesouro da guilda.</span>
+            </label>
+          </fieldset>
+          <app-sheet-inventory [sheetId]="e.id" [readonly]="!canEdit()" (openItem)="openEntry.emit($event)" />
+        }
+
+        @case ('notes') {
+          <app-sheet-notes [entryId]="e.id" />
+        }
+
+        @case ('hierarchy') {
+          <app-guild-hierarchy [guildId]="e.id" (openEntry)="openEntry.emit($event)" />
+        }
+      }
+    </div>
+  }
+}

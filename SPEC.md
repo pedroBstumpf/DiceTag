@@ -286,7 +286,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | 3 | ~~Ficha sem envio a cada tecla~~ **feita** | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
 | 4 | ~~Jogadores online na mesa~~ **feita** | `feat/jogadores-online` | — | Média |
 | 5 | ~~"Fulano está digitando / editando esta ficha"~~ **feita** | `feat/aviso-digitando` | 4 | Média |
-| 6 | Ficha de guilda | `feat/ficha-guilda` | explicação do dono | Média/grande |
+| 6 | ~~Ficha de guilda~~ **feita** | `feat/ficha-guilda` | explicação do dono | Média/grande |
 | 7 | Câmera e voz na mesa | `feat/camera-e-voz` | 4 | Grande |
 | 8 | Modo Streamer | `feat/modo-streamer` | 4, 7 | Grande |
 
@@ -326,8 +326,11 @@ e que some sozinho depois de ~4 s sem novo aviso. O da ficha só vai para quem p
 *Feita:* como planejado, com o aviso do chat numa linha fixa acima do campo e o da ficha na barra de abas (não empurra
 o conteúdo). Mandar a mensagem tira o "digitando" na hora. Detalhes no `CLAUDE.md` ("Aviso digitando").
 
-**6. Ficha de guilda.** Terceiro tipo de ficha, além de personagem e NPC. **Aguardando a explicação do dono do projeto**
-de como ela deve ser antes de qualquer spec. Campo novo em fichas exige esquema no servidor (`SHEET_SCHEMA_IS_COMPLETE`).
+**6. Ficha de guilda.** Terceiro tipo de ficha, além de personagem e NPC.
+*Feita:* modelo próprio (`GuildSheet` em `TableEntry.guild`, comandos `patchGuild`/`setGuildMembers`), membros escolhidos
+pelo mestre, cinco status (Defesa, Intriga, Magia, Riqueza, População), temas com níveis de 2 a 12 e um defeito,
+Pesquisas e Construções, aba Hierarquia (cargos + até 7 cards por linha) e rolagem pela guilda. Desenho em
+`docs/superpowers/specs/2026-11-30-ficha-guilda-design.md`; regras no `CLAUDE.md` ("Ficha de guilda").
 
 **7. Câmera e voz na mesa.** Quadrados pequenos no canto inferior esquerdo (nos cards do item 4), cada pessoa liga e
 desliga a própria câmera e o microfone, sem programa externo. WebRTC nativo do navegador (sem biblioteca nova), em malha

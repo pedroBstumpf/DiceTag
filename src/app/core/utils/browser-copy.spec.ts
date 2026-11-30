@@ -124,6 +124,13 @@ describe('cópia do navegador: mesa no servidor', () => {
     expect(out.entries[2].ownerEntryId).toBe('p1');
   });
 
+  it('guilda vai sem os membros (as contas locais não existem no servidor)', () => {
+    const withGuild = { entries: [{ id: 'g1', kind: 'guild', memberUserIds: ['guest'], guild: { blobId: 'brasao' } }] };
+    const out = stateForServer(withGuild, new Map([['brasao', 'B']]), 'dono') as typeof withGuild;
+    expect('memberUserIds' in out.entries[0]).toBe(false);
+    expect(out.entries[0].guild.blobId).toBe('B');
+  });
+
   it('imagem que não foi enviada perde a referência', () => {
     const out = stateForServer(state, new Map(), 'dono') as typeof state;
     expect('blobId' in out.scenes[0]).toBe(false);

@@ -173,7 +173,7 @@ export function stateBlobIds(state: unknown): string[] {
  * - imagens e sons passam aos ids novos (o que não foi enviado perde a referência);
  * - contas locais não existem lá: o que a conta fez passa a ser do dono;
  * - personagens ficam sem dono, para cada amigo usar "Vincular à minha conta" no dele;
- * - o controle de NPCs é refeito na mesa, com os jogadores de verdade.
+ * - o controle de NPCs e os membros das guildas são refeitos na mesa, com os jogadores de verdade.
  */
 export function stateForServer(state: unknown, newIds: ReadonlyMap<string, string>, ownerId: string): unknown {
   const visit = (value: unknown): unknown => {
@@ -184,7 +184,8 @@ export function stateForServer(state: unknown, newIds: ReadonlyMap<string, strin
       if (isBlobField(key)) {
         const next = typeof inner === 'string' ? newIds.get(inner) : undefined;
         if (next) copy[key] = next;
-      } else if (key === 'controllerUserId') {
+      } else if (key === 'controllerUserId' || key === 'memberUserIds') {
+        // Controle de NPC e membros de guilda: o mestre refaz com as contas de verdade
         continue;
       } else if ((key === 'ownerUserId' || key === 'userId') && typeof inner === 'string') {
         copy[key] = ownerId;

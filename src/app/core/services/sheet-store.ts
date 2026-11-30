@@ -9,14 +9,18 @@ import { FileStore, LocalFileStore } from './file-store';
  * - `npc`: NPC da mesa com os dados na própria entrada (NPCs criados antes do bestiário);
  * - `npc-base`: NPC da mesa que é referência a um NPC do Worldbuild (edita a ficha base);
  * - `npc-token`: cópia individual de um NPC colocado no mapa;
- * - `world`: NPC do Worldbuild aberto fora da mesa (bestiário).
+ * - `world`: NPC do Worldbuild aberto fora da mesa (bestiário);
+ * - `guild`: guilda da mesa (modelo próprio, vista como ficha pelas peças comuns: `guildAsSheet`).
  */
-export type SheetLevel = 'character' | 'npc' | 'npc-base' | 'npc-token' | 'world';
+export type SheetLevel = 'character' | 'npc' | 'npc-base' | 'npc-token' | 'world' | 'guild';
 
-/** Tudo o que a ficha exibe, já com os valores padrão aplicados. */
+/**
+ * Tudo o que a ficha exibe, já com os valores padrão aplicados. Na guilda, `sheet` é a projeção
+ * (`guildAsSheet`: níveis dobrados, pesquisas como estudos) e `bars`/`tags` são os dela.
+ */
 export interface SheetData {
   id: string;
-  kind: 'character' | 'npc';
+  kind: 'character' | 'npc' | 'guild';
   level: SheetLevel;
   name: string;
   /** Imagem (a mesma do token). */

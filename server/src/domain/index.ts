@@ -21,6 +21,7 @@ export {
   canRemoveFixedFx,
   canSeeLoreItem,
   controlsNpc,
+  isGuildMember,
   ownsCharacter,
   sheetAccess,
   sheetEditNoticeVisible,
@@ -32,7 +33,18 @@ export { clampLevelIn } from '../../../src/app/features/game-table/state/levels'
 export { findDrop } from '../../../src/app/features/game-table/state/drops';
 export { inventoryHolder } from '../../../src/app/features/game-table/state/inventory';
 export { worldItemRefs } from '../../../src/app/features/game-table/state/lore';
-export { applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
+export { applyFieldPatch, applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
+export { type GuildPatch } from '../../../src/app/features/game-table/state/guilds';
+export {
+  GUILD_RANK_MAX_MEMBERS,
+  GUILD_RESEARCH_COUNT,
+  GUILD_STATUS_BARS,
+  guildAsSheet,
+  normalizeGuild,
+  withGuildBars,
+  type GuildRank,
+  type GuildSheet,
+} from '../../../src/app/core/models/guild.model';
 export { equippedTagLevels, quantityOf, type ItemSources } from '../../../src/app/features/game-table/utils/inventory';
 export { resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
 export {

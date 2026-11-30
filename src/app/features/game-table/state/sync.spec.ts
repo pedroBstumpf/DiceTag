@@ -151,6 +151,14 @@ describe('rajadas de comandos (arrastar, WASD, memória da névoa)', () => {
       expect(burstKey(patch({ studies: [] }))).toBe('sheet:pc:studies');
     });
 
+    it('guilda: textos (relações, temas, pesquisas, anotações, hierarquia) em rajada; o resto na hora', () => {
+      const guild = (fields: Record<string, unknown>): TableCommand => ({ type: 'patchGuild', payload: { entryId: 'g', patch: fields } });
+      expect(isSheetTyping(guild({ hierarchy: [] }))).toBe(true);
+      expect(burstKey(guild({ researches: [], themes: [] }))).toBe('guild:g:researches,themes');
+      expect(isSheetTyping(guild({ bars: [] }))).toBe(false);
+      expect(burstKey(guild({ notes: [], eiros: 1 }))).toBeNull();
+    });
+
     it('o resto da ficha vai na hora', () => {
       expect(isSheetTyping(patch({ eiros: 3 }))).toBe(false);
       expect(burstKey(patch({ notes: [], eiros: 3 }))).toBeNull();

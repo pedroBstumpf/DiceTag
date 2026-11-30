@@ -15,7 +15,7 @@
     <!-- ===== Dado + modificador fixo ===== -->
     <div class="flex items-center gap-2">
       <div class="flex rounded-lg bg-ink-950/70 p-0.5 ring-1 ring-white/10">
-        @for (kind of diceKinds; track kind) {
+        @for (kind of diceKinds(); track kind) {
           <button
             type="button"
             class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors"
@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <!-- ===== Etiquetas da ficha: só no 2d12 (o 3d6 usa só o modificador fixo) ===== -->
+    <!-- ===== Etiquetas da ficha: só no 2d12/4d12 (o 3d6 usa só o modificador fixo) ===== -->
     @if (usesTags()) {
       <!-- ===== Tags e defeitos dos temas ===== -->
       @if (themeGroups().length) {

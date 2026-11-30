@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   FX_KINDS,
   GOAL_STEPS,
+  GUILD_RANK_MAX_MEMBERS,
+  GUILD_RESEARCH_COUNT,
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
   SHEET_MAX_LEVEL,
@@ -9,6 +11,7 @@ import {
   SHEET_THEME_COUNT,
   STATUS_BARS,
   type CharacterSheet,
+  type GuildSheet,
   type TableCommandType,
 } from '../domain';
 import { idSchema as id } from '../lib/ids';
@@ -84,7 +87,13 @@ const theme = z.strictObject({
   goalProgress: goalSteps.optional(),
   goalAbandon: goalSteps.optional(),
 });
-const relation = z.strictObject({ id, name: text(100), level: sheetLevel, description: text(4000) });
+/** Relação (personagem, NPC e guilda): positiva (1 a 6) ou negativa (-1 a -6). */
+const relation = z.strictObject({
+  id,
+  name: text(100),
+  level: z.int().min(-SHEET_MAX_LEVEL).max(SHEET_MAX_LEVEL).refine((n) => n !== 0, 'nível 0'),
+  description: text(4000),
+});
 const notePage = z.strictObject({ id, title: text(100), content: text(200_000) });
 const study = z.strictObject({ id, text: text(200), sa: z.int().min(0).max(1e6), sn: z.int().min(0).max(1e6) });
 const statusMods = z.partialRecord(z.enum(STATUS_BARS.map((s) => s.id) as [string, ...string[]]), z.int().min(-1000).max(1000));
@@ -123,6 +132,42 @@ export type SheetInput = z.infer<typeof sheetSchema>;
 type SameKeys<A, B> = [Exclude<keyof A, keyof B> | Exclude<keyof B, keyof A>] extends [never] ? true : false;
 /** Só compila se o esquema tiver exatamente os campos de `CharacterSheet` (campo novo no front = servidor não compila). */
 export const SHEET_SCHEMA_IS_COMPLETE: SameKeys<z.infer<typeof sheetSchema>, CharacterSheet> = true;
+
+// --- Guilda ---------------------------------------------------------------------
+
+/** Aspecto (1 a 6) e defeito (-1 a -6) da guilda: guardados como losangos, valem o dobro. */
+const guildAspect = z.strictObject({ id, text: text(100), level: sheetLevel });
+const guildFlaw = z.strictObject({ id, text: text(100), level: z.int().min(-SHEET_MAX_LEVEL).max(-1) });
+const guildTheme = z.strictObject({
+  id,
+  name: text(100),
+  tags: z.array(guildAspect).max(30),
+  flaw: guildFlaw,
+  goal: text(1000),
+  goalProgress: goalSteps,
+  goalAbandon: goalSteps,
+});
+const guildMember = z.strictObject({ id, entryId: id.optional(), blobId: id.optional(), name: text(100).optional() });
+const guildRank = z.strictObject({ id, title: text(100), members: z.array(guildMember).max(GUILD_RANK_MAX_MEMBERS) });
+const guildFields = {
+  blobId: id.optional(),
+  relations: z.array(relation).max(100),
+  bars: z.array(barSchema).max(20),
+  tags: z.array(tagSchema).max(50),
+  themes: z.array(guildTheme).max(SHEET_THEME_COUNT),
+  researches: z.array(study).max(GUILD_RESEARCH_COUNT),
+  inventory: z.array(inventoryEntry).max(500),
+  eiros: z.number().min(0).max(1e9),
+  notes: z.array(notePage).max(100),
+  hierarchy: z.array(guildRank).max(100),
+};
+
+/** Ficha de guilda. Campos ausentes recebem o padrão em `normalizeGuild`. */
+export const guildSchema = z.strictObject(guildFields).partial();
+/** Campos alterados da guilda (`patchGuild`); `null` apaga a imagem. */
+export const guildPatchSchema = z.strictObject({ ...guildFields, blobId: id.nullable() }).partial();
+/** Só compila se o esquema tiver exatamente os campos de `GuildSheet`. */
+export const GUILD_SCHEMA_IS_COMPLETE: SameKeys<z.infer<typeof guildSchema>, GuildSheet> = true;
 
 const placementFields = {
   x: coord,
@@ -186,7 +231,8 @@ const mapLevel = z.strictObject({ id, name: text(100), blobId: id.optional() });
 const folder = z.strictObject({ id, name: text(100) });
 
 export const rollConfig = z.strictObject({
-  dice: z.enum(['2d12', '3d6']),
+  // 4d12: só a guilda (conferido em `performRoll`)
+  dice: z.enum(['2d12', '3d6', '4d12']),
   modifier: z.int().min(-99).max(99),
   attributes: z.array(text(200)).max(100).optional(),
   addItems: z.boolean().optional(),
@@ -210,8 +256,10 @@ const entryFields = {
   controllerUserId: accountId.optional(),
   token: tokenSettings.optional(),
   sheet: sheetSchema.optional(),
+  guild: guildSchema.optional(),
+  memberUserIds: z.array(accountId).max(100).optional(),
 };
-export const entrySchema = z.strictObject({ id, kind: z.enum(['character', 'npc', 'sound', 'automation']), ...entryFields });
+export const entrySchema = z.strictObject({ id, kind: z.enum(['character', 'npc', 'guild', 'sound', 'automation']), ...entryFields });
 
 /** Mensagem do chat vinda do cliente: só texto (rolagens são feitas pelo servidor). */
 const chatMessage = z.strictObject({
@@ -282,6 +330,8 @@ export const COMMAND_SCHEMAS = {
   removeEntry: z.strictObject({ entryId: id }),
   // `bars`: só o servidor define (raça que muda o máximo); a regra ignora o que o jogador mandar
   patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, bars: z.array(barSchema).max(20).optional() }),
+  patchGuild: z.strictObject({ entryId: id, patch: guildPatchSchema }),
+  setGuildMembers: z.strictObject({ entryId: id, userIds: z.array(accountId).max(100) }),
   setSoundMaster: z.strictObject({ volume: z.number().min(0).max(1) }),
   // offset: ponto da faixa (ms) ao avançar ou voltar; até 24 h
   setSoundPlaying: z.strictObject({ entryId: id, playing: z.boolean(), startedAt: timestamp, offset: z.int().min(0).max(86_400_000).optional() }),

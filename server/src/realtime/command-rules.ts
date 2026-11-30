@@ -9,6 +9,8 @@ import {
   hasSheet,
   inventoryHolder,
   isDown,
+  isGuildMember,
+  normalizeGuild,
   levelOf,
   movePathBlocked,
   normalizeSheet,
@@ -27,7 +29,7 @@ import {
   type Viewer,
 } from '../domain';
 import type { ValidPayload } from './command-schemas';
-import { playerSheetChange, playerSheetPatch } from './sheet-rules';
+import { playerGuildPatch, playerSheetChange, playerSheetPatch } from './sheet-rules';
 import type { PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -107,6 +109,9 @@ export function canEditEntry(state: TableState, entry: TableEntry | undefined, v
       return ownsCharacter(entry, viewer);
     case 'npc':
       return canEdit(entry, viewer);
+    case 'guild':
+      // Guilda: os membros que o mestre escolheu
+      return isGuildMember(entry, viewer);
     case 'automation':
       // Ação de jogador: a ficha dona precisa ser dele (ação sem dono = do mestre)
       return depth < 2 && canEditEntry(state, entryOf(state, entry.ownerEntryId), viewer, depth + 1);
@@ -213,6 +218,9 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if (!canEditEntry(ctx.state, current, ctx.viewer)) return deny(NOT_ALLOWED);
     const { patch } = p;
     if (patch.controllerUserId !== undefined || patch.worldNpcId !== undefined || patch.role !== undefined) return deny(ONLY_GM);
+    // Guilda: membros mudam só por `patchGuild` (com as regras dela) e quem faz parte é do mestre
+    if (patch.memberUserIds !== undefined) return deny(ONLY_GM);
+    if (patch.guild !== undefined) return deny(NOT_ALLOWED);
     // "Vincular à minha conta": só para a própria conta
     if (patch.ownerUserId !== undefined && patch.ownerUserId !== ctx.viewer.userId) return deny(NOT_ALLOWED);
     if (patch.ownerEntryId !== undefined && !canEditEntry(ctx.state, entryOf(ctx.state, patch.ownerEntryId), ctx.viewer)) return deny(NOT_ALLOWED);
@@ -242,6 +250,18 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if (!canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
     // Junta à ficha gravada e confere como a ficha inteira (raça, SN, máximo das barras, itens)
     return playerSheetPatch(ctx, { sheet: normalizeSheet(entry.sheet), bars: ctx.world.tokenOf(entry).bars }, p);
+  },
+  // Guilda por campo: mestre livre; membro com as regras da guilda (máximo das barras, SN, itens, hierarquia)
+  patchGuild: (p, ctx) => {
+    const entry = entryOf(ctx.state, p.entryId);
+    if (entry?.kind !== 'guild') return deny('Guilda não encontrada.');
+    if (isGm(ctx)) return allow(p);
+    if (!canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
+    return playerGuildPatch(ctx, normalizeGuild(entry.guild), p);
+  },
+  setGuildMembers: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    return entryOf(ctx.state, p.entryId)?.kind === 'guild' ? allow(p) : deny('Guilda não encontrada.');
   },
   removeEntry: (p, ctx) => {
     if (isGm(ctx)) return allow(p);

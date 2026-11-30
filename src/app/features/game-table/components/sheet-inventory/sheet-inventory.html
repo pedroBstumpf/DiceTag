@@ -246,8 +246,10 @@
               <p class="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Dar 1 × {{ row.name }} para</p>
               @for (target of recipients(); track target.id) {
                 <button mat-menu-item (click)="give(row, target)">
-                  @if (blobs.url(target.token?.blobId); as src) {
+                  @if (blobs.url(target.kind === 'guild' ? target.guild?.blobId : target.token?.blobId); as src) {
                     <img [src]="src" alt="" class="mr-3 inline-block size-6 rounded-full object-cover object-top ring-1 ring-white/30" />
+                  } @else if (target.kind === 'guild') {
+                    <mat-icon class="text-emerald-300">castle</mat-icon>
                   } @else {
                     <mat-icon class="text-astral-300">person</mat-icon>
                   }

@@ -73,16 +73,23 @@ export function replaceState(sync: SyncState, state: TableState, version: number
  * lista de relações, os temas, os estudos, as páginas de anotações).
  */
 const TYPED_SHEET_FIELDS: ReadonlySet<string> = new Set(['relations', 'themes', 'studies', 'notes']);
+/** O mesmo na guilda: relações, temas, pesquisas, anotações e os cargos/legendas da hierarquia. */
+const TYPED_GUILD_FIELDS: ReadonlySet<string> = new Set(['relations', 'themes', 'researches', 'notes', 'hierarchy']);
 
 /**
- * É digitação na ficha? Um `patchSheet` só com campos de texto (sem barras de status). Vai ao
- * servidor depois de uma pausa na digitação, não a cada tecla: a tela de quem digita muda na
- * hora; a dos outros, quando a pessoa para (ou sai do campo ou da mesa).
+ * É digitação na ficha (ou na guilda)? Um `patchSheet`/`patchGuild` só com campos de texto (sem
+ * barras de status). Vai ao servidor depois de uma pausa na digitação, não a cada tecla: a tela de
+ * quem digita muda na hora; a dos outros, quando a pessoa para (ou sai do campo ou da mesa).
  */
-export function isSheetTyping(command: TableCommand): command is Extract<TableCommand, { type: 'patchSheet' }> {
+export function isSheetTyping(command: TableCommand): command is Extract<TableCommand, { type: 'patchSheet' | 'patchGuild' }> {
+  if (command.type === 'patchGuild') return typedFields(command.payload.patch, TYPED_GUILD_FIELDS);
   if (command.type !== 'patchSheet' || command.payload.bars) return false;
-  const fields = Object.keys(command.payload.patch);
-  return fields.length > 0 && fields.every((f) => TYPED_SHEET_FIELDS.has(f));
+  return typedFields(command.payload.patch, TYPED_SHEET_FIELDS);
+}
+
+function typedFields(patch: object, allowed: ReadonlySet<string>): boolean {
+  const fields = Object.keys(patch);
+  return fields.length > 0 && fields.every((f) => allowed.has(f));
 }
 
 /**
@@ -92,7 +99,7 @@ export function isSheetTyping(command: TableCommand): command is Extract<TableCo
 export function burstKey(command: TableCommand): string | null {
   if (isSheetTyping(command)) {
     const fields = Object.keys(command.payload.patch).sort().join(',');
-    return `sheet:${command.payload.sheetId}:${fields}`;
+    return command.type === 'patchGuild' ? `guild:${command.payload.entryId}:${fields}` : `sheet:${command.payload.sheetId}:${fields}`;
   }
   switch (command.type) {
     case 'moveToken':

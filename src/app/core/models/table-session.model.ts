@@ -1,5 +1,6 @@
 import { Point } from './geometry.model';
 import { TAG_COLORS, Tag } from './tag.model';
+import type { GuildSheet } from './guild.model';
 
 /** Papel de quem está usando a mesa. */
 export type TableRole = 'gm' | 'player';
@@ -210,9 +211,9 @@ export interface DoorWall extends WallBase {
 export type Wall = LineWall | CircleWall | DoorWall;
 
 /** Tipos de arquivo que vivem dentro de uma mesa (painel direito). */
-export type TableEntryKind = 'character' | 'npc' | 'sound' | 'automation';
+export type TableEntryKind = 'character' | 'npc' | 'guild' | 'sound' | 'automation';
 
-/** Arquivo da mesa: ficha, NPC, som ou automação. Cada um abre numa janela. */
+/** Arquivo da mesa: ficha, NPC, guilda, som ou automação. Cada um abre numa janela. */
 export interface TableEntry {
   id: string;
   kind: TableEntryKind;
@@ -251,6 +252,10 @@ export interface TableEntry {
   token?: TokenSettings;
   /** character/npc: ficha (NPC não usa relações nem anotações). Padrão: defaultSheet(). */
   sheet?: CharacterSheet;
+  /** guild: ficha da guilda (modelo próprio). Padrão: defaultGuild(), lido por normalizeGuild. */
+  guild?: GuildSheet;
+  /** guild: contas que fazem parte da guilda (veem, editam e rolam por ela). Só o mestre altera. */
+  memberUserIds?: string[];
 }
 
 // --- Ficha de personagem -----------------------------------------------------
@@ -260,7 +265,7 @@ export const SHEET_MAX_LEVEL = 6;
 /** Quantidade fixa de cards de tema na ficha. */
 export const SHEET_THEME_COUNT = 3;
 
-/** Relação do personagem com outro personagem (nível de 1 a 6). */
+/** Relação (personagem, NPC e guilda): positiva (nível 1 a 6) ou negativa (-1 a -6). */
 export interface CharacterRelation {
   id: string;
   name: string;
@@ -515,8 +520,11 @@ export function withStatusBars(bars: TokenBar[]): TokenBar[] {
 // --- Rolagens ----------------------------------------------------------------
 
 /** Dados que uma ação pode rolar. */
-export type DiceKind = '2d12' | '3d6';
+export type DiceKind = '2d12' | '3d6' | '4d12';
+/** Dados de personagens e NPCs (ações e "Rolar"). */
 export const DICE_KINDS: readonly DiceKind[] = ['2d12', '3d6'];
+/** Dados da guilda: 4d12 no lugar do 2d12 (faixas de resultado em dobro), e o 3d6 de sorte. */
+export const GUILD_DICE_KINDS: readonly DiceKind[] = ['4d12', '3d6'];
 
 /** Rolagem de uma ação. */
 export interface RollConfig {
@@ -864,6 +872,7 @@ export const DEFAULT_SOUND_VOLUME = 0.8;
 export const TABLE_ENTRY_META: Record<TableEntryKind, { icon: string; label: string; color: string }> = {
   character: { icon: 'person', label: 'Personagem', color: 'text-astral-300' },
   npc: { icon: 'smart_toy', label: 'NPC', color: 'text-violet-300' },
+  guild: { icon: 'castle', label: 'Guilda', color: 'text-emerald-300' },
   sound: { icon: 'music_note', label: 'Som', color: 'text-cyan-300' },
   automation: { icon: 'bolt', label: 'Automação', color: 'text-amber-300' },
 };
