@@ -282,8 +282,8 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | # | Feature | Branch | Depende de | Tamanho |
 |---|---|---|---|---|
 | 1 | ~~Poder Final no cartão de rolagem~~ **feita** (#32) | `feat/poder-final-rolagem` | — | Pequena |
-| 2 | Avançar e voltar músicas e sons | `feat/avancar-musica` | — | Pequena/média |
-| 3 | Ficha sem envio a cada tecla | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
+| 2 | ~~Avançar e voltar músicas e sons~~ **feita** (#34) | `feat/avancar-musica` | — | Pequena/média |
+| 3 | ~~Ficha sem envio a cada tecla~~ **feita** | `perf/ficha-sem-envio-por-tecla` | — | Pequena |
 | 4 | Jogadores online na mesa | `feat/jogadores-online` | — | Média |
 | 5 | "Fulano está digitando / editando esta ficha" | `feat/aviso-digitando` | 4 | Média |
 | 6 | Ficha de guilda | `feat/ficha-guilda` | explicação do dono | Média/grande |
@@ -308,7 +308,9 @@ servidor recalcula o horário de início, como no `setSoundPlaying`), com esquem
 usam `(input)`: cada tecla vira um `patchSheet` enviado ao servidor, gravado e repassado a todos (é o "ver o outro
 digitando em tempo real"). Trocar por envio depois de uma pausa curta e ao sair do campo (debounce + `blur`), com a tela
 de quem digita atualizando na hora. Menos mensagens, gravações e redesenhos; o aviso do item 5 cobre o "alguém está
-mexendo aqui".
+mexendo aqui". *Feita:* na sessão, não nos campos — a digitação (relações, temas, estudos e as anotações, que mandavam
+todas as páginas a cada tecla) virou rajada enviada após 800 ms de pausa ou a cada 3 s (`isSheetTyping` em
+`state/sync.ts`); fechar a página ou sair da mesa envia o que esperava. Detalhes no `CLAUDE.md` ("Rajadas").
 
 **4. Jogadores online na mesa.** Cards com o nome de quem está conectado no canto inferior esquerdo da mesa (mesmo
 lugar onde ficarão as câmeras). O servidor já conta a presença (`RealtimeHub.presence`): passar a enviar à sala a lista
