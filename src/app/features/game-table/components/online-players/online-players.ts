@@ -1,73 +1,63 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { TableRole } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
+import { VoiceService } from '../../services/voice.service';
 
 /**
  * Quem está na mesa agora: um card pequeno por pessoa (inicial, nome e "Mestre" no dono), no
- * canto inferior esquerdo, onde depois ficarão as câmeras (inclusive a sua). A lista é
- * `session.people`: sempre com você, mesmo sozinho; na mesa online, a do servidor (mensagem
- * `presence`), que muda quando alguém entra ou sai; na mesa local, só você.
- * O botão de baixo recolhe a lista até sobrar só a contagem (vale só nesta sessão).
+ * canto inferior esquerdo. A lista é `session.people`: sempre com você, mesmo sozinho; na mesa
+ * online, a do servidor (mensagem `presence`), que muda quando alguém entra ou sai; na mesa
+ * local, só você. O botão de baixo recolhe a lista até sobrar só a contagem (vale só nesta sessão).
+ *
+ * **Voz (mesa online, `VoiceService`):** ao lado da contagem, o botão do microfone desta tela
+ * (desligado ao entrar) e o menu com o volume das vozes e a escolha do microfone. Nos cards, o
+ * anel acende em quem está falando e quem está com o microfone ligado ganha o ícone, que também
+ * silencia a pessoa só para mim. Câmeras ficam para depois (SPEC §6.2, item 7).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-online-players',
-  imports: [MatIconModule, MatTooltipModule],
-  template: `
-    @let people = session.people();
-    @if (people.length) {
-      <section aria-label="Pessoas na mesa" class="flex flex-col items-start gap-1.5">
-        @if (expanded()) {
-          <ul class="flex flex-col items-start gap-1">
-            @for (p of people; track p.userId) {
-              <li class="glass-sm flex h-8 max-w-52 items-center gap-2 rounded-lg pl-1 pr-2.5 animate-fade-in">
-                <!-- Inicial com o ponto de "conectado"; o mestre tem o anel dourado -->
-                <span
-                  class="relative grid size-6 shrink-0 place-items-center rounded-full bg-ink-700 text-[11px] font-semibold text-slate-100 ring-1"
-                  [class]="p.role === 'gm' ? 'ring-astral-400' : 'ring-white/15'"
-                  aria-hidden="true"
-                >
-                  {{ initialOf(p.name) }}
-                  <span class="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-400 ring-2 ring-ink-900"></span>
-                </span>
-                <span class="min-w-0 truncate text-xs text-slate-100">{{ p.name }}</span>
-                @if (p.role === 'gm') {
-                  <span class="inscription shrink-0 text-[9px] text-astral-300">Mestre</span>
-                }
-                @if (p.userId === myId()) {
-                  <span class="shrink-0 text-[10px] text-slate-600">(você)</span>
-                }
-              </li>
-            }
-          </ul>
-        }
-        <button
-          type="button"
-          class="glass-sm flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs text-slate-300 transition-colors hover:text-white"
-          [attr.aria-expanded]="expanded()"
-          [matTooltip]="expanded() ? 'Esconder quem está na mesa' : 'Mostrar quem está na mesa'"
-          matTooltipPosition="right"
-          (click)="expanded.set(!expanded())"
-        >
-          <mat-icon class="!size-4 !text-[16px]">group</mat-icon>
-          <span><span class="tabular-nums">{{ people.length }}</span> na mesa</span>
-          <mat-icon class="!size-4 !text-[16px]">{{ expanded() ? 'expand_more' : 'expand_less' }}</mat-icon>
-        </button>
-      </section>
-    }
-  `,
+  imports: [MatIconModule, MatMenuModule, MatTooltipModule],
+  templateUrl: './online-players.html',
 })
 export class OnlinePlayers {
   readonly session = inject(TableSessionService);
+  readonly voice = inject(VoiceService);
 
   /** Lista aberta (padrão) ou recolhida só na contagem. */
   readonly expanded = signal(true);
   /** Conta desta tela, marcada com "(você)". */
   readonly myId = computed(() => this.session.online()?.userId ?? this.session.accountId() ?? 'local');
+  /** Dica do botão do microfone: o motivo, se a voz não funciona neste navegador. */
+  readonly micTooltip = computed(() => {
+    if (this.voice.unsupported) return this.voice.unsupported;
+    if (this.voice.starting()) return 'Ligando o microfone…';
+    return this.voice.mic() ? 'Desligar microfone' : 'Ligar microfone (os outros na mesa vão ouvir você)';
+  });
 
   /** Primeira letra do nome, para o círculo do card. */
   initialOf(name: string): string {
     return name.trim().charAt(0).toUpperCase() || '?';
+  }
+
+  isSpeaking(userId: string): boolean {
+    return this.voice.speaking().has(userId);
+  }
+
+  hasMic(userId: string): boolean {
+    return this.voice.micUsers().has(userId);
+  }
+
+  isMuted(userId: string): boolean {
+    return this.voice.mutedForMe().has(userId);
+  }
+
+  /** Anel do círculo: dourado no mestre; aceso (mais grosso e com brilho) em quem está falando. */
+  avatarRing(role: TableRole, speaking: boolean): string {
+    if (speaking) return 'ring-2 ring-astral-300 shadow-[0_0_10px_var(--color-astral-400)]';
+    return role === 'gm' ? 'ring-1 ring-astral-400' : 'ring-1 ring-white/15';
   }
 }

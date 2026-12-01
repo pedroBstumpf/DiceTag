@@ -44,6 +44,10 @@ describe('front-end servido pelo servidor', () => {
     expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(res.headers['cache-control']).toBe('no-cache');
+    // Só o microfone (voz da mesa), só desta origem; câmera e o resto proibidos
+    const permissions = String(res.headers['permissions-policy']);
+    expect(permissions).toContain('microphone=(self)');
+    expect(permissions).toContain('camera=()');
   });
 
   it('rotas do app (sem extensão) caem no index.html', async () => {

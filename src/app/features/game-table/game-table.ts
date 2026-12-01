@@ -39,6 +39,7 @@ import { BlobUrlService } from '../../shared/services/blob-url.service';
 import { BlobReader } from '../../core/services/blob-reader';
 import { SheetStore } from '../../core/services/sheet-store';
 import { SoundMixerService } from './services/sound-mixer.service';
+import { VoiceService } from './services/voice.service';
 import { TableSessionService, tokenSheetPlacement } from './services/table-session.service';
 import { formatModifier, levelUpText } from './utils/dice';
 
@@ -123,6 +124,8 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     // As fichas da mesa leem e gravam pela sessão
     { provide: SheetStore, useExisting: TableSessionService },
     SoundMixerService,
+    // Voz da mesa online (microfone e vozes dos outros, pelo servidor)
+    VoiceService,
     // Imagens da página: lidas pela sessão (navegador ou, na mesa online, o servidor)
     BlobUrlService,
     { provide: BlobReader, useExisting: TableSessionService },
@@ -147,6 +150,8 @@ export class GameTablePage {
   private readonly worlds = inject(WorldsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly mixer = inject(SoundMixerService);
+  /** Criado com a página (não com os cards): as vozes tocam mesmo no modo imersivo. */
+  private readonly voice = inject(VoiceService);
 
   /** Id da mesa (parâmetro da rota /mesa/:id ou /mesa-online/:id). */
   readonly id = input.required<string>();
@@ -207,6 +212,14 @@ export class GameTablePage {
     // O navegador bloqueou os sons da mesa até a pessoa interagir com a página
     effect(() => {
       if (this.mixer.blocked()) untracked(() => this.snackBar.open('Clique em qualquer lugar para ouvir os sons da mesa.', undefined, { duration: 6000 }));
+    });
+    effect(() => {
+      if (this.voice.blocked()) untracked(() => this.snackBar.open('Clique em qualquer lugar para ouvir as vozes da mesa.', undefined, { duration: 6000 }));
+    });
+    // Microfone que não ligou (bloqueado, ocupado, ausente)
+    effect(() => {
+      const error = this.voice.error();
+      if (error) untracked(() => this.snackBar.open(error, undefined, { duration: 6000 }));
     });
 
     // Avisos do mundo do servidor: item não salvo, envio recusado

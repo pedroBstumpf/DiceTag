@@ -11,7 +11,10 @@ import type { PresencePerson } from './presence';
  * - `cmd`   { seq, type, payload }  comando da mesa (o servidor valida, aplica e repassa);
  * - `roll`  { seq, sheetId?, roll, label, icon, studies? }  rolagem feita NO SERVIDOR;
  * - `event` { event }  evento efêmero (ping, efeito, "digitando"): repassado, não salvo;
- * - `sync`  {}  pede o estado completo de novo.
+ * - `sync`  {}  pede o estado completo de novo;
+ * - `mic`   { on }  liga/desliga o microfone desta conexão (voz da mesa);
+ * - quadro BINÁRIO de voz: `[1][seq u16][opus]` (formato em `utils/voice-frame.ts`), só com o
+ *   microfone ligado; qualquer outro binário conta como mensagem inválida.
  *
  * Servidor → cliente
  * - `welcome` { you, version, state, vision }  ao entrar (estado já projetado para quem olha);
@@ -22,6 +25,8 @@ import type { PresencePerson } from './presence';
  * - `event`   { event, by }  evento efêmero de outra pessoa (só se ela pode vê-lo);
  * - `world`   {}  o Worldbuild da mesa mudou: o jogador busca de novo o que pode ver (`/tables/:id/lore`);
  * - `presence` { people }  quem está na sala (conta, nome, papel), a todos, quando alguém entra ou sai;
+ * - `voices`  { speakers }  conexões com o microfone ligado ({ voiceId, userId }), a todos, quando muda;
+ * - quadro BINÁRIO de voz de outra conta: `[1][voiceId u16][seq u16][opus]`;
  * - `error`   { code, message }  mensagem inválida, limite de taxa…
  *
  * `vision`: polígonos de visão da cena aberta, calculados pelo servidor (jogador com névoa; null
@@ -67,6 +72,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   }),
   z.strictObject({ t: z.literal('event'), event: eventSchema }),
   z.strictObject({ t: z.literal('sync') }),
+  z.strictObject({ t: z.literal('mic'), on: z.boolean() }),
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessage>;
@@ -92,7 +98,14 @@ export type ServerMessage =
   | { t: 'event'; event: TableEvent; by: string }
   | { t: 'world' }
   | { t: 'presence'; people: PresencePerson[] }
+  | { t: 'voices'; speakers: VoiceSpeaker[] }
   | { t: 'error'; code: string; message: string };
+
+/** Conexão com o microfone ligado: o `voiceId` que vem nos quadros e a conta dona dela. */
+export interface VoiceSpeaker {
+  voiceId: number;
+  userId: string;
+}
 
 /** Códigos de fechamento próprios (4000–4999 são livres para a aplicação). */
 export const CLOSE = {

@@ -64,6 +64,15 @@ export { movePathBlocked } from '../../../src/app/features/game-table/utils/wall
 export { doorSeen, wallsToSegments, type Segment } from '../../../src/app/features/game-table/utils/visibility';
 export { decodeMask, nextExplored, type ExploredMask } from '../../../src/app/features/game-table/utils/fog-memory';
 export { applyRace, type RaceChoice } from '../../../src/app/features/game-table/utils/race';
+export {
+  MAX_VOICE_ID,
+  VOICE_MAX_OPUS_BYTES,
+  encodeClientFrame,
+  encodeRelayFrame,
+  parseClientFrame,
+  parseRelayFrame,
+  type ClientVoiceFrame,
+} from '../../../src/app/features/game-table/utils/voice-frame';
 export type { Point } from '../../../src/app/core/models/geometry.model';
 
 export {

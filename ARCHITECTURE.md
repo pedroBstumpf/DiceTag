@@ -177,11 +177,13 @@ Estes serviços existem **uma vez por página aberta** e morrem com ela:
 
 | Página | Provedores |
 |---|---|
-| `GameTablePage` | `TableSessionService`, `SheetStore → TableSessionService`, `SoundMixerService`, `BlobUrlService`, `BlobReader → TableSessionService`, `WindowManagerService` |
+| `GameTablePage` | `TableSessionService`, `SheetStore → TableSessionService`, `SoundMixerService`, `VoiceService`, `BlobUrlService`, `BlobReader → TableSessionService`, `WindowManagerService` |
 | `Worldbuild` | `WindowManagerService`, `BlobUrlService`, `BlobReader → WorldbuildService` |
 
 - **`TableSessionService`** — o coração da mesa (ver §6). Estende `SheetStore`.
 - **`SoundMixerService`** — um `HTMLAudioElement` por som; estado "tocando" só na sessão.
+- **`VoiceService`** — voz da mesa online: microfone → Opus (WebCodecs + worklet `public/voice-worklet.js`) → quadros
+  binários pela sala; as vozes recebidas são decodificadas e misturadas no worklet. Microfone desligado ao sair.
 - **`BlobUrlService`** (`shared/services`) — cache de *object URLs* dos Blobs (imagens de token, mapas), liberados ao
   sair. Lê pelo **`BlobReader`** (`core/services/blob-reader.ts`) que a página fornece: na mesa, a sessão (navegador ou
   servidor); no Worldbuild, o mundo aberto.
@@ -521,6 +523,7 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
                                   │   dispatch → state/sync.ts (confirmado + pendentes = tela) → envio (rajadas a cada 100 ms)
                                   │   welcome/state/cmd/ack/nack → state/sync.ts → state.set(view)
                                   │   event (ping, efeito) → repassado, sem gravar · world → busca a Lore de novo
+                                  │   voz: quadros binários (utils/voice-frame.ts) ⇄ VoiceService · voices → quem fala
                                   └─ worldbuild.openOnline(...) ── /worlds/:id/items (dono) · /tables/:id/lore (jogador)
 ```
 
@@ -531,6 +534,8 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
 - **Mundo:** o `WorldbuildService` tem duas origens com a mesma interface. No servidor, o dono grava item a item (agrupado
   em 1 s); o jogador recebe só o que `projectLore` libera. Quem controla um NPC do bestiário grava por uma rota própria.
 - **Sons:** `TableState.playing` é a fonte: o mixer de todas as máquinas segue essa lista e entra no ponto certo da faixa.
+- **Voz:** vai pelo servidor (não há ligação direta entre navegadores): a sala repassa os quadros Opus de quem anunciou o
+  microfone ligado às outras contas da sala, sem ler nem gravar. Desenho em `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`.
 - **Testes:** `npm run e2e` em `server/` abre o app em dois navegadores reais na mesma mesa.
 
 ### 12.2 Para o resto do app

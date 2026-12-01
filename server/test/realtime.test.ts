@@ -351,7 +351,7 @@ describe('LGPD: exportar e excluir a conta', () => {
 });
 
 describe('mensagens inválidas e expulsão', () => {
-  it('JSON malformado, chave de protótipo e tipo desconhecido = erro; binário fecha', async () => {
+  it('JSON malformado, chave de protótipo, tipo desconhecido e binário fora do formato de voz = erro', async () => {
     const a = await openSocket(port, tableId, gm.cookie);
     await a.next('welcome');
     a.ws.send('{não é json');
@@ -360,8 +360,10 @@ describe('mensagens inválidas e expulsão', () => {
     expect((await a.next('error')).code).toBe('invalid');
     a.ws.send(JSON.stringify({ t: 'cmd', seq: 1, type: 'constructor', payload: {} }));
     expect((await a.next('error')).code).toBe('invalid');
+    // Quadro de voz sem áudio (só o cabeçalho): inválido (muitos fecham a conexão: ver voice.test.ts)
     a.ws.send(Buffer.from([1, 2, 3]), { binary: true });
-    expect((await a.closed).code).toBe(1008);
+    expect((await a.next('error')).code).toBe('invalid');
+    a.ws.close();
   });
 
   it('mensagem acima de 512 KB derruba a conexão', async () => {

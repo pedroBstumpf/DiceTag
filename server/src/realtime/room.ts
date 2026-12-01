@@ -1,6 +1,8 @@
 import type { WebSocket } from 'ws';
 import {
+  MAX_VOICE_ID,
   applyCommand,
+  encodeRelayFrame,
   findPlacement,
   nextExplored,
   normalizeGuild,
@@ -14,13 +16,14 @@ import {
   type TokenBar,
   type TokenPlacement,
   type Viewer,
+  type ClientVoiceFrame,
 } from '../domain';
 import type { TokenBucket } from '../lib/limiter';
 import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rules';
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
 import { eventVisibleTo, playerVision, projectState } from './projection';
-import type { SceneEvent, ServerMessage, TypingEvent } from './protocol';
+import type { SceneEvent, ServerMessage, TypingEvent, VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -41,6 +44,12 @@ export interface Client {
   invalid: TokenBucket;
   /** Jogador: último estado projetado enviado (estado igual não é reenviado). */
   lastState?: string;
+  /** Quadros de voz (balde próprio: 50 por segundo não cabem no balde geral de mensagens). */
+  voice: TokenBucket;
+  /** Número desta conexão nos quadros de voz repassados (dado pela sala ao entrar; 0 = ainda sem). */
+  voiceId: number;
+  /** Microfone ligado (`mic`): só então os quadros de voz desta conexão são repassados. */
+  mic: boolean;
 }
 
 /** Estado projetado para uma conta, como vai na mensagem `welcome`/`state`. */
@@ -53,6 +62,11 @@ export interface ClientView {
 export const MAX_STATE_BYTES = 20 * 1024 * 1024;
 /** Mensagens na fila de envio acima disto: cliente lento demais, conexão derrubada. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
+/**
+ * Fila de envio acima disto: o quadro de voz é descartado (não derruba). Voz atrasada não serve:
+ * melhor perder um pedaço do que acumular segundos de atraso para quem está com a rede lenta.
+ */
+const MAX_VOICE_BUFFERED_BYTES = 64 * 1024;
 const SAVE_DEBOUNCE_MS = 500;
 const PLAYER_SYNC_MS = 30;
 /** Edições seguidas no Worldbuild (digitação do mestre) viram um aviso só aos jogadores. */
@@ -273,6 +287,49 @@ export class Room {
   broadcastPresence(): void {
     const message: ServerMessage = { t: 'presence', people: presenceOf(this.clients) };
     for (const c of this.clients) this.send(c, message);
+  }
+
+  // --- Voz -------------------------------------------------------------------------
+
+  /** Menor número de voz livre na sala (nunca repete o de uma conexão aberta). */
+  nextVoiceId(): number {
+    const used = new Set([...this.clients].map((c) => c.voiceId));
+    let id = 1;
+    while (used.has(id) && id < MAX_VOICE_ID) id++;
+    return id;
+  }
+
+  /** Liga/desliga o microfone da conexão; a lista de quem fala vai a todos se mudou. */
+  setMic(client: Client, on: boolean): void {
+    if (client.mic === on) return;
+    client.mic = on;
+    this.broadcastVoices();
+  }
+
+  /** Conexões com o microfone ligado agora. */
+  speakers(): VoiceSpeaker[] {
+    return [...this.clients].filter((c) => c.mic).map((c) => ({ voiceId: c.voiceId, userId: c.userId }));
+  }
+
+  /** Quem está com o microfone ligado vai a todos (alguém ligou, desligou ou saiu falando). */
+  broadcastVoices(): void {
+    const message: ServerMessage = { t: 'voices', speakers: this.speakers() };
+    for (const c of this.clients) this.send(c, message);
+  }
+
+  /**
+   * Repassa um quadro de voz já conferido a todas as conexões da sala, menos as da mesma conta
+   * (não se ouvir na outra aba). O remetente é o `voiceId` da conexão, nunca algo do quadro.
+   * Quem está com a fila de envio cheia perde o quadro (voz atrasada não serve).
+   */
+  relayVoice(from: Client, frame: ClientVoiceFrame): void {
+    if (!from.mic) return;
+    const data = encodeRelayFrame(from.voiceId, frame);
+    for (const c of this.clients) {
+      if (c.userId === from.userId || c.ws.readyState !== c.ws.OPEN) continue;
+      if (c.ws.bufferedAmount > MAX_VOICE_BUFFERED_BYTES) continue;
+      c.ws.send(data, { binary: true });
+    }
   }
 
   // --- Envio ---------------------------------------------------------------------
