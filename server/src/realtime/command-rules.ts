@@ -75,6 +75,7 @@ export const LIMITS = {
   strokesPerScene: 3000,
   notesPerScene: 500,
   fxPerScene: 100,
+  challengesPerScene: 20,
   tableItems: 2000,
 } as const;
 
@@ -459,6 +460,16 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     const own = !!p.fxIds && effects.filter((f) => ids.has(f.id)).every((f) => canRemoveFixedFx(f, ctx.viewer));
     return own ? allow(p) : deny(NOT_ALLOWED);
   },
+
+  // Barras de Desafio: só o mestre cria, move, configura e marca o avanço
+  addChallenge: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const challenges = sceneOf(ctx.state, p.sceneId)?.challenges ?? [];
+    if (ctx.full || challenges.length >= LIMITS.challengesPerScene) return deny(FULL);
+    return challenges.some((c) => c.id === p.challenge.id) ? deny('Barra já existe.') : allow(p);
+  },
+  updateChallenge: gmOnly(),
+  removeChallenge: gmOnly(),
 
   // Chat: autor, conta, papel e horário vêm do servidor (ninguém fala em nome de outro)
   addChatMessage: (p, ctx) =>

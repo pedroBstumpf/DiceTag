@@ -1,4 +1,5 @@
 import { Scene, TableState } from '../../../core/models/table-session.model';
+import { findChallenge } from './challenges';
 import { TableCommand, applyCommand } from './commands';
 import { strokesToErase } from './drawings';
 import { findDrop } from './drops';
@@ -12,7 +13,7 @@ import { findPlacement } from './helpers';
  * (ninguém desfaz o que não poderia fazer). São usados só comandos que já existem.
  *
  * Cobre o que se faz no mapa: tokens (colocar, mover, tamanho/camada/opções, tirar), paredes e
- * portas, desenhos, anotações, itens no chão e efeitos fixos. Ficam de fora: rolagens, chat,
+ * portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de Desafio. Ficam de fora: rolagens, chat,
  * compras e transferências, fichas, cenas e camadas, e remoções que apagam imagens (um token de
  * NPC ou item no chão com imagem própria): a imagem já foi apagada e não volta.
  */
@@ -146,6 +147,21 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       return patch ? one({ type: 'updateNote', payload: { ...command.payload, patch } }) : null;
     }
 
+    // --- Barras de Desafio
+    case 'addChallenge':
+      return one({ type: 'removeChallenge', payload: { sceneId: command.payload.sceneId, challengeId: command.payload.challenge.id } });
+    case 'removeChallenge': {
+      const challenge = findChallenge(state, command.payload.sceneId, command.payload.challengeId);
+      return challenge ? one({ type: 'addChallenge', payload: { sceneId: command.payload.sceneId, challenge } }) : null;
+    }
+    case 'updateChallenge': {
+      // A barra inteira de antes: baixar o nível também corta o avanço, que precisa voltar junto
+      const challenge = findChallenge(state, command.payload.sceneId, command.payload.challengeId);
+      if (!challenge) return null;
+      const { id, ...patch } = challenge;
+      return one({ type: 'updateChallenge', payload: { sceneId: command.payload.sceneId, challengeId: id, patch } });
+    }
+
     // --- Itens no chão
     case 'addDrop':
       return one({ type: 'removeDrop', payload: { dropId: command.payload.drop.id } });
@@ -225,6 +241,8 @@ export function undoKey(command: TableCommand): string | null {
       return `entry:${command.payload.entryId}`;
     case 'updateDrop':
       return `drop-style:${command.payload.dropId}`;
+    case 'updateChallenge':
+      return `challenge:${command.payload.challengeId}:${Object.keys(command.payload.patch).sort().join(',')}`;
     default:
       return null;
   }

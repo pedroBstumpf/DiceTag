@@ -295,6 +295,7 @@ fica em `state/`:
 | `tokens.ts` | colocar/mover/alterar/remover tokens e a **regra de vínculo** (`resolveToken`, `splitTokenPatch`) |
 | `inventory.ts` | itens que mudam de lugar (`transferItem`, `dropFromInventory`, `pickUpDrop`): um comando só, para nunca valerem pela metade com várias pessoas na mesa |
 | `fog.ts`, `drawings.ts`, `notes.ts`, `chat.ts`, `lore.ts` | névoa, tamanho do mapa e paredes, desenhos, anotações, chat, pastas da Lore reveladas e itens da mesa |
+| `challenges.ts` | Barras de Desafio da cena (presas à tela; só o mestre): criar, alterar por campo, remover, limites (`clampChallenge`) |
 | `sheets.ts` | ficha por campo (`patchSheet`: só os campos alterados, `null` apaga; quem aplica junta com a ficha atual) |
 | `undo.ts` | desfazer/refazer: o comando que desfaz cada ação do mapa (`inverseOf`), gestos contínuos (`undoKey`) e as pilhas. Não é comando: o `dispatch` guarda o passo e o Ctrl+Z envia comandos comuns |
 | `npc-abilities.ts` | habilidades dos NPCs do bestiário: moram no NPC do mundo (`WorldItem.abilities`) e viram ações do NPC-referência na mesa (não é comando: o `TableSessionService` grava no `WorldbuildService`) |

@@ -68,6 +68,9 @@ export type { Point } from '../../../src/app/core/models/geometry.model';
 
 export {
   AUTOMATION_ICONS,
+  CHALLENGE_MAX_LEVEL,
+  CHALLENGE_MIN_LEVEL,
+  CHALLENGE_MIN_WIDTH,
   DICE_KINDS,
   FX_KINDS,
   GOAL_STEPS,

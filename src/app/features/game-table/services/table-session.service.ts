@@ -6,6 +6,9 @@ import { WorldbuildService } from '../../worldbuild/services/worldbuild.service'
 import {
   SoundPlay, FxKind, BRUSH_COLORS,
   BRUSH_WIDTHS,
+  CHALLENGE_DEFAULT_LEVEL,
+  CHALLENGE_DEFAULT_WIDTH,
+  ChallengeBar,
   ChatMessage,
   DEFAULT_FX,
   DEFAULT_ROLL,
@@ -212,6 +215,7 @@ const NO_WALLS: Wall[] = [];
 const NO_TABLE_ITEMS: TableItem[] = [];
 const NO_STROKES: Stroke[] = [];
 const NO_NOTES: MapNote[] = [];
+const NO_CHALLENGES: ChallengeBar[] = [];
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_RESOLVED: ResolvedToken[] = [];
 const NO_FOLDERS: SceneFolder[] = [];
@@ -2501,6 +2505,48 @@ export class TableSessionService extends SheetStore {
   removeNote(noteId: string): void {
     const sceneId = this.activeSceneId();
     if (sceneId) this.dispatch('removeNote', { sceneId, noteId });
+  }
+
+  // --- Barras de Desafio (só o mestre) --------------------------------------
+
+  /** Barras de Desafio da cena aberta. */
+  readonly challenges = computed(() => this.activeScene()?.challenges ?? NO_CHALLENGES);
+  /** Barra com o painel de configuração aberto (sessão, só desta tela). */
+  readonly challengeEditing = signal<string | null>(null);
+
+  /** Personagens da mesa (para atribuir à Barra de Desafio). */
+  readonly characters = computed(() => this.entries().filter((e) => e.kind === 'character'));
+
+  /**
+   * Cria uma Barra de Desafio na cena aberta, centralizada e na metade da altura (o painel de
+   * configuração abre acima dela e precisa de espaço), um pouco abaixo das outras.
+   */
+  addChallenge(): ChallengeBar | null {
+    const sceneId = this.activeSceneId();
+    if (!sceneId || this.role() !== 'gm') return null;
+    const width = CHALLENGE_DEFAULT_WIDTH;
+    const challenge: ChallengeBar = {
+      id: newId(),
+      title: '',
+      level: CHALLENGE_DEFAULT_LEVEL,
+      progress: 0,
+      characterIds: [],
+      x: (1 - width) / 2,
+      y: Math.min(0.85, 0.5 + this.challenges().length * 0.09),
+      width,
+    };
+    this.dispatch('addChallenge', { sceneId, challenge });
+    return challenge;
+  }
+
+  updateChallenge(challengeId: string, patch: Partial<Omit<ChallengeBar, 'id'>>): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId) this.dispatch('updateChallenge', { sceneId, challengeId, patch });
+  }
+
+  removeChallenge(challengeId: string): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId) this.dispatch('removeChallenge', { sceneId, challengeId });
   }
 
   private findPlacement(placementId: string): TokenPlacement | undefined {

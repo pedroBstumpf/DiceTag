@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { defaultSheet, defaultToken } from '../../../core/models/table-session.model';
-import { WORLD_ITEM_META, WorldItem, WorldItemType, worldItemBlobIds } from '../../../core/models/world-item.model';
+import { DEFAULT_STATUS_MAX, defaultSheet, defaultToken } from '../../../core/models/table-session.model';
+import { WORLD_ITEM_META, WorldItem, WorldItemType, rebaseNpcItem, worldItemBlobIds } from '../../../core/models/world-item.model';
 import { worldbuildKey } from '../../../core/models/world.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { FileStore, LocalFileStore } from '../../../core/services/file-store';
@@ -181,8 +181,15 @@ export class WorldbuildService {
       this.onlineName.set(name ?? 'Mundo');
       // Alterações ainda não enviadas continuam valendo sobre o que veio do servidor
       const pending = new Map(this._items().filter((i) => this.dirty.has(i.id)).map((i) => [i.id, i]));
-      const fresh = items.map(migrateTimeline).map((i) => pending.get(i.id) ?? i);
+      const migrated = items.map(migrateItem);
+      const fresh = migrated.map((i) => pending.get(i.id) ?? i);
       this._items.set(fresh.filter((i) => !this.deleted.has(i.id)));
+      // Dono: NPCs convertidos para o padrão 12 das barras de status são gravados de volta
+      if (world.canEdit) {
+        const rebased = migrated.filter((item, i) => item.type === 'npc' && item !== items[i] && !pending.has(item.id));
+        rebased.forEach((item) => this.dirty.add(item.id));
+        if (rebased.length) this.persist();
+      }
       if (!this.loaded()) this.desk.set(desk);
       this.loaded.set(true);
     } catch (error) {
@@ -290,7 +297,7 @@ export class WorldbuildService {
       ...(type === 'timeline' && { events: [], links: [] }),
       ...(type === 'item' && { tags: [] }),
       ...(type === 'race' && { traits: [], statusMods: {} }),
-      ...(type === 'npc' && { sheet: defaultSheet(), token: defaultToken('npc') }),
+      ...(type === 'npc' && { sheet: defaultSheet(), token: defaultToken('npc'), statusBase: DEFAULT_STATUS_MAX }),
     };
     this._items.update((list) => [...list, item]);
     this.dirty.add(item.id);
@@ -434,7 +441,7 @@ export class WorldbuildService {
   /** Carrega os itens e a mesa de trabalho do mundo. */
   private async load(key: string): Promise<void> {
     const deskKey = this.deskKey;
-    const items = ((await this.storage.get<WorldItem[]>(key)) ?? []).map(migrateTimeline);
+    const items = ((await this.storage.get<WorldItem[]>(key)) ?? []).map(migrateItem);
     const desk = deskKey ? ((await this.storage.get<OpenWindow[]>(deskKey)) ?? []) : [];
     // O usuário ou o mundo mudou durante o carregamento: descarta o resultado antigo
     if (key !== this.storageKey) return;
@@ -494,10 +501,17 @@ function isTemporary(error: unknown): boolean {
 // --- Migração de dados antigos ----------------------------------------------
 
 /**
+ * Único ponto de migração do worldbuild — aplicado ao carregar: linhas do tempo antigas
+ * (`migrateTimeline`) e NPCs de antes do padrão 12 das barras de status (`rebaseNpcItem`).
+ */
+function migrateItem(item: WorldItem): WorldItem {
+  return rebaseNpcItem(migrateTimeline(item));
+}
+
+/**
  * Linhas do tempo antigas (lista vertical) viram mapa mental:
  * eventos sem posição são empilhados em coluna e, se a linha ainda não tinha
  * conexões, cada evento é ligado ao seguinte (preserva a ordem original).
- * Único ponto de migração do worldbuild — aplicado ao carregar.
  */
 function migrateTimeline(item: WorldItem): WorldItem {
   if (item.type !== 'timeline') return item;

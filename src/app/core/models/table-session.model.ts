@@ -50,7 +50,42 @@ export interface Scene {
   drops?: DroppedItem[];
   /** Efeitos especiais fixos (repetem a animação até serem removidos). Padrão: []. */
   effects?: FixedFx[];
+  /** Barras de Desafio desta cena (presas à tela, sobre o mapa). Padrão: []. */
+  challenges?: ChallengeBar[];
 }
+
+// --- Barras de Desafio -------------------------------------------------------
+
+/**
+ * Barra de Desafio: faixa horizontal mostrada sobre o mapa, presa à tela (não acompanha zoom
+ * nem arraste do mapa), a todos que estão na cena. Só o mestre cria, move, configura e marca.
+ * Tem os personagens atribuídos, os losangos de avanço (tantos quanto o nível) e o nível.
+ */
+export interface ChallengeBar {
+  id: string;
+  /** Título opcional ("Fuga pelos telhados"). */
+  title: string;
+  /** Nível: quantidade de losangos de avanço (CHALLENGE_MIN_LEVEL a CHALLENGE_MAX_LEVEL). */
+  level: number;
+  /** Losangos marcados (0 a `level`). */
+  progress: number;
+  /** Personagens atribuídos (ids das fichas; nenhum, alguns ou todos). */
+  characterIds: string[];
+  /** Canto superior esquerdo, em fração da área da tela (0 a 1). */
+  x: number;
+  y: number;
+  /** Largura, em fração da largura da tela (CHALLENGE_MIN_WIDTH a 1). */
+  width: number;
+}
+
+/** Nível mínimo e máximo da Barra de Desafio (= quantidade de losangos). */
+export const CHALLENGE_MIN_LEVEL = 4;
+export const CHALLENGE_MAX_LEVEL = 24;
+/** Nível de uma barra nova. */
+export const CHALLENGE_DEFAULT_LEVEL = 8;
+/** Largura mínima e inicial da barra, em fração da largura da tela. */
+export const CHALLENGE_MIN_WIDTH = 0.18;
+export const CHALLENGE_DEFAULT_WIDTH = 0.4;
 
 /**
  * Efeito especial fixo no mapa: guardado na cena e desenhado em repetição até alguém removê-lo.
@@ -492,8 +527,32 @@ export type StatusBarId = (typeof STATUS_BARS)[number]['id'];
 /** Modificadores do máximo das barras de status (ex.: de uma Raça). Ausente = 0. */
 export type StatusMods = Partial<Record<StatusBarId, number>>;
 
-/** Valor máximo inicial das barras de status. */
-export const DEFAULT_STATUS_MAX = 24;
+/** Valor máximo inicial das barras de status de personagens e NPCs (a guilda usa GUILD_STATUS_MAX). */
+export const DEFAULT_STATUS_MAX = 12;
+/** Padrão antigo das barras de status (até 2026-12): fichas ainda cheias nele passam para o atual. */
+export const LEGACY_STATUS_MAX = 24;
+
+/** Quanto a raça e a sub-raça somaram ao máximo de uma barra de status. */
+function raceModOf(applied: CharacterSheet['appliedRaces'], barId: string): number {
+  const of = (slot: RaceSlot) => applied?.[slot]?.mods[barId as StatusBarId] ?? 0;
+  return of('race') + of('subrace');
+}
+
+/**
+ * Barras de status ainda no padrão antigo (cheias, com máximo 24 + o que a raça somou) passam
+ * ao padrão atual (12 + raça). Barras alteradas (abaixo do máximo, ou máximo editado) ficam
+ * como estão. Sem mudança, devolve a mesma lista.
+ */
+export function rebaseStatusBars(bars: TokenBar[], applied?: CharacterSheet['appliedRaces']): TokenBar[] {
+  const next = bars.map((bar) => {
+    if (!isStatusBar(bar)) return bar;
+    const mod = raceModOf(applied, bar.id);
+    if (bar.max !== LEGACY_STATUS_MAX + mod || bar.value !== bar.max) return bar;
+    const max = Math.max(1, DEFAULT_STATUS_MAX + mod);
+    return { ...bar, max, value: max };
+  });
+  return next.some((bar, i) => bar !== bars[i]) ? next : bars;
+}
 
 /** A barra é uma das barras de status fixas (não pode ser renomeada nem removida)? */
 export function isStatusBar(bar: TokenBar): boolean {
@@ -712,6 +771,12 @@ export interface TableState {
   sceneFolders?: SceneFolder[];
   /** Itens criados na mesa (ex.: por um jogador no inventário), fora do Worldbuild. Padrão: []. */
   items?: TableItem[];
+  /**
+   * Padrão das barras de status em que a mesa já está (DEFAULT_STATUS_MAX). Ausente = mesa de
+   * antes do padrão 12: ao abrir, as fichas ainda cheias em 24 passam para 12 uma única vez
+   * (`normalizeState`); depois, uma barra posta em 24 pelo mestre não volta a ser convertida.
+   */
+  statusBase?: number;
 }
 
 /**

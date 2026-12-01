@@ -12,7 +12,8 @@ const anao: RaceChoice = { ref: { id: 'anao' }, name: 'Anão', traits: ['Teimoso
 
 /** Barras de status cheias (24/24) + uma barra comum. */
 function bars(): TokenBar[] {
-  return [...withStatusBars([]), { id: 'mana', label: 'Mana', value: 5, max: 10, color: '#00f' }];
+  const status = withStatusBars([]).map((b) => ({ ...b, value: 24, max: 24 }));
+  return [...status, { id: 'mana', label: 'Mana', value: 5, max: 10, color: '#00f' }];
 }
 const byId = (list: TokenBar[], id: string) => list.find((b) => b.id === id)!;
 

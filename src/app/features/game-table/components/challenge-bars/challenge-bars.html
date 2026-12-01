@@ -1,0 +1,190 @@
+@for (bar of bars(); track bar.id) {
+  @let gm = isGm();
+  @let players = playersOf(bar);
+  <section
+    class="glass pointer-events-auto absolute flex min-w-64 max-w-[calc(100%-1rem)] items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3 shadow-xl shadow-black/40 animate-fade-in"
+    [style.left.%]="bar.x * 100"
+    [style.top.%]="bar.y * 100"
+    [style.width.%]="bar.width * 100"
+    [attr.aria-label]="'Barra de Desafio' + (bar.title ? ': ' + bar.title : '')"
+  >
+    <!-- Alça de arrastar (mestre) -->
+    @if (gm) {
+      <button
+        type="button"
+        class="grid h-8 w-5 shrink-0 cursor-grab touch-none place-items-center rounded text-slate-500 hover:text-white active:cursor-grabbing"
+        matTooltip="Arrastar a barra"
+        aria-label="Arrastar a barra"
+        (pointerdown)="startDrag($event, bar, 'move')"
+        (pointermove)="onDragMove($event)"
+        (pointerup)="endDrag()"
+        (pointercancel)="endDrag()"
+      >
+        <mat-icon class="!size-5 !text-[18px]">drag_indicator</mat-icon>
+      </button>
+    } @else {
+      <span class="w-1.5 shrink-0"></span>
+    }
+
+    <!-- Jogadores atribuídos -->
+    @if (players.length) {
+      <div class="flex shrink-0 -space-x-2">
+        @for (p of players; track p.id) {
+          <span
+            class="grid size-8 place-items-center overflow-hidden rounded-full bg-ink-700 ring-2 ring-astral-500/70"
+            [matTooltip]="p.name"
+          >
+            @if (imageOf(p); as src) {
+              <img [src]="src" alt="" class="size-full object-cover object-top" draggable="false" />
+            } @else {
+              <span class="font-display text-sm font-semibold text-white">{{ p.name.charAt(0).toUpperCase() }}</span>
+            }
+          </span>
+        }
+      </div>
+    }
+
+    <!-- Centro: título e losangos de avanço -->
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      @if (bar.title) {
+        <span class="inscription truncate text-[11px] text-star-400">{{ bar.title }}</span>
+      }
+      <div class="flex items-center" role="group" [attr.aria-label]="'Avanço: ' + bar.progress + ' de ' + bar.level">
+        @for (i of pips(bar); track i) {
+          @if (gm) {
+            <button
+              type="button"
+              class="group grid h-6 min-w-0 flex-1 place-items-center"
+              [attr.aria-label]="'Avanço ' + (i + 1)"
+              [attr.aria-pressed]="i < bar.progress"
+              (click)="clickPip(bar, i)"
+            >
+              <span class="aspect-square w-[55%] max-w-3 rotate-45 transition-colors" [class]="pipClass(bar, i)"></span>
+            </button>
+          } @else {
+            <span class="grid h-6 min-w-0 flex-1 place-items-center">
+              <span class="aspect-square w-[55%] max-w-3 rotate-45" [class]="pipClass(bar, i)"></span>
+            </span>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- Nível -->
+    <div class="flex shrink-0 flex-col items-center leading-none">
+      <span class="inscription text-[9px] text-slate-400">Nível</span>
+      <span class="mt-0.5 font-display text-lg font-semibold tabular-nums text-astral-300">{{ bar.level }}</span>
+    </div>
+
+    @if (gm) {
+      <!-- Configurar (mestre) -->
+      <button
+        type="button"
+        class="grid size-7 shrink-0 place-items-center rounded-lg transition-colors"
+        [class]="session.challengeEditing() === bar.id ? 'bg-astral-400 text-ink-950' : 'text-slate-400 hover:bg-white/10 hover:text-white'"
+        matTooltip="Configurar a barra"
+        aria-label="Configurar a barra"
+        [attr.aria-expanded]="session.challengeEditing() === bar.id"
+        (click)="toggleEditing(bar)"
+      >
+        <mat-icon class="!size-[18px] !text-[18px]">tune</mat-icon>
+      </button>
+
+      <!-- Redimensionar (borda direita, só a largura) -->
+      <span
+        class="absolute inset-y-2 -right-1 w-2 cursor-ew-resize touch-none rounded-full hover:bg-astral-400/60"
+        aria-hidden="true"
+        (pointerdown)="startDrag($event, bar, 'resize')"
+        (pointermove)="onDragMove($event)"
+        (pointerup)="endDrag()"
+        (pointercancel)="endDrag()"
+      ></span>
+
+      <!-- Painel de configuração -->
+      @if (session.challengeEditing() === bar.id) {
+        <div
+          class="glass absolute bottom-full left-0 z-10 mb-2 flex w-72 flex-col gap-3 rounded-xl p-3 shadow-xl shadow-black/50 animate-fade-in"
+          role="dialog"
+          aria-label="Configurar a Barra de Desafio"
+          (keydown.escape)="toggleEditing(bar)"
+        >
+          <label class="sheet-label">
+            Título
+            <input
+              class="sheet-input"
+              maxlength="100"
+              placeholder="Ex.: Fuga pelos telhados"
+              [value]="bar.title"
+              (change)="setTitle(bar, $event)"
+            />
+          </label>
+
+          <div class="sheet-label">
+            Nível (losangos)
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="grid size-8 place-items-center rounded-md bg-ink-700 text-slate-200 ring-1 ring-astral-500/40 hover:text-white disabled:opacity-40"
+                aria-label="Diminuir o nível"
+                [disabled]="bar.level <= minLevel"
+                (click)="setLevel(bar, bar.level - 1)"
+              >
+                <mat-icon class="!size-[18px] !text-[18px]">remove</mat-icon>
+              </button>
+              <span class="w-8 text-center font-display text-lg normal-case tracking-normal text-astral-300 tabular-nums">{{ bar.level }}</span>
+              <button
+                type="button"
+                class="grid size-8 place-items-center rounded-md bg-ink-700 text-slate-200 ring-1 ring-astral-500/40 hover:text-white disabled:opacity-40"
+                aria-label="Aumentar o nível"
+                [disabled]="bar.level >= maxLevel"
+                (click)="setLevel(bar, bar.level + 1)"
+              >
+                <mat-icon class="!size-[18px] !text-[18px]">add</mat-icon>
+              </button>
+              <span class="text-[11px] normal-case tracking-normal text-slate-600">de {{ minLevel }} a {{ maxLevel }}</span>
+            </div>
+          </div>
+
+          <div class="sheet-label">
+            Jogadores
+            @let characters = session.characters();
+            @if (characters.length) {
+              <div class="flex max-h-48 flex-col overflow-y-auto">
+                @for (c of characters; track c.id) {
+                  <button
+                    type="button"
+                    role="checkbox"
+                    class="flex items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-normal normal-case tracking-normal text-slate-200 hover:bg-white/5"
+                    [attr.aria-checked]="assigned(bar, c.id)"
+                    (click)="toggleCharacter(bar, c.id)"
+                  >
+                    <mat-icon class="!size-5 !text-[20px]" [class.text-astral-300]="assigned(bar, c.id)">
+                      {{ assigned(bar, c.id) ? 'check_box' : 'check_box_outline_blank' }}
+                    </mat-icon>
+                    <span class="truncate">{{ c.name }}</span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <span class="text-xs font-normal normal-case tracking-normal text-slate-600">Nenhum personagem na mesa.</span>
+            }
+          </div>
+
+          <div class="flex items-center justify-between border-t border-white/10 pt-2">
+            <button
+              type="button"
+              class="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-red-300 hover:bg-red-500/10"
+              (click)="remove(bar)"
+            >
+              <mat-icon class="!size-4 !text-[16px]">delete</mat-icon>
+              Remover barra
+            </button>
+            <button type="button" class="rounded-md px-2 py-1 text-xs text-slate-300 hover:bg-white/10 hover:text-white" (click)="toggleEditing(bar)">
+              Fechar
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+}

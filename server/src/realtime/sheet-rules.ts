@@ -37,7 +37,7 @@ import type { WorldView } from './world';
  * - raça: o cliente só escolhe a referência; o servidor aplica a Raça do mundo (`applyRace`, a
  *   mesma função do front) e grava nomes, rótulos, `appliedRaces` e máximos das barras;
  * - SN dos estudos e máximo das barras de status: só o mestre (`canEditStatusMax`); as três
- *   barras de status não podem sumir (voltariam cheias, em 24/24);
+ *   barras de status não podem sumir (voltariam cheias, no padrão);
  * - item novo no inventário: do mundo, só se a conta pode vê-lo (pasta revelada); da mesa, só se existe.
  * Os limites de cada campo (níveis, tamanhos) já vêm do esquema (`command-schemas.ts`).
  */

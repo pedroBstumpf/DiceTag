@@ -27,7 +27,7 @@ const GLIDE = 'transition-[left,top] duration-100 ease-linear motion-reduce:tran
 
 /**
  * Camada de tokens do mapa (dentro do "mundo" transformado).
- * Desenha imagem circular, barras acima e etiquetas abaixo; NPC derrotado
+ * Desenha imagem circular, barras acima (só as abaixo do máximo) e etiquetas abaixo; NPC derrotado
  * (barra de status em 0) ganha um X vermelho. Só exibe e
  * avisa o ponteiro pressionado — o map-stage decide mover/redimensionar.
  * Elementos de interface usam tamanho mínimo legível independente do zoom.
@@ -76,6 +76,11 @@ export class TokensLayer {
   /** Tamanho proporcional ao token, mas nunca menor que `minScreenPx` na tela. */
   legible(worldPx: number, minScreenPx: number): number {
     return Math.max(worldPx, minScreenPx / this.scale());
+  }
+
+  /** Barras mostradas sobre o token: só as afetadas (valor abaixo do máximo); cheias ficam escondidas. */
+  affectedBars(bars: readonly TokenBar[]): TokenBar[] {
+    return bars.filter((bar) => bar.value < bar.max);
   }
 
   percent(bar: TokenBar): number {

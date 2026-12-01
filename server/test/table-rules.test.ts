@@ -255,6 +255,27 @@ describe('permissões no servidor', () => {
   });
 });
 
+describe('Barras de Desafio', () => {
+  const challenge = { id: 'desafio', title: 'Fuga', level: 8, progress: 0, characterIds: ['pc-ana'], x: 0.3, y: 0.1, width: 0.4 };
+
+  it('só o mestre cria, altera e remove', () => {
+    expect(run('addChallenge', { sceneId: 's1', challenge }, ana).ok).toBe(false);
+    expect(run('addChallenge', { sceneId: 's1', challenge }, gm).ok).toBe(true);
+    const state = { ...table() };
+    state.scenes = state.scenes.map((s) => (s.id === 's1' ? { ...s, challenges: [challenge] } : s));
+    expect(run('updateChallenge', { sceneId: 's1', challengeId: 'desafio', patch: { progress: 3 } }, ana, state).ok).toBe(false);
+    expect(run('updateChallenge', { sceneId: 's1', challengeId: 'desafio', patch: { progress: 3 } }, gm, state).ok).toBe(true);
+    expect(run('removeChallenge', { sceneId: 's1', challengeId: 'desafio' }, ana, state).ok).toBe(false);
+    expect(run('addChallenge', { sceneId: 's1', challenge }, gm, state).ok).toBe(false); // id repetido
+  });
+
+  it('nível de 4 a 24 e barra dentro da tela', () => {
+    expect(run('addChallenge', { sceneId: 's1', challenge: { ...challenge, level: 3 } }, gm).ok).toBe(false);
+    expect(run('addChallenge', { sceneId: 's1', challenge: { ...challenge, level: 25 } }, gm).ok).toBe(false);
+    expect(run('addChallenge', { sceneId: 's1', challenge: { ...challenge, x: 1.5 } }, gm).ok).toBe(false);
+  });
+});
+
 // --- Ficha ---------------------------------------------------------------------------------
 
 describe('sons em tempo real', () => {
@@ -482,7 +503,7 @@ describe('ficha: regras do servidor para o jogador', () => {
   it('personagem novo do jogador começa com o máximo padrão das barras', () => {
     const entry = { id: 'pc-nova', kind: 'character', name: 'Nova', createdAt: 1, token: { ...token(), bars: bars().map((b) => ({ ...b, max: 99 })) } };
     expect(run('addEntry', { entry }).reason).toMatch(/máximo/);
-    expect(run('addEntry', { entry: { ...entry, token: token() } }).ok).toBe(true);
+    expect(run('addEntry', { entry: { ...entry, token: { ...token(), bars: defaultToken('character').bars } } }).ok).toBe(true);
   });
 });
 
@@ -778,7 +799,8 @@ describe('rolagem no servidor', () => {
       if (!out.ok) return;
       expect(out.message.roll).toMatchObject({ modifier: 3, mana: 2 });
       expect(out.world?.item.id).toBe('lobo');
-      expect(out.world?.token.bars.find((b) => b.id === 'status-spirit')?.value).toBe(22);
+      // Espírito padrão (12) − 2 de Mana
+      expect(out.world?.token.bars.find((b) => b.id === 'status-spirit')?.value).toBe(10);
     });
   });
 

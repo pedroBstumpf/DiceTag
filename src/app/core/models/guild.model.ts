@@ -3,7 +3,6 @@ import {
   CharacterRelation,
   CharacterSheet,
   CharacterStudy,
-  DEFAULT_STATUS_MAX,
   InventoryEntry,
   NotePage,
   SHEET_STUDY_COUNT,
@@ -33,6 +32,8 @@ export const GUILD_LEVEL_STEP = 2;
 export const GUILD_RANK_MAX_MEMBERS = 7;
 /** Quantidade fixa de cards de "Pesquisas e Construções". */
 export const GUILD_RESEARCH_COUNT = SHEET_STUDY_COUNT;
+/** Valor máximo inicial das barras de status da guilda (personagens e NPCs começam em 12). */
+export const GUILD_STATUS_MAX = 24;
 
 /** Barras de status fixas da guilda, na ordem da ficha. */
 export const GUILD_STATUS_BARS = [
@@ -123,7 +124,7 @@ export function isGuildBar(bar: TokenBar): boolean {
 export function withGuildBars(bars: readonly TokenBar[]): TokenBar[] {
   const status = GUILD_STATUS_BARS.map((s) => {
     const saved = bars.find((b) => b.id === s.id);
-    return { ...s, value: saved?.value ?? DEFAULT_STATUS_MAX, max: saved?.max ?? DEFAULT_STATUS_MAX };
+    return { ...s, value: saved?.value ?? GUILD_STATUS_MAX, max: saved?.max ?? GUILD_STATUS_MAX };
   });
   return [...status, ...bars.filter((b) => !isGuildBar(b))];
 }

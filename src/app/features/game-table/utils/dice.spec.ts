@@ -221,7 +221,22 @@ describe('Poder Final', () => {
     expect(powerModifier(1, 'critical-failure')).toBe(-1);
     expect(powerModifier(5, 'critical-failure')).toBe(-2);
     expect(powerModifier(-5, 'critical-failure')).toBe(-2);
-    expect(Object.is(powerModifier(0, 'critical-failure'), 0)).toBe(true);
+  });
+
+  it('modificador 0: valor fixo por resultado (−2, 0, 1, 2, 4)', () => {
+    expect(powerModifier(0, 'critical-failure')).toBe(-2);
+    expect(Object.is(powerModifier(0, 'failure'), 0)).toBe(true);
+    expect(powerModifier(0, 'partial')).toBe(1);
+    expect(powerModifier(0, 'success')).toBe(2);
+    expect(powerModifier(0, 'critical-success')).toBe(4);
+  });
+
+  it('modificador 0 com itens somados: a tabela vale e os itens somam por cima', () => {
+    // Personagem 0 + item 2 no total: modifier guarda 2, itemModifier 2
+    const roll = { dice: '2d12', modifier: 2, itemModifier: 2, itemsAdded: true } as const;
+    expect(finalPower({ ...roll, outcome: 'success' })).toBe(2 + 2);
+    expect(finalPower({ ...roll, outcome: 'failure' })).toBe(0 + 2);
+    expect(finalPower({ ...roll, outcome: 'critical-success', itemsAdded: false, modifier: 0 })).toBe(4);
   });
 
   it('modificador negativo no sucesso parcial também arredonda para cima, sem −0', () => {
