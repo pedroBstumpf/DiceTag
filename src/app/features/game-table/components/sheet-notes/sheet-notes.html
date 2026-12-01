@@ -57,7 +57,13 @@
 <!-- ===== Página aberta (editor recriado ao trocar de página) ===== -->
 <section class="flex min-h-[360px] min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-ink-900/80 ring-1 ring-white/10">
   @for (page of currentList(); track page.id) {
-    <app-rich-text-editor class="flex-1" [content]="page.content" placeholder="Anote o que quiser…" (contentChange)="saveContent(page.id, $event)">
+    <app-rich-text-editor
+      class="flex-1"
+      [content]="page.content"
+      [editable]="editable()"
+      placeholder="Anote o que quiser…"
+      (contentChange)="saveContent(page.id, $event)"
+    >
       <!-- Título: as páginas fixas não são renomeadas -->
       <input
         #titleInput

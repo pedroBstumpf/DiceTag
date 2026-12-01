@@ -28,7 +28,7 @@
     }
   </nav>
 
-  @if (!canEdit()) {
+  @if (!canEdit() && !onStream()) {
     <!-- Jogador vendo um NPC liberado pelo mestre -->
     <p class="flex shrink-0 items-center gap-2 border-b border-white/5 bg-violet-500/10 px-4 py-1.5 text-xs text-violet-200">
       <mat-icon class="!size-4 !text-[16px]">visibility</mat-icon>

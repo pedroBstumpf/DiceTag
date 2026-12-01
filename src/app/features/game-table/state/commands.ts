@@ -22,6 +22,7 @@ import {
   updateScene,
 } from './scenes';
 import { patchSheet } from './sheets';
+import { setStreamer } from './streamer';
 import { moveToken, moveTokens, placeToken, removeToken, setTokenPublic, updatePlacement } from './tokens';
 
 /**
@@ -109,6 +110,8 @@ export const TABLE_COMMANDS = {
   setLoreReveal,
   addTableItem,
   updateTableItem,
+  // Modo Streamer (configuração da visão de transmissão, só o mestre)
+  setStreamer,
 } as const;
 
 /** Nome de um comando da mesa. */

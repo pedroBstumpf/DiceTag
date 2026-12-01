@@ -1,6 +1,8 @@
 import {
   canSeeLoreItem,
   controlsNpc,
+  findPlacement,
+  tokenSheetPlacement,
   doorSeen,
   isDown,
   isGuildMember,
@@ -60,6 +62,34 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
     scenes: scene ? [scene] : [],
     entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
   };
+}
+
+/** Cena fictícia que leva à visão do streamer o token de NPC mostrado (fica fora do mapa: não é a cena aberta). */
+export const SHOWCASE_SCENE_ID = '#vitrine';
+
+/**
+ * Modo Streamer: o mestre mandou mostrar a ficha `sheetId` na transmissão. A visão do streamer
+ * (que olha como jogador) recebe essa ficha inteira, mesmo se secreta: foi o mestre quem escolheu.
+ * - entrada (personagem, NPC, guilda): a entrada completa, no lugar da projetada, com as ações dela;
+ * - token de NPC (`npc:<id>`): a entrada e o token com a ficha própria, numa cena fictícia que
+ *   vem antes das outras (é nela que a tela procura o token) e nunca é a cena aberta.
+ * Ficha que não existe: o estado volta igual.
+ */
+export function withShowcase(projected: TableState, full: TableState, sheetId: string | null): TableState {
+  if (!sheetId) return projected;
+  const placementId = tokenSheetPlacement(sheetId);
+  const placement = placementId ? findPlacement(full.scenes, placementId) : undefined;
+  if (placementId && !placement) return projected;
+  const entry = full.entries.find((e) => e.id === (placement ? placement.entryId : sheetId));
+  if (!entry || (entry.kind !== 'character' && entry.kind !== 'npc' && entry.kind !== 'guild')) return projected;
+  // A ficha e as ações dela (a aba Habilidades também aparece na transmissão)
+  const shown = full.entries.filter((e) => e.id === entry.id || e.ownerEntryId === entry.id);
+  const shownIds = new Set(shown.map((e) => e.id));
+  const entries = [...projected.entries.filter((e) => !shownIds.has(e.id)), ...shown];
+  if (!placement) return { ...projected, entries };
+  const source = full.scenes.find((s) => s.tokens?.some((t) => t.id === placement.id));
+  const showcase: Scene = { id: SHOWCASE_SCENE_ID, name: '', gridSize: source?.gridSize ?? 70, showGrid: false, tokens: [placement] };
+  return { ...projected, entries, scenes: [showcase, ...projected.scenes] };
 }
 
 /** Polígonos de visão enviados ao jogador (null = sem névoa: ele vê o mapa todo). */

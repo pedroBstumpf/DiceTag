@@ -116,13 +116,23 @@ class Page {
   constructor(
     private readonly cdp: Cdp,
     private readonly session: string,
+    /** Contexto (cookies e armazenamento) da aba: outra aba no mesmo contexto = o mesmo navegador. */
+    readonly context: string,
+    private readonly target: string,
   ) {}
 
-  static async open(cdp: Cdp): Promise<Page> {
-    const { browserContextId } = await cdp.send('Target.createBrowserContext');
-    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId, width: 1400, height: 900 });
+  /** Fecha a aba (a de trás volta a ser a da frente). */
+  async close(): Promise<void> {
+    await this.cdp.send('Target.closeTarget', { targetId: this.target });
+  }
+
+  /** Aba nova num contexto novo ("outra máquina") ou, com `context`, no mesmo navegador de outra aba. */
+  static async open(cdp: Cdp, context?: string): Promise<Page> {
+    const browserContextId: string = context ?? (await cdp.send('Target.createBrowserContext')).browserContextId;
+    // Num contexto que já tem aba, o tamanho só vale abrindo como janela nova
+    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', browserContextId, width: 1400, height: 900, ...(context && { newWindow: true }) });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-    const page = new Page(cdp, sessionId);
+    const page = new Page(cdp, sessionId, browserContextId, targetId);
     await page.send('Page.enable');
     await page.send('Runtime.enable');
     await page.send('DOM.enable');
@@ -670,6 +680,103 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   );
   check(off, 'desligar o microfone some na tela da jogadora');
 
+  section('Modo Streamer');
+  // Outra aba no navegador do mestre (mesma sessão), como o OBS vai capturar
+  const streamer = await Page.open(cdp, gm.context);
+  await streamer.goto(`${BASE}/mesa-online/${table.id}/transmissao`);
+  const streamReady = await until(() => streamer.eval(`!!document.querySelector('app-streamer-overlay') && !!document.querySelector('app-map-stage')`), 'visão do streamer', 15_000).then(
+    () => true,
+    () => false,
+  );
+  check(streamReady, 'a visão do streamer abre na aba do mestre');
+  await shot(streamer, 'streamer');
+  check(!(await streamer.eval<boolean>(`!!document.querySelector('app-scene-bar, app-tool-bar, app-side-panel, app-action-bar')`)), 'sem barras: só o mapa');
+  const seesPlayer = await until(() => streamer.eval(`!!document.querySelector('app-streamer-overlay figure[data-user="${playerAccount.user.id}"]')`), 'card da jogadora', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(seesPlayer, 'o card da jogadora aparece na coluna da esquerda');
+  check(!(await streamer.eval<boolean>(`!!document.querySelector('app-streamer-overlay figure[data-user="__ninguem__"]')`)), 'a lista de pessoas não inventa ninguém');
+  const cameraBefore = await streamer.eval<string>(`document.querySelector('app-map-stage .origin-top-left')?.style.transform ?? ''`);
+  // Ping da jogadora: a câmera vai até ele
+  await player.eval(`[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Ping')?.click()`);
+  await sleep(150);
+  await player.clickAt(500, 300);
+  const cameraMoved = await until(
+    async () => (await streamer.eval<string>(`document.querySelector('app-map-stage .origin-top-left')?.style.transform ?? ''`)) !== cameraBefore,
+    'câmera no ping',
+    5000,
+  ).then(
+    () => true,
+    () => false,
+  );
+  check(cameraMoved, 'a câmera da visão do streamer foi até o ping da jogadora');
+  await player.press('v');
+  // Rolagem da jogadora: o cartão aparece na coluna da direita
+  await player.openRoom(table.id);
+  await player.roll({ sheetId: 'pc-ana', roll: { dice: '3d6', modifier: 0 }, label: 'Sorte na transmissão', icon: 'casino' });
+  const rollShown = await until(() => streamer.eval(`!!document.querySelector('app-streamer-overlay section app-roll-card')`), 'cartão de rolagem', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(rollShown, 'a rolagem aparece no cartão da coluna da direita');
+  await shot(streamer, 'streamer-rolagem');
+  check(!(await streamer.eval<boolean>(`window.__audios.some((a) => !a.paused)`)), 'a visão do streamer fica muda');
+  // O mestre abre a ficha da Ana na tela dele e a mostra pelo botão de TV da janela
+  await gm.clickButton('Fichas');
+  await sleep(200);
+  await gm.eval(`[...document.querySelectorAll('app-side-panel div.group')].find((d) => d.textContent.includes('Ana'))?.click()`);
+  const gmSheet = 'app-floating-window app-character-sheet';
+  await until(() => gm.eval(`!!document.querySelector('${gmSheet}')`), 'ficha aberta na tela do mestre', 5000).catch(() => undefined);
+  check(await gm.clickButton('Mostrar na transmissão'), 'a janela da ficha tem o botão de mostrar na transmissão');
+  const sheetShown = await until(() => streamer.eval(`!!document.querySelector('section[inert] app-character-sheet')`), 'ficha na transmissão', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(sheetShown, 'a ficha mostrada pelo mestre aparece na visão do streamer');
+  await shot(streamer, 'streamer-ficha');
+  // A aba que o mestre abre aparece na transmissão
+  const activeTab = (page: Page, root: string) => page.eval<string>(`document.querySelector('${root} nav button.text-astral-300')?.textContent ?? ''`);
+  await gm.eval(`[...document.querySelectorAll('${gmSheet} nav button')].find((b) => b.textContent.includes('Inventário'))?.click()`);
+  const tabFollows = await until(async () => (await activeTab(streamer, 'section[inert] app-character-sheet')).includes('Inventário'), 'aba na transmissão', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(tabFollows, 'a aba que o mestre abre na ficha aparece na transmissão');
+  await gm.eval(`[...document.querySelectorAll('${gmSheet} nav button')].find((b) => b.textContent.includes('Ficha'))?.click()`);
+  await sleep(300);
+  // A rolagem do mestre na ficha vai junto (área rolável de mesma ordem nas duas abas)
+  const scrolled = await gm.eval<boolean>(`(() => {
+    const area = [...document.querySelectorAll('${gmSheet} [class*="overflow-y-auto"]')].find((el) => el.scrollHeight > el.clientHeight);
+    if (!area) return false;
+    area.scrollTop = area.scrollHeight;
+    return true;
+  })()`);
+  if (scrolled) {
+    const scrollFollows = await until(
+      () =>
+        streamer.eval<boolean>(`[...document.querySelectorAll('section[inert] [class*="overflow-y-auto"]')].some((el) => el.scrollHeight > el.clientHeight && el.scrollTop > 0)`),
+      'rolagem na transmissão',
+      5000,
+    ).then(
+      () => true,
+      () => false,
+    );
+    check(scrollFollows, 'quando o mestre rola a ficha, a transmissão rola junto');
+  }
+  await shot(streamer, 'streamer-ficha-rolada');
+  check(await gm.clickButton('Parar de mostrar na transmissão'), 'o mesmo botão tira a ficha da transmissão');
+  const sheetHidden = await until(() => streamer.eval(`!document.querySelector('section[inert]')`), 'ficha some', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(sheetHidden, 'e some quando o mestre para de mostrar');
+  // Fecha a janela: aberta, ela deixaria a aba do mestre em segundo plano (temporizadores lentos)
+  await streamer.close();
+  await gm.send('Page.bringToFront');
+  // A aba do streamer carregou o app inteiro: espera o limite de requisições folgar
+  await calm(gm);
+
   section('Sons em tempo real');
   const sound = await gm.upload(`tableId=${table.id}`, SILENT_WAV, 'emboscada.wav');
   check(sound.status === 201, 'som enviado');
@@ -783,6 +890,7 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   check((await player.api('GET', '/auth/me')).status === 200, 'a sessão dos convidados não é afetada');
 
   section('Mundo editado pela tela');
+  await calm(gm);
   await gm.goto(`${BASE}/worldbuild?servidor=${worldId}`);
   check(await gm.waitText('Planos do mestre'), 'página Worldbuild abre o mundo do servidor, fora da mesa');
   await gm.clickButton('Nova pasta');
@@ -1013,6 +1121,8 @@ main()
   .catch((err: unknown) => {
     failures++;
     console.error(`\nErro: ${err instanceof Error ? err.message : String(err)}`);
+    // O fim do log do servidor costuma dizer por que ele parou de responder
+    console.error(`\nÚltimas linhas do servidor:\n${serverLog.split('\n').slice(-25).join('\n')}`);
   })
   .finally(() => {
     server?.kill();

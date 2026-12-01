@@ -393,6 +393,49 @@ export class MapStage {
     );
   }
 
+  // --- Câmera (Modo Streamer) ----------------------------------------------
+
+  /** Área livre entre as barras, em px da área do mapa. */
+  private freeArea(): Rect {
+    const el = this.stage().nativeElement;
+    const i = this.insets();
+    return { x: i.left, y: i.top, width: el.clientWidth - i.left - i.right, height: el.clientHeight - i.top - i.bottom };
+  }
+
+  /** Vista que põe o ponto `p` do mundo no centro da área livre, com o zoom `scale`. */
+  private centeredView(p: Point, scale: number): Viewport {
+    const area = this.freeArea();
+    const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+    const q = apply(this.matrix(), p);
+    return { x: area.x + area.width / 2 - q.x * s, y: area.y + area.height / 2 - q.y * s, scale: s };
+  }
+
+  /** Desliza a câmera até o ponto `p`, mostrando cerca de `squares` quadrados na menor direção da tela. */
+  focusOn(p: Point, squares = 10): void {
+    const area = this.freeArea();
+    this.animate();
+    this.view.set(this.centeredView(p, Math.min(area.width, area.height) / (squares * this.gridSize())));
+  }
+
+  /** Desliza a câmera até uma vista (centro no mundo e zoom), como a que o mestre mandou mostrar. */
+  showView(view: { x: number; y: number; scale: number }): void {
+    this.animate();
+    this.view.set(this.centeredView(view, view.scale));
+  }
+
+  /** Desliza a câmera até o mapa inteiro. */
+  overview(): void {
+    this.animate();
+    this.fit();
+  }
+
+  /** Vista atual: o ponto do mundo no centro da área livre e o zoom (para mandar ao streamer). */
+  currentView(): { x: number; y: number; scale: number } {
+    const area = this.freeArea();
+    const center = unproject(this.view(), this.matrix(), area.x + area.width / 2, area.y + area.height / 2);
+    return { x: center.x, y: center.y, scale: this.scale() };
+  }
+
   zoomBy(factor: number, cx?: number, cy?: number): void {
     const el = this.stage().nativeElement;
     this.view.update((v) => zoomAt(v, factor, cx ?? el.clientWidth / 2, cy ?? el.clientHeight / 2, MIN_SCALE, MAX_SCALE));

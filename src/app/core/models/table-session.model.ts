@@ -674,6 +674,8 @@ export interface ChatMessage {
   role: TableRole;
   text?: string;
   roll?: RollResult;
+  /** Rolagem de uma ficha (id da entrada ou `npc:<id do token>`): o Modo Streamer acha o token de quem rolou. */
+  sheetId?: string;
 }
 
 /** Máximo de mensagens guardadas por mesa (as mais antigas saem). */
@@ -777,7 +779,46 @@ export interface TableState {
    * (`normalizeState`); depois, uma barra posta em 24 pelo mestre não volta a ser convertida.
    */
   statusBase?: number;
+  /** Mesa online: configuração do Modo Streamer (só o mestre altera). Padrão: `STREAMER_DEFAULTS`. */
+  streamer?: StreamerSettings;
 }
+
+// --- Modo Streamer -------------------------------------------------------------
+
+/** Câmera da visão do streamer: segue os acontecimentos, segue um token ou fica parada. */
+export type StreamerCamera = 'auto' | 'follow' | 'fixed';
+/** Acontecimentos que levam a câmera até eles. */
+export type StreamerEvent = 'rolls' | 'moves' | 'drops' | 'down' | 'fx' | 'pings';
+export const STREAMER_EVENTS: readonly { id: StreamerEvent; label: string }[] = [
+  { id: 'rolls', label: 'Rolagens' },
+  { id: 'moves', label: 'Tokens se movendo (segue o token)' },
+  { id: 'drops', label: 'Itens postos no mapa' },
+  { id: 'down', label: 'Personagem caído' },
+  { id: 'fx', label: 'Efeitos especiais' },
+  { id: 'pings', label: 'Pings' },
+];
+
+/** Configuração do Modo Streamer, gravada na mesa (comando `setStreamer`). */
+export interface StreamerSettings {
+  camera: StreamerCamera;
+  /** Câmera `follow`: token seguido (id da colocação). */
+  followTokenId?: string;
+  /** Quais acontecimentos movem a câmera. */
+  events: Record<StreamerEvent, boolean>;
+  /** Mostrar o cartão de cada rolagem na tela. */
+  showRolls: boolean;
+  /** Segundos em cada acontecimento antes de voltar (STREAMER_MIN_HOLD a STREAMER_MAX_HOLD). */
+  holdSeconds: number;
+}
+
+export const STREAMER_MIN_HOLD = 2;
+export const STREAMER_MAX_HOLD = 15;
+export const STREAMER_DEFAULTS: StreamerSettings = {
+  camera: 'auto',
+  events: { rolls: true, moves: true, drops: true, down: true, fx: true, pings: true },
+  showRolls: true,
+  holdSeconds: 5,
+};
 
 /**
  * Item que existe só nesta mesa: criado por um jogador no inventário do personagem.

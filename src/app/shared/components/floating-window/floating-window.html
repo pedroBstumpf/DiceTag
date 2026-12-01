@@ -8,6 +8,9 @@
   <mat-icon class="!size-5 shrink-0 !text-[20px]" [class]="iconClass()">{{ icon() }}</mat-icon>
   <h3 class="min-w-0 flex-1 truncate pl-1 pr-2 font-book text-[17px] font-medium leading-none text-star-400">{{ title() }}</h3>
 
+  <!-- Botões próprios do conteúdo (ex.: mostrar na transmissão), antes dos controles da janela -->
+  <ng-content select="[windowActions]" />
+
   <!-- Controles da janela -->
   <button
     mat-icon-button

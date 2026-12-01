@@ -47,6 +47,7 @@ organizar toda a atmosfera de uma campanha.
 | **Recuperação de senha** da conta do servidor (por e-mail ou por `npm run reset-link`) e remoção de metadados (EXIF) das imagens enviadas | Pronto |
 | **Mesa online robusta**: comandos com o valor final, ficha por campo, memória da névoa marcada pelo servidor | Pronto |
 | **Voz na mesa online** (pelo servidor, sem serviço externo: microfone, anel de quem fala, silenciar para mim) | Pronto; câmera pendente |
+| **Modo Streamer** (aba "só olhar" com a visão dos jogadores, câmera automática, cartão de rolagem, painel do mestre) | Pronto; sem as câmeras dos jogadores |
 | **Qualidade**: OnPush em todos os componentes, camadas verificadas no build, CI no GitHub (Windows) | Pronto |
 | Front-end usando o servidor em tudo (contas e mesas locais substituídas) | Não iniciado: as duas coisas convivem. **Decidido: o modo local sai** (SPEC §6) |
 
@@ -213,6 +214,7 @@ src/
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
             │   ├── challenges.ts       # Barras de Desafio (criar, alterar por campo, remover; clampChallenge) + spec
+            │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
@@ -247,6 +249,9 @@ src/
                 ├── fx-picker/          # escolha de forma + cor de efeito (submenu e automação)
                 ├── side-panel/         # barra direita: Chat, Fichas, Lore, Sons, Ações
                 ├── chat-panel/         # aba Chat: mensagens e cartões de rolagem
+                ├── roll-card/          # cartão de uma rolagem (chat e, grande, a visão do streamer)
+                ├── streamer-overlay/   # visão do Modo Streamer: fila de acontecimentos, câmera e cartões
+                ├── streamer-panel/     # painel do Modo Streamer (janela do mestre): abrir a aba, câmera, acontecimentos
                 ├── sound-list/         # aba Sons: mixer
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
@@ -282,6 +287,7 @@ Rotas (`app.routes.ts`, todas lazy):
 - `''` (Shell) → `''` Home · `mesas` Tables · `mestre` Painel do Mestre (dono) · `arquivos` Library · `worldbuild` Worldbuild do mundo aberto (aceita `?novo=<tipo>`, `?abrir=<id>`, `?servidor=<id do mundo>`, `?local=1` e `?aba=<aba do explorador>`) · `redefinir-senha` recuperação de senha.
 - `mesa/:id` → GameTablePage (tela cheia, **fora** do Shell)
 - `mesa-online/:id` → a mesma GameTablePage com `data: { online: true }` (mesa do servidor)
+- `mesa-online/:id/transmissao` → a mesma GameTablePage com `data: { online: true, streamer: true }` (visão do Modo Streamer, `ownerGuard`)
 - `**` → redireciona para `''`
 
 ---
@@ -665,6 +671,70 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   - **Limites:** voz e mensagens grandes dividem a conexão (um estado grande pode dar um soluço); o cancelamento de eco
     não pega todo som tocado pela página (fone de ouvido é o recomendado); o upload do dono carrega todas as vozes
     (~24 kbps por pessoa falando).
+- **Modo Streamer** (desenho em `docs/superpowers/specs/2026-12-01-modo-streamer-design.md`): uma terceira visão, para
+  transmitir. É **outra aba no navegador do mestre** (decisão do dono), capturada como janela pelo OBS.
+  - **Abrir:** botão `live_tv` na barra de cenas (mestre, mesa online) → janela `streamer` (`StreamerPanel`) → "Abrir a
+    visão do streamer" = `/mesa-online/:id/transmissao` numa aba nova (`ownerGuard`; input `streamer` da `GameTablePage`).
+  - **Servidor:** o WebSocket aceita `?view=streamer` só do mestre da mesa (senão 403). A conexão (`Client.streamer`)
+    olha como um **jogador sem personagem** (`viewerOf` → `{ role: 'player', userId: STREAMER_VIEWER_ID }`): toda
+    decisão de projeção e envio da sala usa `viewerOf(c)`, nunca `c.role` (que continua o da conta, para a conferência
+    periódica). Só pode mandar `sync` (o resto = erro `readonly`, e o `TableRoom` nem envia); fica fora da `presence`
+    (`presenceOf`), não recebe voz nem "digitando". `welcome.you` = `{ role: 'player', streamer: true }`.
+  - **Na aba:** o mapa (sem ponteiro), as Barras de Desafio e o `StreamerOverlay`, com duas colunas
+    (`STREAMER_COLUMNS`, também os `insets` do mapa, que enquadra e centraliza só no meio): à **esquerda**, os cards de
+    quem está na mesa (`session.presence`, o mestre no topo), cada um com o quadrado onde ficará a câmera (por enquanto
+    a inicial e `videocam_off`) e o microfone ligado; à **direita**, os cartões de rolagem (`RollCard` grande) e as
+    legendas dos outros acontecimentos, o mais novo em cima (até `MAX_FEED` = 3), que aparecem na hora (não esperam a
+    câmera) e somem depois de `holdSeconds` + 4 s. Sem barras, janelas, atalhos nem avisos (eles apareceriam na
+    transmissão; só a situação da conexão, no centro do topo, quando não está online).
+    **Muda:** `session.spectator` desliga o mixer e a voz (o áudio da transmissão sai da aba do mestre). O mundo é lido
+    com `canEdit: false` (nunca grava).
+  - **Acontecimentos** (`streamerFocuses`, puro, comparando cada estado com o retrato anterior; primeiro estado ou outra
+    cena = nada): rolagem nova (`ChatMessage.sheetId`, gravado pelo servidor em `rolls.ts`, leva ao token de quem rolou
+    — `tokenOfSheet`; rolagem sem ficha, como a rápida do mestre sem token, não move a câmera), **token que andou**
+    (os que andaram no mesmo estado viram um acontecimento só, no centro deles, com a chave `follow`), item novo no chão
+    da cena, personagem que passou a `isDown`; **efeito** e **ping** pelos eventos da sala (`session.remoteFx`,
+    `session.remotePing`). Fila de até 4 (`MAX_QUEUE`), um de cada vez: a câmera desliza e dá zoom
+    (`MapStage.focusOn`, ~10 quadrados na menor direção), segura `holdSeconds` e volta à base. O mesmo grupo andando
+    de novo **é seguido** (a câmera acompanha e o tempo recomeça), sem entrar na fila.
+  - **Configuração** (`TableState.streamer`, comando `setStreamer { settings }`, valor final, só o mestre; padrões em
+    `STREAMER_DEFAULTS`/`normalizeStreamer`): câmera `auto` (base = vista mandada pelo mestre ou o mapa inteiro),
+    `follow` (base = o token `followTokenId`, acompanhando quando ele anda) ou `fixed` (não se move; cartões aparecem);
+    quais acontecimentos movem a câmera (`rolls`, `moves`, `drops`, `down`, `fx`, `pings`; mesas com a configuração
+    antiga ganham os novos ligados); mostrar os cartões de rolagem; tempo de 2 a 15 s (padrão 5). Os jogadores
+    também recebem a configuração no estado (inofensiva).
+  - **Mostrar uma janela na transmissão:** o mestre (mesa online) tem o botão `live_tv` na barra de título das janelas de
+    ficha (personagem, NPC, token de NPC, guilda, NPC do bestiário), item (do mundo, da mesa, equipado, no chão),
+    documento, linha do tempo, mapa e raça (`SHOWCASE_TYPES`; projetado no espaço `[windowActions]` da
+    `FloatingWindow`). Clique = evento `{ kind: 'showcase', id, sheetId? }` (`sheetId` = a ficha da mesa que a janela
+    exibe, `showcaseSheetOf`); de novo, ou fechar a janela, ou "Parar de mostrar" no painel = `id: null`. O servidor
+    (só aceita do mestre) guarda em `Room.showcase` (passageiro), reenvia o estado à visão do streamer com a ficha
+    inteira (`withShowcase` em `projection.ts`: entrada completa; token de NPC numa cena fictícia `#vitrine` que vem
+    antes das outras e nunca é a aberta) e avisa as conexões do mestre (o botão acende: `session.showcase`) e do
+    streamer, inclusive a quem entra depois. A visão do streamer mostra a janela no meio, entre as colunas, com o mesmo
+    corpo das janelas (`ng-template #windowBody` da `GameTablePage`, `content(id, trusted)`), `inert` e só leitura
+    (`sheetAccess` libera a ficha mostrada, sem editar; a faixa "Somente leitura" some, `CharacterSheetView.onStream`;
+    na transmissão a ficha tem todas as abas, e a projeção leva junto as ações dela).
+  - **Ao vivo, como na tela do mestre:** a aba do mestre e a visão do streamer ficam no mesmo navegador, então o
+    `ShowcaseMirror` (`services/showcase-mirror.service.ts`, nos `providers` da página, canal
+    `BroadcastChannel('zehenia-vitrine:<mesa>')` aberto em `openOnline`) leva na hora o que não passa pelo servidor: a
+    **rolagem** de cada área da janela (diretiva `appScrollMirror`, `directives/scroll-mirror.directive.ts`: áreas
+    pelas classes `overflow-*-auto/scroll`, em ordem, e a posição como fração, porque as janelas têm tamanhos
+    diferentes), a **aba** das fichas (`publishTab` em `selectTab`; na transmissão, `tab` segue o espelho) e o **item do
+    mundo** mostrado a cada alteração (`WorldbuildService.mirrorItem`, só no mundo de leitura). A aba do mestre guarda
+    a última rolagem e aba de cada janela e manda ao passar a mostrá-la. As fichas da mesa vão pelo servidor: a
+    digitação na ficha mostrada sai na rajada de 100 ms, sem esperar a pausa (`typingOnStream`). O `RichTextEditor` só
+    leitura acompanha o `content` novo (documentos e anotações; `SheetNotes` passa `editable` pela permissão da ficha).
+  - **Vista do mestre:** "Mostrar ao streamer o que estou vendo" = evento `{ kind: 'streamerView', sceneId, view }`
+    (`MapStage.currentView`: centro no mundo e zoom; `null` = "Voltar à vista geral"); o servidor só aceita do mestre e
+    só entrega às conexões streamer. A aba mostra com `MapStage.showView` e guarda como base da câmera automática.
+  - **Limites:** a visão do streamer recebe o mundo pela rota da Lore com a conta do mestre (tudo do mundo, para desenhar
+    os tokens; nada disso aparece na tela); a vista mandada usa o mesmo zoom, então telas de tamanhos diferentes mostram
+    áreas diferentes; câmeras dos jogadores esperam a parte de vídeo do item 7 (os quadrados já estão no lugar); a aba
+    não toca as vozes, então os cards não mostram quem está falando, só o microfone ligado.
+  - **e2e:** a seção "Modo Streamer" abre a aba no mesmo contexto do mestre (`Page.open(cdp, gm.context)`), confere as
+    colunas, a câmera indo até um ping e o cartão de rolagem, e fecha a janela (`Page.close`) e espera o limite de
+    requisições (`calm`): a aba carrega o app inteiro pelo mesmo IP.
 - **Aviso "digitando" / "editando esta ficha":** evento passageiro da sala `{ kind: 'typing', sheetId?, done? }` (sem
   `sheetId` = chat; `done` = mandou a mensagem). `session.notifyTyping(sheetId?)` envia no máximo a cada
   `TYPING_NOTICE_MS` = 2 s por lugar (chat: `(input)` do campo; ficha: todo `updateSheet`/`updateStatus`); quem recebe
@@ -1157,7 +1227,8 @@ Botão do meio do mouse sempre move o mapa; roda do mouse = zoom no cursor.
 ### `FloatingWindow` (`shared/components/floating-window`)
 Janela reutilizável usada no Worldbuild e na Mesa. Recursos: arrastar pela barra de título, redimensionar
 (bordas direita, inferior e canto), **minimizar** (só a barra fica, estreita — largura do título + botões, até 22rem; o conteúdo é escondido, não destruído),
-**maximizar** (duplo clique na barra), **fixar** (trava posição/tamanho), foco/z-index.
+**maximizar** (duplo clique na barra), **fixar** (trava posição/tamanho), foco/z-index. Botões próprios do conteúdo
+entram na barra de título pelo atributo `windowActions` (ex.: o "mostrar na transmissão" do Modo Streamer).
 Usa `model()` para `geometry`, `maximized`, `minimized`, `pinned`. Limita-se ao elemento pai (`position: relative`).
 No mobile (<768px), aberta ocupa a área inteira.
 
@@ -1229,12 +1300,12 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
 
 - "Dar para" e compra passam uma unidade por vez; relações por nome livre (sem vínculo com fichas da mesa).
   Peso no inventário e trocar o mundo de uma mesa já criada foram **descartados** pelo dono do projeto.
-- **Modo Streamer** (terceira visão, só mapa, foco automático nos eventos, controlada por um painel do mestre):
-  **só anotado** no `SPEC.md` §6.1. Não começar sem o dono do projeto pedir.
+- **Modo Streamer:** feito (ver "Modo Streamer" na seção da mesa online). Falta: as câmeras dos jogadores na visão do
+  streamer (dependem da parte de vídeo do item 7) e testar com o OBS de verdade.
 - **Fila das próximas features** (2026-11-30): `SPEC.md` §6.2 — Poder Final, avançar músicas, ficha sem envio por
   tecla, jogadores online, aviso "digitando", ficha de guilda, câmera e voz, Modo Streamer. Uma de cada vez, nessa ordem,
   cada uma na sua branch (já criadas). Da "câmera e voz", só a voz está feita (pelo servidor); a câmera espera a decisão
-  sobre STUN/TURN. Próxima: Modo Streamer (aba "só olhar" no navegador do mestre, capturada pelo OBS; SPEC §6.1).
+  sobre STUN/TURN. O Modo Streamer está feito (sem as câmeras dos jogadores).
 - A lista de jogadores para o controle do NPC vem dos donos dos personagens (`session.players`), não dos membros da mesa.
 - Efeitos não saem do token automaticamente. (Na mesa online, efeitos, pings, sons e chat já chegam a todos; na mesa
   local, só a própria tela os vê.)

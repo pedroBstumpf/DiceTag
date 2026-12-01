@@ -6,6 +6,8 @@ import type { PresencePerson } from './presence';
 
 /**
  * Protocolo da sala da mesa (WebSocket em `/ws/tables/:id`). Mensagens JSON com o campo `t`.
+ * Com `?view=streamer` (só o mestre), a conexão é a visão de transmissão: recebe o que os
+ * jogadores veem e só pode mandar `sync`.
  *
  * Cliente → servidor
  * - `cmd`   { seq, type, payload }  comando da mesa (o servidor valida, aplica e repassa);
@@ -57,6 +59,15 @@ const eventSchema = z.discriminatedUnion('kind', [
   }),
   // "Fulano está digitando" (sem sheetId: no chat) ou "está editando esta ficha"; done = mandou a mensagem
   z.strictObject({ kind: z.literal('typing'), sheetId: z.string().max(80).optional(), done: z.boolean().optional() }),
+  // Modo Streamer: o mestre manda a visão do streamer mostrar esta vista (centro e zoom); null = vista geral
+  z.strictObject({
+    kind: z.literal('streamerView'),
+    sceneId: id,
+    view: z.strictObject({ x: coord, y: coord, scale: z.number().positive().max(100) }).nullable(),
+  }),
+  // Modo Streamer: o mestre mostra na transmissão a janela `id` (null = para de mostrar);
+  // `sheetId` = a ficha da mesa que ela exibe (a visão do streamer passa a recebê-la inteira)
+  z.strictObject({ kind: z.literal('showcase'), id: z.string().min(1).max(200).nullable(), sheetId: z.string().max(80).optional() }),
 ]);
 
 export const clientMessage = z.discriminatedUnion('t', [
@@ -78,7 +89,11 @@ export const clientMessage = z.discriminatedUnion('t', [
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type TableEvent = z.infer<typeof eventSchema>;
 /** Evento do mapa (ping, efeito): sempre de uma cena. */
-export type SceneEvent = Exclude<TableEvent, { kind: 'typing' }>;
+export type SceneEvent = Exclude<TableEvent, { kind: 'typing' | 'streamerView' | 'showcase' }>;
+/** Vista que o mestre manda a visão do streamer mostrar: só para as conexões streamer. */
+export type StreamerViewEvent = Extract<TableEvent, { kind: 'streamerView' }>;
+/** Janela que o mestre mostra na transmissão: às conexões streamer e às do mestre (o botão aceso). */
+export type ShowcaseEvent = Extract<TableEvent, { kind: 'showcase' }>;
 /** Aviso de digitação (chat ou ficha): sem cena, repassado por `Room.broadcastTyping`. */
 export type TypingEvent = Extract<TableEvent, { kind: 'typing' }>;
 
@@ -86,7 +101,8 @@ export type ServerMessage =
   | {
       t: 'welcome';
       tableId: string;
-      you: { userId: string; name: string; role: TableRole };
+      /** `streamer`: conexão da visão de transmissão (papel de jogador, só olhar). */
+      you: { userId: string; name: string; role: TableRole; streamer?: boolean };
       version: number;
       state: TableState;
       vision: Point[][] | null;

@@ -33,6 +33,7 @@ import {
   TableEntry,
   TableEntryKind,
   TableRole,
+  StreamerSettings,
   TableItem,
   TableState,
   TableTool,
@@ -108,7 +109,8 @@ import {
   squashPending,
   startSync,
 } from '../state/sync';
-import { RoomIdentity, RoomMessage, RoomRoll, RoomEvent, RoomStatus, TableRoom, VoiceSpeaker } from './table-room';
+import { RoomIdentity, RoomMessage, RoomRoll, RoomEvent, RoomStatus, StreamerView, TableRoom, VoiceSpeaker } from './table-room';
+import { normalizeStreamer } from '../state/streamer';
 import { strokesToErase } from '../state/drawings';
 import { findPlacement, levelOf, tokenSheetPlacement, uniqueName } from '../state/helpers';
 import { clampLevelIn, levelCountOf } from '../state/levels';
@@ -293,6 +295,20 @@ export class TableSessionService extends SheetStore {
   readonly presence = signal<readonly RoomIdentity[]>([]);
   /** Mesa online: conexões com o microfone ligado (número nos quadros de voz → conta). */
   readonly voices = signal<readonly VoiceSpeaker[]>([]);
+  /**
+   * Visão do Modo Streamer (`connect` com `streamer`): só olha. Sem sons nem voz, e nada é enviado
+   * à sala além do pedido de estado (o servidor também recusa).
+   */
+  readonly spectator = signal(false);
+  /** Visão do streamer: última vista que o mestre mandou mostrar (`at` distingue envios iguais). */
+  readonly streamerView = signal<{ view: StreamerView | null; at: number } | null>(null);
+  /**
+   * Janela que o mestre está mostrando na transmissão (vem do servidor: o mestre vê o botão aceso
+   * e a visão do streamer a exibe). null = nenhuma.
+   */
+  readonly showcase = signal<{ id: string; sheetId?: string } | null>(null);
+  /** Último efeito recebido de outra pessoa (o Modo Streamer leva a câmera até ele). */
+  readonly remoteFx = signal<{ from: Point; to: Point; at: number } | null>(null);
   /** Microfone desta tela ligado: reenviado à sala ao reconectar (a conexão nova começa sem). */
   private micOn = false;
   /** Quem toca os quadros de voz recebidos (o `VoiceService` da página). */
@@ -657,6 +673,8 @@ export class TableSessionService extends SheetStore {
 
   /** O que a conta atual pode fazer com a ficha `sheetId` (regra em `rules.sheetAccess`). */
   sheetAccess(sheetId: string): SheetAccess {
+    // Visão do streamer: a ficha que o mestre mandou mostrar abre inteira, só leitura
+    if (this.spectator() && this.showcase()?.sheetId === sheetId) return { edit: false, sheet: true, inventory: true };
     const placementId = tokenSheetPlacement(sheetId);
     return rules.sheetAccess(this.viewer(), this.sheetData(sheetId), placementId ? this.findPlacement(placementId) : undefined);
   }
@@ -1089,11 +1107,12 @@ export class TableSessionService extends SheetStore {
    * Abre uma mesa online: conecta na sala do servidor e espera o estado inicial (`welcome`).
    * Até lá, nenhum comando é aplicado (nem gravado no navegador).
    */
-  connect(tableId: string): void {
+  connect(tableId: string, options: { streamer?: boolean } = {}): void {
     this.flush();
     this.disconnect();
     this.tableId = tableId;
     this.loaded.set(false);
+    this.spectator.set(!!options.streamer);
     // Arquivos da mesa online (mapas, tokens, sons, itens) vão para o servidor
     this.files = new ServerFileStore(this.api, { tableId });
     this.room = new TableRoom(
@@ -1104,7 +1123,34 @@ export class TableSessionService extends SheetStore {
         this.roomProblem.set(reason ?? '');
       },
       (frame) => this.voiceSink?.(frame),
+      !!options.streamer,
     );
+  }
+
+  // --- Modo Streamer ---------------------------------------------------------------
+
+  /** Configuração do Modo Streamer gravada na mesa (padrões em mesas antigas). */
+  readonly streamerSettings = computed(() => normalizeStreamer(this.state().streamer), { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  /** Estado da mesa como a tela o vê, só leitura (a visão do streamer compara um com o seguinte). */
+  readonly tableState = this.state.asReadonly();
+
+  /** Mestre: grava a configuração do Modo Streamer (valor final). */
+  setStreamerSettings(settings: StreamerSettings): void {
+    this.dispatch('setStreamer', { settings: normalizeStreamer(settings) });
+  }
+
+  /**
+   * Mestre: mostra a janela `id` na transmissão (null = para de mostrar). `sheetId` = a ficha da mesa
+   * que ela exibe, para a visão do streamer recebê-la inteira. O botão acende quando o servidor confirma.
+   */
+  setShowcase(id: string | null, sheetId?: string): void {
+    this.room?.sendEvent({ kind: 'showcase', id, ...(id && sheetId && { sheetId }) });
+  }
+
+  /** Mestre: manda a visão do streamer mostrar esta vista (null = vista geral). */
+  sendStreamerView(view: StreamerView | null): void {
+    const sceneId = this.activeSceneId();
+    if (this.room && sceneId) this.room.sendEvent({ kind: 'streamerView', sceneId, view });
   }
 
   // --- Voz (mesa online) ---------------------------------------------------------
@@ -1140,6 +1186,9 @@ export class TableSessionService extends SheetStore {
     this.presence.set([]);
     this.voices.set([]);
     this.micOn = false;
+    this.streamerView.set(null);
+    this.showcase.set(null);
+    this.remoteFx.set(null);
     this.clearTyping();
     this.serverVision.set(null);
     this.roomStatus.set('offline');
@@ -1201,13 +1250,23 @@ export class TableSessionService extends SheetStore {
       this.markTyping(by, event.sheetId ?? CHAT_TYPING, !!event.done);
       return;
     }
+    if (event.kind === 'showcase') {
+      this.showcase.set(event.id ? { id: event.id, ...(event.sheetId && { sheetId: event.sheetId }) } : null);
+      return;
+    }
     if (event.sceneId !== this.activeSceneId()) return;
+    if (event.kind === 'streamerView') {
+      this.streamerView.set({ view: event.view, at: Date.now() });
+      return;
+    }
     if (event.kind === 'ping') {
       this.remotePing.set({ x: event.x, y: event.y });
       return;
     }
     const { fx } = event;
-    if (levelOf(fx) === this.currentLevel()) this.showFx(fx.kind, fx.color, fx.from, fx.to, fx.scale, fx.seed);
+    if (levelOf(fx) !== this.currentLevel()) return;
+    this.showFx(fx.kind, fx.color, fx.from, fx.to, fx.scale, fx.seed);
+    this.remoteFx.set({ from: fx.from, to: fx.to, at: Date.now() });
   }
 
   /** Marca um ping para os outros na mesa online (na mesa local, só o próprio mapa mostra). */
@@ -1241,6 +1300,12 @@ export class TableSessionService extends SheetStore {
    * Digitação na ficha: envia depois de `TYPING_PAUSE_MS` sem teclas, ou quando a digitação sem
    * pausa chega a `TYPING_MAX_MS`. Qualquer outro comando, sair da mesa ou fechar a página envia antes.
    */
+  /** A digitação é na ficha que o mestre está mostrando na transmissão? */
+  private typingOnStream(command: Extract<TableCommand, { type: 'patchSheet' | 'patchGuild' }>): boolean {
+    const shown = this.showcase()?.sheetId;
+    return !!shown && shown === (command.type === 'patchSheet' ? command.payload.sheetId : command.payload.entryId);
+  }
+
   private scheduleTyping(): void {
     const now = Date.now();
     this.typingSince ??= now;
@@ -2619,7 +2684,8 @@ export class TableSessionService extends SheetStore {
         burst.seqs.push(seq);
         burst.commands.push(command);
         this.bursts.set(key, burst);
-        if (isSheetTyping(command)) this.scheduleTyping();
+        // Digitação espera a pausa; a da ficha que está na transmissão vai na hora (a visão do streamer acompanha)
+        if (isSheetTyping(command) && !this.typingOnStream(command)) this.scheduleTyping();
         else this.burstTimer ??= setTimeout(() => this.sendBursts(), BURST_MS);
         return;
       }

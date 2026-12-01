@@ -10,6 +10,15 @@ export interface RoomIdentity {
   userId: string;
   name: string;
   role: TableRole;
+  /** `welcome` da visão do Modo Streamer (papel de jogador, só olhar). */
+  streamer?: boolean;
+}
+
+/** Vista do mapa mandada pelo mestre à visão do streamer: centro no mundo e zoom. */
+export interface StreamerView {
+  x: number;
+  y: number;
+  scale: number;
 }
 
 /** Situação da conexão com a sala, mostrada na barra da mesa. */
@@ -42,7 +51,14 @@ export type RoomEvent =
   | { kind: 'ping'; sceneId: string; x: number; y: number }
   | { kind: 'fx'; sceneId: string; fx: { kind: FxKind; color: string; from: Point; to: Point; seed: number; scale: number; level?: number } }
   /** "Fulano está digitando" (sem `sheetId`: no chat) ou "editando esta ficha"; `done`: mandou a mensagem. */
-  | { kind: 'typing'; sheetId?: string; done?: boolean };
+  | { kind: 'typing'; sheetId?: string; done?: boolean }
+  /** Modo Streamer: o mestre manda a visão do streamer mostrar esta vista (null = vista geral). */
+  | { kind: 'streamerView'; sceneId: string; view: StreamerView | null }
+  /**
+   * Modo Streamer: janela que o mestre mostra na transmissão (`id` da janela; null = nenhuma) e a
+   * ficha da mesa que ela exibe (`sheetId`: a visão do streamer recebe essa ficha inteira).
+   */
+  | { kind: 'showcase'; id: string | null; sheetId?: string };
 
 /** Pedido de rolagem: o servidor sorteia, recalcula as tags com a ficha atual e grava no chat. */
 export interface RoomRoll {
@@ -88,6 +104,8 @@ export class TableRoom {
     private readonly onMessage: (message: RoomMessage) => void,
     private readonly onStatus: (status: RoomStatus, reason?: string) => void,
     private readonly onVoice: (frame: Uint8Array) => void = () => undefined,
+    /** Visão do Modo Streamer: entra com `?view=streamer` e só pede o estado (nada mais sai daqui). */
+    private readonly streamer = false,
   ) {
     this.open();
   }
@@ -123,7 +141,7 @@ export class TableRoom {
   /** Envia um quadro de voz. Sem conexão ou com a fila de envio cheia, o quadro é descartado. */
   sendVoice(frame: Uint8Array<ArrayBuffer>): boolean {
     const ws = this.ws;
-    if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > MAX_VOICE_BUFFERED_BYTES) return false;
+    if (this.streamer || ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > MAX_VOICE_BUFFERED_BYTES) return false;
     ws.send(frame);
     return true;
   }
@@ -141,7 +159,8 @@ export class TableRoom {
   private open(): void {
     this.onStatus('connecting');
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${scheme}://${location.host}/ws/tables/${encodeURIComponent(this.tableId)}`);
+    const view = this.streamer ? '?view=streamer' : '';
+    const ws = new WebSocket(`${scheme}://${location.host}/ws/tables/${encodeURIComponent(this.tableId)}${view}`);
     this.ws = ws;
     ws.binaryType = 'arraybuffer';
     ws.onmessage = (event) => {
@@ -173,7 +192,9 @@ export class TableRoom {
     };
   }
 
-  private send(message: object): boolean {
+  private send(message: { t: string } & Record<string, unknown>): boolean {
+    // A visão do streamer só olha: o servidor recusaria, então nem envia
+    if (this.streamer && message.t !== 'sync') return false;
     if (this.ws?.readyState !== WebSocket.OPEN) return false;
     this.ws.send(JSON.stringify(message));
     return true;

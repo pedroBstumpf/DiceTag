@@ -496,4 +496,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     const item = (ctx.state.items ?? []).find((i) => i.id === p.itemId);
     return canEditTableItem(item, ctx.viewer) ? allow(p) : deny(NOT_ALLOWED);
   },
+
+  // Modo Streamer: a visão de transmissão é do mestre
+  setStreamer: gmOnly(),
 };

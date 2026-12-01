@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -40,6 +41,10 @@ import { BlobReader } from '../../core/services/blob-reader';
 import { SheetStore } from '../../core/services/sheet-store';
 import { SoundMixerService } from './services/sound-mixer.service';
 import { VoiceService } from './services/voice.service';
+import { STREAMER_COLUMNS, StreamerOverlay } from './components/streamer-overlay/streamer-overlay';
+import { StreamerPanel } from './components/streamer-panel/streamer-panel';
+import { ScrollMirror } from './directives/scroll-mirror.directive';
+import { ShowcaseMirror } from './services/showcase-mirror.service';
 import { TableSessionService, tokenSheetPlacement } from './services/table-session.service';
 import { formatModifier, levelUpText } from './utils/dice';
 
@@ -49,11 +54,27 @@ interface WindowContent {
   icon: string;
   color: string;
   /** Tipo de conteúdo, usado para escolher o componente. */
-  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race';
+  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer';
 }
 
 /** Prefixo do id das janelas "Token" (token:<id do token colocado>). */
 const TOKEN_WINDOW = 'token:';
+/** Id da janela do painel do Modo Streamer. */
+const STREAMER_WINDOW = 'streamer';
+/** Janelas que o mestre pode mostrar na transmissão: fichas, itens, documentos, mapas… (não configurações). */
+const SHOWCASE_TYPES: ReadonlySet<WindowContent['type']> = new Set([
+  'sheet',
+  'guild',
+  'npc',
+  'item',
+  'document',
+  'timeline',
+  'image',
+  'race',
+  'table-item',
+  'drop',
+  'equipped',
+]);
 
 /** Tamanho inicial das janelas por tipo de conteúdo. */
 const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: number }> = {
@@ -70,6 +91,7 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
   item: { width: 420, height: 600 },
   npc: { width: 880, height: 700 },
   race: { width: 460, height: 680 },
+  streamer: { width: 380, height: 640 },
 };
 
 /** Espaço ocupado por cada barra (para enquadrar o mapa na área livre). */
@@ -88,11 +110,14 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
  *
  * Mesa online (rota /mesa-online/:id): a mesma tela, com o estado vindo da sala do servidor
  * (`TableSessionService.connect`); o papel é o da conta e as rolagens são feitas no servidor.
+ * Visão do Modo Streamer (rota /mesa-online/:id/transmissao, `streamer`): só o mapa, as Barras de
+ * Desafio e o `StreamerOverlay` (câmera automática e cartões); sem barras, janelas nem atalhos.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-game-table',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -105,6 +130,9 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     ActionBar,
     OnlinePlayers,
     ChallengeBars,
+    StreamerOverlay,
+    StreamerPanel,
+    ScrollMirror,
     EntryWindow,
     CharacterSheetView,
     GuildSheetView,
@@ -126,6 +154,8 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     SoundMixerService,
     // Voz da mesa online (microfone e vozes dos outros, pelo servidor)
     VoiceService,
+    // Modo Streamer: rolagem, aba e itens da janela mostrada, entre a aba do mestre e a do streamer
+    ShowcaseMirror,
     // Imagens da página: lidas pela sessão (navegador ou, na mesa online, o servidor)
     BlobUrlService,
     { provide: BlobReader, useExisting: TableSessionService },
@@ -152,11 +182,19 @@ export class GameTablePage {
   private readonly mixer = inject(SoundMixerService);
   /** Criado com a página (não com os cards): as vozes tocam mesmo no modo imersivo. */
   private readonly voice = inject(VoiceService);
+  private readonly mirror = inject(ShowcaseMirror);
 
   /** Id da mesa (parâmetro da rota /mesa/:id ou /mesa-online/:id). */
   readonly id = input.required<string>();
   /** Mesa do servidor? (dado da rota /mesa-online/:id) */
   readonly online = input(false);
+  /**
+   * Visão do Modo Streamer (dado da rota /mesa-online/:id/transmissao): só o mapa, com o que os
+   * jogadores veem, câmera automática e nada para clicar. Muda; sem avisos na tela.
+   */
+  readonly streamer = input(false);
+  /** Colunas da visão do streamer (a janela mostrada fica entre elas). */
+  readonly streamerColumns = STREAMER_COLUMNS;
 
   /** Mesa online aberta (dados vindos do servidor) e o erro, se não abriu. */
   private readonly onlineTable = signal<OnlineTable | null>(null);
@@ -173,6 +211,8 @@ export class GameTablePage {
 
   /** Área ocupada pelas barras visíveis (usada para enquadrar o mapa). */
   readonly insets = computed(() => {
+    // Visão do streamer: pessoas à esquerda, acontecimentos à direita; o mapa fica no meio
+    if (this.streamer()) return { top: 0, left: STREAMER_COLUMNS.left, right: STREAMER_COLUMNS.right, bottom: 0 };
     const p = this.session.panels();
     return {
       top: p.scenes ? PANEL_SPACE.top : 0,
@@ -223,15 +263,16 @@ export class GameTablePage {
     });
 
     // Avisos do mundo do servidor: item não salvo, envio recusado
+    // (a visão do streamer não mostra avisos: eles apareceriam na transmissão)
     effect(() => {
       const notice = this.worldbuild.notice();
-      if (notice) untracked(() => this.snackBar.open(notice.text, undefined, { duration: 4000 }));
+      if (notice && !this.streamer()) untracked(() => this.snackBar.open(notice.text, undefined, { duration: 4000 }));
     });
 
     // Avisos da sala do servidor: comando recusado, erro, conexão perdida de vez
     effect(() => {
       const notice = this.session.roomNotice();
-      if (notice) untracked(() => this.snackBar.open(notice.text, undefined, { duration: 4000 }));
+      if (notice && !this.streamer()) untracked(() => this.snackBar.open(notice.text, undefined, { duration: 4000 }));
     });
     effect(() => {
       const problem = this.session.roomProblem();
@@ -240,7 +281,7 @@ export class GameTablePage {
     // Rolagem feita pelo servidor: o mesmo aviso da rolagem local
     effect(() => {
       const message = this.session.serverRoll();
-      if (message?.roll) untracked(() => this.snackBar.open(this.rollText(message.author, message.roll!), undefined, { duration: 3500 }));
+      if (message?.roll && !this.streamer()) untracked(() => this.snackBar.open(this.rollText(message.author, message.roll!), undefined, { duration: 3500 }));
     });
 
     // Fecha janelas "Token" e fichas de token de tokens removidos do mapa, e as de itens que saíram do chão
@@ -263,8 +304,12 @@ export class GameTablePage {
       const table = await this.onlineTables.get(id);
       if (cancelled()) return;
       this.onlineTable.set(table);
-      this.worldbuild.openOnline({ worldId: table.worldId, tableId: id, canEdit: table.role === 'gm' });
-      this.session.connect(id);
+      // A visão do streamer só lê o mundo (para desenhar os tokens), nunca grava
+      const streamer = this.streamer();
+      this.worldbuild.openOnline({ worldId: table.worldId, tableId: id, canEdit: table.role === 'gm' && !streamer });
+      this.session.connect(id, { streamer });
+      // Aba do mestre e visão do streamer, no mesmo navegador: o espelho da janela mostrada
+      this.mirror.open(id);
     } catch (e) {
       if (cancelled()) return;
       this.onlineError.set(e instanceof Error ? e.message : 'Não foi possível abrir a mesa.');
@@ -275,8 +320,16 @@ export class GameTablePage {
 
   // --- Janelas -------------------------------------------------------------
 
-  /** Descobre o que mostrar numa janela (arquivo/token da mesa ou item do mundo da mesa). */
-  content(id: string): WindowContent | null {
+  /**
+   * Descobre o que mostrar numa janela (arquivo/token da mesa ou item do mundo da mesa).
+   * `trusted`: a visão do streamer mostrando o que o mestre escolheu (sem conferir a permissão de
+   * quem olha: o servidor já mandou só o objeto mostrado).
+   */
+  content(id: string, trusted = false): WindowContent | null {
+    // Painel do Modo Streamer (mestre, mesa online)
+    if (id === STREAMER_WINDOW) {
+      return this.online() && this.isGm() && !this.streamer() ? { title: 'Modo Streamer', icon: 'live_tv', color: 'text-astral-300', type: 'streamer' } : null;
+    }
     if (id.startsWith(TOKEN_WINDOW)) {
       const token = this.session.resolvedTokenById(id.slice(TOKEN_WINDOW.length));
       return token ? { title: `Token: ${token.name}`, icon: 'token', color: TABLE_ENTRY_META[token.entry.kind].color, type: 'token' } : null;
@@ -285,7 +338,7 @@ export class GameTablePage {
     if (id.startsWith(DROP_WINDOW)) {
       const dropId = id.slice(DROP_WINDOW.length);
       const drop = this.session.dropById(dropId)?.drop;
-      if (!drop || !this.session.canSeeDrop(dropId)) return null;
+      if (!drop || !(trusted || this.session.canSeeDrop(dropId))) return null;
       const name = inventoryRow(drop.item, itemSources(this.worldbuild, this.session)).name;
       return { title: name, icon: 'inventory_2', color: 'text-amber-300', type: 'drop' };
     }
@@ -293,7 +346,7 @@ export class GameTablePage {
     const equipped = parseEquippedWindow(id);
     if (equipped) {
       const item = this.session.inventoryOf(equipped.sheetId).find((i) => i.id === equipped.inventoryId);
-      if (!item || !this.session.canOpenSheet(equipped.sheetId)) return null;
+      if (!item || !(trusted || this.session.canOpenSheet(equipped.sheetId))) return null;
       const name = inventoryRow(item, itemSources(this.worldbuild, this.session)).name;
       return { title: name, icon: 'inventory_2', color: 'text-amber-300', type: 'equipped' };
     }
@@ -301,19 +354,19 @@ export class GameTablePage {
     const placementId = tokenSheetPlacement(id);
     if (placementId) {
       const token = this.session.resolvedTokenById(placementId);
-      if (!token || !this.session.canOpenSheet(id)) return null;
+      if (!token || !(trusted || this.session.canOpenSheet(id))) return null;
       return { title: `${token.name} (token)`, icon: 'smart_toy', color: TABLE_ENTRY_META.npc.color, type: 'sheet' };
     }
     const entry = this.session.entryById().get(id);
     // Guilda: só os membros e o mestre abrem
     if (entry?.kind === 'guild') {
-      if (!this.session.canEditGuild(entry.id)) return null;
+      if (!(trusted || this.session.canEditGuild(entry.id))) return null;
       const meta = TABLE_ENTRY_META.guild;
       return { title: entry.name, icon: meta.icon, color: meta.color, type: 'guild' };
     }
     // Sons não abrem janela: são controlados direto no mixer da aba Sons.
     // NPC do painel só abre para quem o edita (os jogadores veem NPCs pelos tokens).
-    if (entry && entry.kind !== 'sound' && (!hasSheet(entry.kind) || this.session.canOpenSheet(entry.id))) {
+    if (entry && entry.kind !== 'sound' && (trusted || !hasSheet(entry.kind) || this.session.canOpenSheet(entry.id))) {
       const meta = TABLE_ENTRY_META[entry.kind];
       // Personagem e NPC abrem a ficha completa (abas); automação, a janela de configuração
       const type = hasSheet(entry.kind) ? 'sheet' : 'entry';
@@ -322,12 +375,12 @@ export class GameTablePage {
     // Item criado na mesa por um jogador (aba Lore; visível aos jogadores)
     const tableItem = this.session.tableItemById().get(id);
     if (tableItem) {
-      if (!this.session.canSeeLoreItem(id)) return null;
+      if (!(trusted || this.session.canSeeLoreItem(id))) return null;
       return { title: tableItem.name, icon: 'inventory_2', color: 'text-amber-300', type: 'table-item' };
     }
     // Itens do mundo da mesa: o jogador só abre os que estão em pastas reveladas nesta mesa
     const item = this.worldbuild.byId().get(id);
-    if (item && item.type !== 'folder' && this.session.canSeeLoreItem(item.id)) {
+    if (item && item.type !== 'folder' && (trusted || this.session.canSeeLoreItem(item.id))) {
       const meta = WORLD_ITEM_META[item.type];
       return { title: item.name, icon: meta.icon, color: meta.color, type: item.type };
     }
@@ -345,6 +398,45 @@ export class GameTablePage {
     const el = this.windowLayer()?.nativeElement;
     this.windows.open(id, { width: el?.clientWidth ?? 1200, height: el?.clientHeight ?? 800 }, WINDOW_SIZES[type]);
   }
+
+  /** Fecha a janela; se ela estava na transmissão, para de mostrar. */
+  closeWindow(id: string): void {
+    this.windows.close(id);
+    if (this.session.showcase()?.id === id) this.session.setShowcase(null);
+  }
+
+  // --- Modo Streamer: mostrar uma janela na transmissão ----------------------------------
+
+  /** O mestre pode mostrar na transmissão janelas deste tipo (fichas e itens, não configurações). */
+  canShowcase(type: WindowContent['type']): boolean {
+    return this.online() && this.isGm() && !this.streamer() && SHOWCASE_TYPES.has(type);
+  }
+
+  /** A janela está sendo mostrada na transmissão agora. */
+  isShowcased(id: string): boolean {
+    return this.session.showcase()?.id === id;
+  }
+
+  /** Mostra a janela na transmissão (ou para, se já estava). */
+  toggleShowcase(id: string): void {
+    this.session.setShowcase(this.isShowcased(id) ? null : id, this.showcaseSheetOf(id));
+  }
+
+  /** Ficha da mesa que a janela exibe (a visão do streamer precisa recebê-la inteira); itens do mundo: nenhuma. */
+  private showcaseSheetOf(id: string): string | undefined {
+    const equipped = parseEquippedWindow(id);
+    if (equipped) return equipped.sheetId;
+    if (tokenSheetPlacement(id)) return id;
+    const kind = this.session.entryById().get(id)?.kind;
+    return kind === 'character' || kind === 'npc' || kind === 'guild' ? id : undefined;
+  }
+
+  /** Visão do streamer: a janela que o mestre está mostrando (null = nenhuma, ou sem o que mostrar). */
+  readonly showcaseView = computed(() => {
+    const shown = this.streamer() ? this.session.showcase() : null;
+    const content = shown ? this.content(shown.id, true) : null;
+    return shown && content && SHOWCASE_TYPES.has(content.type) ? { id: shown.id, ...content } : null;
+  });
 
   /**
    * Duplo clique num token: personagem abre a janela "Token"; NPC abre a ficha própria
@@ -419,6 +511,8 @@ export class GameTablePage {
 
   /** Atalhos de teclado da mesa (ignorados enquanto se digita). */
   onKeydown(event: KeyboardEvent): void {
+    // A visão do streamer não tem atalhos (nada ali muda a mesa)
+    if (this.streamer()) return;
     const target = event.target as HTMLElement;
     if (target.closest('input, textarea, [contenteditable="true"]')) return;
 

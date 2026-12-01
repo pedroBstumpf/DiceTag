@@ -250,10 +250,10 @@ Pendências conhecidas, em ordem sugerida. Nenhuma bloqueia o uso com os amigos.
 | 7 | **Funcionalidades em aberto** | — | **Ctrl+Z da ficha** (prioridade: o dono do projeto esperava que já existisse); **mais de 2 mundos** por usuário (vai ser feito); mural de notícias; trancas nas portas. **Descartados** (2026-11-27): peso no inventário e trocar o mundo de uma mesa já criada |
 | 8 | **Testes de componentes** | Com o OnPush, pegariam a tela que deixa de atualizar | Começar pelas camadas do mapa e pela ficha |
 | 9 | **Dependências de desenvolvimento** | `npm audit` aponta 2 alertas moderados no Vitest do servidor (só desenvolvimento) | Atualizar o Vitest quando houver versão compatível, com autorização do dono do projeto |
-| 10 | **Modo Streamer** (futuro, feature grande) | Uma terceira visão da partida, para transmitir | Ver §6.1. **Só anotado**: não começar sem o dono do projeto pedir |
+| 10 | **Modo Streamer** — **feito** (2026-12-01), sem as câmeras | Uma terceira visão da partida, para transmitir | Ver §6.1. Falta: câmeras dos jogadores (vídeo do item 7 de §6.2) e testar com o OBS |
 | 11 | **Próximas features** (fila definida em 2026-11-30) | Pedidas pelo dono do projeto, uma de cada vez | Ver §6.2: ordem, branch e critérios de cada uma |
 
-### 6.1 Modo Streamer (ideia anotada em 2026-11-27, não iniciada)
+### 6.1 Modo Streamer (ideia anotada em 2026-11-27; feito em 2026-12-01, sem as câmeras)
 
 Uma **terceira visão** do jogo, além da do mestre e da do jogador, pensada para transmissão (stream):
 
@@ -293,7 +293,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | 5 | ~~"Fulano está digitando / editando esta ficha"~~ **feita** | `feat/aviso-digitando` | 4 | Média |
 | 6 | ~~Ficha de guilda~~ **feita** | `feat/ficha-guilda` | explicação do dono | Média/grande |
 | 7 | Câmera e voz na mesa — **voz feita** (pelo servidor); câmera pendente | `feat/camera-e-voz` | 4 | Grande |
-| 8 | Modo Streamer | `feat/modo-streamer` | 4, 7 | Grande |
+| 8 | ~~Modo Streamer~~ **feito** (sem as câmeras) | `feat/modo-streamer` | 4, 7 | Grande |
 
 **1. Poder Final no cartão de rolagem.** O Poder Final = modificador da rolagem ajustado pelo resultado + modificador
 de itens (que se soma depois da rolagem). Ajuste do modificador da rolagem (a parte do personagem, `characterModifier`):
@@ -351,3 +351,8 @@ desligado ao entrar. Desenho em `docs/superpowers/specs/2026-12-01-voz-pelo-serv
 proíbe a câmera: liberá-la junto).
 
 **8. Modo Streamer.** Ver §6.1, com as câmeras do item 7 e os focos novos (morte de personagem, efeito especial).
+*Feito (2026-12-01), sem as câmeras:* aba `/mesa-online/:id/transmissao` do mestre, entrando na sala com
+`?view=streamer` (o servidor a projeta como jogador sem personagem e ela só olha); câmera automática em rolagens, itens
+no mapa, personagem caído e efeitos; cartão de rolagem; painel do mestre (câmera automática, seguindo um token ou
+parada; acontecimentos; tempo; "mostrar o que estou vendo"). Desenho em
+`docs/superpowers/specs/2026-12-01-modo-streamer-design.md`; regras no `CLAUDE.md` ("Modo Streamer").

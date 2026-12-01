@@ -86,7 +86,10 @@ export class RealtimeHub {
       audit(this.log, 'ws.recusado', { status, ip });
       socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
     };
-    const tableId = WS_PATH.exec(new URL(req.url ?? '/', 'http://localhost').pathname)?.[1];
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const tableId = WS_PATH.exec(url.pathname)?.[1];
+    // Visão do Modo Streamer: só olhar, e só o mestre da mesa abre
+    const streamer = url.searchParams.get('view') === 'streamer';
     if (!tableId || !isSafeId(tableId)) return reject(404, 'Not Found');
     if (!isAllowedOrigin(req.headers, this.ctx.config.allowedOrigins)) return reject(403, 'Forbidden');
     if (this.ctx.config.RATE_LIMIT && !this.upgradesByIp.hit(ip)) return reject(429, 'Too Many Requests');
@@ -97,6 +100,7 @@ export class RealtimeHub {
     // Mesa de outra pessoa ou inexistente: mesma resposta (não revela que a mesa existe)
     if (!table) return reject(404, 'Not Found');
     const { role } = table;
+    if (streamer && role !== 'gm') return reject(403, 'Forbidden');
     if ((this.socketsByUser.get(session.user.id) ?? 0) >= MAX_SOCKETS_PER_USER) return reject(429, 'Too Many Requests');
     if ((this.rooms.get(tableId)?.clients.size ?? 0) >= MAX_SOCKETS_PER_ROOM) return reject(503, 'Service Unavailable');
 
@@ -115,6 +119,7 @@ export class RealtimeHub {
         voice: new TokenBucket(VOICE_FRAMES_PER_SECOND, VOICE_FRAMES_BURST),
         voiceId: 0,
         mic: false,
+        streamer,
       };
       this.join(tableId, table.worldId, client);
     });
@@ -130,11 +135,17 @@ export class RealtimeHub {
     ws.on('message', (data, isBinary) => this.handleMessage(room, client, data, isBinary));
     ws.on('close', () => this.leave(room, client));
     ws.on('error', (err) => this.log.warn({ err: err.message, tableId }, 'erro no WebSocket'));
-    room.sendState(client, 'welcome', { userId: client.userId, name: client.userName, role: client.role });
+    // A visão do streamer entra como jogador (a tela dela é a dos jogadores)
+    const you = client.streamer
+      ? { userId: client.userId, name: client.userName, role: 'player' as const, streamer: true }
+      : { userId: client.userId, name: client.userName, role: client.role };
+    room.sendState(client, 'welcome', you);
     room.broadcastPresence();
     // Quem entra precisa saber quem já está falando (os outros não mudam: só o novo recebe)
     room.send(client, { t: 'voices', speakers: room.speakers() });
-    this.log.info({ tableId, userId: client.userId, role: client.role }, 'entrou na mesa');
+    // E o que o mestre está mostrando na transmissão (o welcome da visão do streamer já trouxe a ficha)
+    room.sendShowcase(client);
+    this.log.info({ tableId, userId: client.userId, role: client.role, streamer: client.streamer }, 'entrou na mesa');
   }
 
   private leave(room: Room, client: Client): void {
@@ -186,6 +197,8 @@ export class RealtimeHub {
   }
 
   private dispatch(room: Room, client: Client, msg: ClientMessage): void {
+    // Visão do streamer: só olha (pode pedir o estado de novo)
+    if (client.streamer && msg.t !== 'sync') return room.send(client, { t: 'error', code: 'readonly', message: 'A visão do streamer só olha.' });
     switch (msg.t) {
       case 'cmd':
         return room.handleCommand(client, msg.seq, msg.type, msg.payload);
@@ -201,6 +214,10 @@ export class RealtimeHub {
         if (!client.events.take()) return room.send(client, { t: 'error', code: 'rate', message: 'Eventos demais.' });
         // "Digitando" (chat ou ficha) não é de uma cena: a sala confere quem pode recebê-lo
         if (msg.event.kind === 'typing') return room.broadcastTyping(msg.event, client);
+        // Vista para a transmissão: só o mestre manda, só a visão do streamer recebe
+        if (msg.event.kind === 'streamerView') return client.role === 'gm' ? room.broadcastStreamerView(msg.event, client) : undefined;
+        // Janela mostrada na transmissão: só o mestre escolhe
+        if (msg.event.kind === 'showcase') return client.role === 'gm' ? room.setShowcase(msg.event, client) : undefined;
         // Jogador só envia eventos na cena aberta (é a única que ele vê)
         if (client.role !== 'gm' && msg.event.sceneId !== room.snapshot.state.activeSceneId) return;
         return room.broadcastEvent(msg.event, client);
@@ -218,6 +235,8 @@ export class RealtimeHub {
    * O conteúdo não é lido, gravado nem registrado: só repassado a quem está na sala.
    */
   private handleVoice(room: Room, client: Client, data: RawData): void {
+    // A visão do streamer não fala
+    if (client.streamer) return;
     if (!client.voice.take()) return this.strike(room, client, 'rate', 'Voz demais. Aguarde um pouco.');
     const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.isBuffer(data) ? data : Buffer.from(data);
     const frame = parseClientFrame(bytes);

@@ -164,6 +164,11 @@
 
   <!-- ===== Visibilidade das barras ===== -->
   <div class="flex shrink-0 items-center">
+    @if (session.online() && session.role() === 'gm') {
+      <button mat-icon-button matTooltip="Modo Streamer (visão para transmitir)" aria-label="Modo Streamer" (click)="streamerOpened.emit()">
+        <mat-icon>live_tv</mat-icon>
+      </button>
+    }
     @if (session.online()) {
       <button mat-icon-button matTooltip="Volume nesta máquina" aria-label="Volume nesta máquina" [matMenuTriggerFor]="volumeMenu">
         <mat-icon>{{ mixer.localVolume() === 0 ? 'volume_off' : 'volume_up' }}</mat-icon>

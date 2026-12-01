@@ -228,6 +228,12 @@ Mensagens JSON com o campo `t`; o protocolo completo está em `src/realtime/prot
   `src/app/features/game-table/utils/voice-frame.ts`); a sala os repassa às outras contas da sala como
   `[1][voiceId u16][seq u16][opus]`, sem ler nem gravar. Outro binário conta como mensagem inválida; a voz tem balde de
   taxa próprio (60 quadros/s) e o quadro é descartado para quem está com a fila de envio cheia.
+- **Modo Streamer:** `ws://…/ws/tables/:id?view=streamer`, só do mestre da mesa (senão 403). Essa conexão recebe o
+  estado projetado como um jogador sem personagem, só pode mandar `sync` (o resto recebe o erro `readonly`), não entra
+  em `presence` nem recebe voz. O mestre manda a vista que ela deve mostrar com o evento `streamerView`
+  ({ sceneId, view: { x, y, scale } | null }), entregue só às conexões streamer. Configuração: comando `setStreamer`.
+  Com o evento `showcase` ({ id, sheetId? }; `id: null` = nenhuma), o mestre mostra uma janela na transmissão: a sala
+  guarda (sem gravar), acrescenta a ficha `sheetId` inteira ao estado da visão do streamer e avisa o mestre e o streamer.
 - Com névoa, `welcome`/`state` levam `vision`: os polígonos de visão calculados no servidor. O jogador
   não recebe as paredes (revelariam a planta), só as portas que já viu.
 

@@ -18,6 +18,7 @@ const HEADER_HEIGHT = 44;
  * - Minimizar (fica só a barra de título, estreita: título + botões)
  * - Maximizar (duplo clique na barra ou botão)
  * - Fixar (trava posição e tamanho onde o usuário deixou)
+ * - Botões próprios do conteúdo na barra de título: elementos com o atributo `windowActions`
  *
  * Deve ficar dentro de um contêiner com `position: relative`, que
  * funciona como área de trabalho (limita onde a janela pode ir).

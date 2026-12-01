@@ -14,6 +14,7 @@ import { BlobUrlService } from '../../../../shared/services/blob-url.service';
 import { readableTextOn } from '../../../../shared/utils/color';
 import { WorldbuildService } from '../../../worldbuild/services/worldbuild.service';
 import { TableSessionService } from '../../services/table-session.service';
+import { ShowcaseMirror } from '../../services/showcase-mirror.service';
 import { inventoryRow } from '../../utils/inventory';
 import { typingText } from '../../utils/typing';
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
@@ -96,7 +97,19 @@ export class GuildSheetView {
   // --- Abas ----------------------------------------------------------------
 
   readonly tabs = TABS;
-  readonly tab = signal<GuildTab>('sheet');
+  private readonly chosenTab = signal<GuildTab>('sheet');
+  /** Espelho do Modo Streamer: a aba que o mestre abre vai para a transmissão. */
+  private readonly mirror = inject(ShowcaseMirror, { optional: true });
+  /** Aba aberta; na visão do streamer, a que o mestre abriu na guilda dele. */
+  readonly tab = computed<GuildTab>(() => {
+    const mirrored = this.session.spectator() ? this.mirror?.tabs().get(this.guildId()) : undefined;
+    return TABS.find((t) => t.id === mirrored)?.id ?? this.chosenTab();
+  });
+
+  selectTab(tab: GuildTab): void {
+    this.chosenTab.set(tab);
+    this.mirror?.publishTab(this.guildId(), tab);
+  }
 
   /** "Ana está editando esta ficha…" (mesa online). */
   readonly editors = computed(() => this.session.editorsOf(this.guildId()));
