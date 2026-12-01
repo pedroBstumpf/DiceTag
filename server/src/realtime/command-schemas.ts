@@ -13,6 +13,8 @@ import {
   SHEET_STUDY_COUNT,
   SHEET_THEME_COUNT,
   STATUS_BARS,
+  STREAMER_MAX_HOLD,
+  STREAMER_MIN_HOLD,
   type CharacterSheet,
   type GuildSheet,
   type TableCommandType,
@@ -400,6 +402,23 @@ export const COMMAND_SCHEMAS = {
   setLoreReveal: z.strictObject({ folderId: id, revealed: z.boolean() }),
   addTableItem: z.strictObject({ item: tableItem }),
   updateTableItem: z.strictObject({ itemId: id, patch: z.strictObject(tableItemFields).partial() }),
+  // Modo Streamer: configuração inteira (valor final)
+  setStreamer: z.strictObject({
+    settings: z.strictObject({
+      camera: z.enum(['auto', 'follow', 'fixed']),
+      followTokenId: id.optional(),
+      events: z.strictObject({
+        rolls: z.boolean(),
+        moves: z.boolean(),
+        drops: z.boolean(),
+        down: z.boolean(),
+        fx: z.boolean(),
+        pings: z.boolean(),
+      }),
+      showRolls: z.boolean(),
+      holdSeconds: z.int().min(STREAMER_MIN_HOLD).max(STREAMER_MAX_HOLD),
+    }),
+  }),
 } satisfies Record<TableCommandType, z.ZodType>;
 
 /** Payload do comando `K` já validado. */

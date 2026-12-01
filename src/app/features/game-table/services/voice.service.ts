@@ -64,7 +64,7 @@ export class VoiceService {
 
   // --- Estado para a tela ------------------------------------------------------------
   /** Voz disponível: só na mesa online, conectada. */
-  readonly available = computed(() => !!this.session.online());
+  readonly available = computed(() => !!this.session.online() && !this.session.spectator());
   /** Por que a voz não funciona neste navegador ('' = funciona). */
   readonly unsupported = voiceUnsupportedReason({
     secure: window.isSecureContext,
@@ -115,7 +115,8 @@ export class VoiceService {
       const owners = voiceOwners(this.session.voices());
       untracked(() => {
         for (const id of [...this.listeners.keys()]) if (!owners.has(id)) this.dropListener(id);
-        if (owners.size) void this.ensureGraph();
+        // A visão do streamer não toca vozes (nem prepara o áudio)
+        if (owners.size && this.available()) void this.ensureGraph();
       });
     });
 
@@ -303,7 +304,7 @@ export class VoiceService {
   /** Quadro de voz de outra pessoa: vai ao decodificador da voz dele. */
   private receive(bytes: Uint8Array): void {
     const frame = parseRelayFrame(bytes);
-    if (!frame || !voiceOwners(this.session.voices()).has(frame.voiceId)) return;
+    if (!frame || !this.available() || !voiceOwners(this.session.voices()).has(frame.voiceId)) return;
     const listener = this.listenerOf(frame.voiceId);
     if (!listener) return;
     listener.decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: listener.timestamp, data: frame.opus }));

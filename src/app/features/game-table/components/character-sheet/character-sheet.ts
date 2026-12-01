@@ -32,6 +32,7 @@ import { readableTextOn } from '../../../../shared/utils/color';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
 import { SheetStore } from '../../../../core/services/sheet-store';
 import { TableSessionService } from '../../services/table-session.service';
+import { ShowcaseMirror } from '../../services/showcase-mirror.service';
 import { LevelPips } from '../level-pips/level-pips';
 import { WorldbuildService } from '../../../worldbuild/services/worldbuild.service';
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
@@ -78,6 +79,8 @@ export class CharacterSheetView {
   readonly store = inject(SheetStore);
   /** Presente só na mesa. */
   readonly session = inject(TableSessionService, { optional: true });
+  /** Espelho do Modo Streamer (só na mesa): a aba aberta vai para a transmissão. */
+  private readonly mirror = inject(ShowcaseMirror, { optional: true });
   readonly blobs = inject(BlobUrlService);
   /** Texto legível sobre a cor de uma etiqueta (branco em cores escuras, como o preto). */
   readonly textOn = readableTextOn;
@@ -110,6 +113,8 @@ export class CharacterSheetView {
     const entry = this.entry();
     return !this.session || !entry || this.session.canEdit(entry);
   });
+  /** Ficha mostrada na visão do Modo Streamer (sem os avisos para quem joga). */
+  readonly onStream = computed(() => !!this.session?.spectator());
   /** O mestre configura controle e visibilidade do NPC (só na mesa). */
   readonly isGm = computed(() => !!this.session && !!this.entry() && this.session.role() === 'gm');
   /** Controle por jogador fica na ficha do NPC da mesa (vale para todos os tokens dele). */
@@ -161,18 +166,25 @@ export class CharacterSheetView {
     // Ações existem na mesa e nos NPCs do bestiário (onde moram as habilidades deles)
     if ((!data.entry || !this.session) && data.level !== 'world') ids = ids.filter((id) => id !== 'abilities');
     const access = this.access();
-    if (!access.edit) ids = ids.filter((id) => (id === 'sheet' && access.sheet) || (id === 'inventory' && access.inventory));
+    // Na transmissão, a ficha mostrada tem todas as abas (o mestre escolhe qual aparece)
+    if (!access.edit && !this.onStream()) ids = ids.filter((id) => (id === 'sheet' && access.sheet) || (id === 'inventory' && access.inventory));
     return ids.map((id) => ({ id, ...TAB_META[id] }));
   });
   private readonly chosenTab = signal<SheetTab>('sheet');
-  /** Aba aberta (volta para a primeira se a escolhida não existir ou não estiver liberada). */
+  /**
+   * Aba aberta (volta para a primeira se a escolhida não existir ou não estiver liberada). Na
+   * transmissão, a que o mestre abriu na ficha dele (`ShowcaseMirror`).
+   */
   readonly tab = computed<SheetTab | null>(() => {
     const tabs = this.tabs();
-    return tabs.find((t) => t.id === this.chosenTab())?.id ?? tabs[0]?.id ?? null;
+    const wanted = (this.onStream() ? this.mirror?.tabs().get(this.sheetId()) : undefined) ?? this.chosenTab();
+    return tabs.find((t) => t.id === wanted)?.id ?? tabs[0]?.id ?? null;
   });
 
   selectTab(tab: SheetTab): void {
     this.chosenTab.set(tab);
+    // Modo Streamer: a aba que o mestre abre aparece na transmissão
+    this.mirror?.publishTab(this.sheetId(), tab);
   }
 
   /** Id da janela "Token" (tamanho, visão…) do token desta ficha. */

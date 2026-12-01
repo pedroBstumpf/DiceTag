@@ -158,6 +158,17 @@ export class WorldbuildService {
     this.online.set(null);
   }
 
+  /**
+   * Visão do Modo Streamer (mundo do servidor só para ler): recebe na hora, da aba do mestre no
+   * mesmo navegador, o item que ele está editando e mostrando. Não grava nada; a próxima busca
+   * no servidor traz o mesmo item.
+   */
+  mirrorItem(item: WorldItem): void {
+    const world = this.online();
+    if (!world || world.canEdit) return;
+    this._items.update((list) => (list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item]));
+  }
+
   /** Jogador: busca de novo o que pode ver (o mundo mudou ou o mestre revelou algo). */
   refreshOnline(): void {
     const world = this.online();

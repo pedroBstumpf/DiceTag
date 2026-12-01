@@ -1,4 +1,29 @@
-@if (table(); as t) {
+@if (table() && streamer()) {
+  <!-- ===== Visão do Modo Streamer: só o mapa (sem ponteiro), as Barras de Desafio e o diretor da câmera ===== -->
+  <app-map-stage #streamMap class="pointer-events-none absolute inset-0" [insets]="insets()" />
+  <app-challenge-bars class="pointer-events-none z-[5]" />
+  <app-streamer-overlay [map]="streamMap" />
+  <!-- Janela que o mestre mandou mostrar: no meio, entre as colunas, só leitura e sem clique -->
+  @if (showcaseView(); as shown) {
+    <div class="pointer-events-none absolute inset-y-6 z-[15] flex justify-center" [style.left.px]="streamerColumns.left" [style.right.px]="streamerColumns.right">
+      <section class="glass flex h-full w-[min(60rem,100%)] flex-col overflow-hidden rounded-xl shadow-2xl shadow-black/50 animate-fade-in" inert>
+        <header class="flex h-12 shrink-0 items-center gap-2 border-b border-astral-500/30 bg-ink-800/70 px-4">
+          <mat-icon class="!size-6 shrink-0 !text-[24px]" [class]="shown.color">{{ shown.icon }}</mat-icon>
+          <h2 class="min-w-0 truncate font-book text-xl text-star-300">{{ shown.title }}</h2>
+        </header>
+        <!-- Rolagem e aba acompanham as do mestre (ShowcaseMirror) -->
+        <div class="relative min-h-0 flex-1" [appScrollMirror]="shown.id">
+          <ng-container [ngTemplateOutlet]="windowBody" [ngTemplateOutletContext]="{ $implicit: shown.id, type: shown.type }" />
+        </div>
+      </section>
+    </div>
+  }
+  @if (session.roomStatus() !== 'online') {
+    <p class="glass-sm absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg px-3 py-1.5 text-xs text-slate-300">
+      {{ session.roomStatus() === 'connecting' ? 'Conectando…' : session.roomProblem() || 'Desconectado' }}
+    </p>
+  }
+} @else if (table(); as t) {
   <!-- ===== Camada 0: mapa (ocupa a tela inteira) ===== -->
   <app-map-stage
     #map
@@ -17,7 +42,7 @@
 
   <!-- Topo: cenas e mapas -->
   @if (panels.scenes) {
-    <app-scene-bar class="absolute inset-x-3 top-0 z-10 animate-fade-in" [table]="t" />
+    <app-scene-bar class="absolute inset-x-3 top-0 z-10 animate-fade-in" [table]="t" (streamerOpened)="open('streamer')" />
   }
 
   <!-- Esquerda: ferramentas -->
@@ -82,54 +107,27 @@
           [pinned]="win.pinned"
           (pinnedChange)="windows.patch(win.id, { pinned: $event })"
           (focused)="windows.focus(win.id)"
-          (closed)="windows.close(win.id)"
+          (closed)="closeWindow(win.id)"
         >
-          @switch (c.type) {
-            @case ('entry') {
-              <app-entry-window [entryId]="win.id" />
-            }
-            @case ('sheet') {
-              <app-character-sheet [sheetId]="win.id" (openEntry)="open($event)" (used)="onActionUsed($event, win.id)" />
-            }
-            @case ('guild') {
-              <app-guild-sheet [guildId]="win.id" (openEntry)="open($event)" />
-            }
-            @case ('token') {
-              <app-token-window [placementId]="placementOf(win.id)" (openEntry)="open($event)" />
-            }
-            @case ('equipped') {
-              @let eq = equippedOf(win.id);
-              <app-equipped-item-window [sheetId]="eq.sheetId" [inventoryId]="eq.inventoryId" />
-            }
-            @case ('table-item') {
-              <app-table-item-window [itemId]="win.id" />
-            }
-            @case ('drop') {
-              <app-drop-window [dropId]="dropOf(win.id)" (closed)="windows.close(win.id)" />
-            }
+          <!-- Mestre com o Modo Streamer: mostrar esta janela na transmissão (aceso = no ar) -->
+          @if (canShowcase(c.type)) {
+            <button
+              windowActions
+              mat-icon-button
+              class="!size-8 !p-1"
+              [class.!text-astral-300]="isShowcased(win.id)"
+              [matTooltip]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão (Modo Streamer)'"
+              [attr.aria-label]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão'"
+              [attr.aria-pressed]="isShowcased(win.id)"
+              (click)="toggleShowcase(win.id)"
+            >
+              <mat-icon class="!text-[18px]" [class.icon-filled]="isShowcased(win.id)">live_tv</mat-icon>
+            </button>
           }
-          <!-- Lore: itens do mundo da mesa, com os mesmos componentes do Worldbuild. Jogador: só leitura -->
-          @switch (c.type) {
-            @case ('document') {
-              <app-document-editor [itemId]="win.id" [readonly]="!isGm()" />
-            }
-            @case ('timeline') {
-              <app-timeline-editor [itemId]="win.id" [readonly]="!isGm()" (openItem)="open($event)" />
-            }
-            @case ('image') {
-              <app-image-viewer [itemId]="win.id" />
-            }
-            @case ('item') {
-              <app-item-card [itemId]="win.id" [readonly]="!isGm()" />
-            }
-            @case ('race') {
-              <app-race-card [itemId]="win.id" [readonly]="!isGm()" />
-            }
-            @case ('npc') {
-              <!-- Ficha base do bestiário do mundo -->
-              <app-character-sheet appWorldNpcSheet [sheetId]="win.id" [readonly]="!isGm()" (openEntry)="open($event)" />
-            }
-          }
+          <!-- `contents`: não muda o layout; só ouve a rolagem (espelhada na transmissão quando a janela é mostrada) -->
+          <div class="contents" [appScrollMirror]="win.id">
+            <ng-container [ngTemplateOutlet]="windowBody" [ngTemplateOutletContext]="{ $implicit: win.id, type: c.type }" />
+          </div>
         </app-floating-window>
       }
     }
@@ -203,3 +201,59 @@
     </div>
   </div>
 }
+
+<!--
+  Conteúdo de uma janela (`id` = id da janela, `type` = o que ela mostra): usado nas janelas da
+  mesa e, na visão do streamer, no painel da janela que o mestre mandou mostrar (só leitura).
+-->
+<ng-template #windowBody let-id let-type="type">
+  @switch (type) {
+    @case ('entry') {
+      <app-entry-window [entryId]="id" />
+    }
+    @case ('sheet') {
+      <app-character-sheet [sheetId]="id" (openEntry)="open($event)" (used)="onActionUsed($event, id)" />
+    }
+    @case ('guild') {
+      <app-guild-sheet [guildId]="id" (openEntry)="open($event)" />
+    }
+    @case ('token') {
+      <app-token-window [placementId]="placementOf(id)" (openEntry)="open($event)" />
+    }
+    @case ('equipped') {
+      @let eq = equippedOf(id);
+      <app-equipped-item-window [sheetId]="eq.sheetId" [inventoryId]="eq.inventoryId" />
+    }
+    @case ('table-item') {
+      <app-table-item-window [itemId]="id" />
+    }
+    @case ('drop') {
+      <app-drop-window [dropId]="dropOf(id)" (closed)="closeWindow(id)" />
+    }
+    @case ('streamer') {
+      <app-streamer-panel [tableId]="this.id()" [map]="map()" />
+    }
+  }
+  <!-- Lore: itens do mundo da mesa, com os mesmos componentes do Worldbuild. Jogador: só leitura -->
+  @switch (type) {
+    @case ('document') {
+      <app-document-editor [itemId]="id" [readonly]="!isGm()" />
+    }
+    @case ('timeline') {
+      <app-timeline-editor [itemId]="id" [readonly]="!isGm()" (openItem)="open($event)" />
+    }
+    @case ('image') {
+      <app-image-viewer [itemId]="id" />
+    }
+    @case ('item') {
+      <app-item-card [itemId]="id" [readonly]="!isGm()" />
+    }
+    @case ('race') {
+      <app-race-card [itemId]="id" [readonly]="!isGm()" />
+    }
+    @case ('npc') {
+      <!-- Ficha base do bestiário do mundo -->
+      <app-character-sheet appWorldNpcSheet [sheetId]="id" [readonly]="!isGm()" (openEntry)="open($event)" />
+    }
+  }
+</ng-template>

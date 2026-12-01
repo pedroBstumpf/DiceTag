@@ -78,5 +78,13 @@ export const routes: Routes = [
     data: { online: true },
     loadComponent: () => import('./features/game-table/game-table').then((m) => m.GameTablePage),
   },
+  {
+    // Visão do Modo Streamer: só o mapa, com o que os jogadores veem (aba do mestre, capturada pelo OBS)
+    path: 'mesa-online/:id/transmissao',
+    title: "Game Master's Dream — Transmissão",
+    canActivate: [ownerGuard],
+    data: { online: true, streamer: true },
+    loadComponent: () => import('./features/game-table/game-table').then((m) => m.GameTablePage),
+  },
   { path: '**', redirectTo: '' },
 ];

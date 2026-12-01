@@ -191,6 +191,8 @@ export function performRoll(
       ...result,
       ...(cost > 0 && { mana: cost }),
     },
+    // De que ficha foi: o Modo Streamer leva a câmera até o token de quem rolou
+    ...(source && request.sheetId && { sheetId: request.sheetId }),
   };
   commands.push({ type: 'addChatMessage', payload: { message } });
 

@@ -27,6 +27,8 @@ export class SheetNotes {
   private readonly session = inject(TableSessionService);
 
   readonly entryId = input.required<string>();
+  /** Quem olha pode escrever? Só leitura (ex.: visão do streamer), o texto acompanha quem escreve. */
+  readonly editable = computed(() => this.session.sheetAccess(this.entryId()).edit);
 
   /** Todas as páginas, na ordem do caderno (fixas primeiro — garantido por `sheetOf`). */
   readonly pages = computed(() => {

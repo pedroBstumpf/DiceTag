@@ -19,8 +19,9 @@ interface ToolbarButton {
  * listas, citação, alinhamento…
  *
  * Usado pelos documentos do worldbuild e pelas anotações da ficha de personagem.
- * `content` é lido só ao criar o editor; para trocar de documento, recrie o
- * componente (ex.: `@for` com `track` pelo id). Cada edição emite `contentChange`
+ * Editável, `content` é lido só ao criar o editor; para trocar de documento, recrie o
+ * componente (ex.: `@for` com `track` pelo id). Só leitura (`editable` false), o texto
+ * acompanha cada `content` novo. Cada edição emite `contentChange`
  * com o HTML. O conteúdo projetado (ex.: campo de título) fica acima do texto.
  */
 @Component({
@@ -88,6 +89,15 @@ export class RichTextEditor {
     effect(() => {
       const editable = this.editable();
       this.editor?.setEditable(editable);
+    });
+    // Só leitura: acompanha o texto novo (ex.: o mestre escrevendo, visto na visão do streamer).
+    // Editando, não: trocar o conteúdo moveria o cursor de quem escreve.
+    effect(() => {
+      const content = this.content();
+      const editor = this.editor;
+      if (!editor || untracked(this.editable) || editor.getHTML() === content) return;
+      editor.commands.setContent(content, { emitUpdate: false });
+      this.updateWordCount();
     });
   }
 

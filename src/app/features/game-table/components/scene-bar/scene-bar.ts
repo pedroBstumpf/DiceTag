@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -32,6 +32,8 @@ export class SceneBar {
   /** Mesa online, e quem olha é o dono do app: a biblioteca de arquivos está disponível. */
   readonly canUseLibrary = computed(() => !!this.session.online() && this.account.isOwner());
   readonly table = input.required<GameTable>();
+  /** Mestre na mesa online: abrir o painel do Modo Streamer. */
+  readonly streamerOpened = output();
 
   readonly renamingId = signal<string | null>(null);
   private replaceTarget: string | null = null;

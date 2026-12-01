@@ -524,6 +524,8 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
                                   │   welcome/state/cmd/ack/nack → state/sync.ts → state.set(view)
                                   │   event (ping, efeito) → repassado, sem gravar · world → busca a Lore de novo
                                   │   voz: quadros binários (utils/voice-frame.ts) ⇄ VoiceService · voices → quem fala
+/mesa-online/:id/transmissao → a mesma GameTablePage (streamer) ── session.connect(id, { streamer }) ── ?view=streamer
+                                  │   estado projetado como jogador → StreamerOverlay (state/streamer.ts) → MapStage.focusOn
                                   └─ worldbuild.openOnline(...) ── /worlds/:id/items (dono) · /tables/:id/lore (jogador)
 ```
 
@@ -536,6 +538,9 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
 - **Sons:** `TableState.playing` é a fonte: o mixer de todas as máquinas segue essa lista e entra no ponto certo da faixa.
 - **Voz:** vai pelo servidor (não há ligação direta entre navegadores): a sala repassa os quadros Opus de quem anunciou o
   microfone ligado às outras contas da sala, sem ler nem gravar. Desenho em `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`.
+- **Modo Streamer:** a aba de transmissão é uma conexão "só olhar" da conta do mestre; a sala decide o que ela recebe por
+  `viewerOf` (jogador sem personagem), então nenhum segredo chega ao navegador da transmissão. A câmera segue os
+  acontecimentos achados comparando estados. Desenho em `docs/superpowers/specs/2026-12-01-modo-streamer-design.md`.
 - **Testes:** `npm run e2e` em `server/` abre o app em dois navegadores reais na mesma mesa.
 
 ### 12.2 Para o resto do app

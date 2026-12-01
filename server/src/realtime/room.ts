@@ -22,8 +22,8 @@ import type { TokenBucket } from '../lib/limiter';
 import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rules';
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
-import { eventVisibleTo, playerVision, projectState } from './projection';
-import type { SceneEvent, ServerMessage, TypingEvent, VoiceSpeaker } from './protocol';
+import { eventVisibleTo, playerVision, projectState, withShowcase } from './projection';
+import type { SceneEvent, ServerMessage, ShowcaseEvent, StreamerViewEvent, TypingEvent, VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -50,6 +50,22 @@ export interface Client {
   voiceId: number;
   /** Microfone ligado (`mic`): só então os quadros de voz desta conexão são repassados. */
   mic: boolean;
+  /**
+   * Visão do Modo Streamer (`?view=streamer`, só o mestre): recebe o que os jogadores veem, como
+   * um jogador sem personagem (`viewerOf`), e não envia nada. `role` continua o da conta.
+   */
+  streamer: boolean;
+}
+
+/** Conta fictícia da visão do streamer nas regras de visibilidade: não é dona de nada. */
+export const STREAMER_VIEWER_ID = '#transmissao';
+
+/**
+ * Quem olha por esta conexão, para a projeção e os envios: a conta e o papel dela; a visão do
+ * streamer olha como um jogador sem personagem (vê o que o grupo vê, nenhum segredo).
+ */
+export function viewerOf(c: Client): Viewer {
+  return c.streamer ? { role: 'player', userId: STREAMER_VIEWER_ID } : { role: c.role, userId: c.userId };
 }
 
 /** Estado projetado para uma conta, como vai na mensagem `welcome`/`state`. */
@@ -183,7 +199,8 @@ export class Room {
     this.version++;
     this.scheduleSave();
     for (const c of this.clients) {
-      if (c.role === 'gm' && c !== origin) this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
+      // Só o mestre recebe o comando cru (vê tudo); jogadores e a visão do streamer, o estado projetado
+      if (viewerOf(c).role === 'gm' && c !== origin) this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
     }
     this.schedulePlayerSync();
     this.scheduleExplore();
@@ -243,7 +260,7 @@ export class Room {
     if (this.worldTimer || this.closed) return;
     this.worldTimer = setTimeout(() => {
       this.worldTimer = null;
-      for (const c of this.clients) if (c.role !== 'gm') this.send(c, { t: 'world' });
+      for (const c of this.clients) if (viewerOf(c).role !== 'gm') this.send(c, { t: 'world' });
     }, WORLD_NOTICE_MS);
   }
 
@@ -251,8 +268,45 @@ export class Room {
   broadcastEvent(event: SceneEvent, from: Client): void {
     const message: ServerMessage = { t: 'event', event, by: from.userId };
     for (const c of this.clients) {
-      if (c !== from && eventVisibleTo(event, c, c.role === 'gm' ? null : this.playerScene())) this.send(c, message);
+      const viewer = viewerOf(c);
+      if (c !== from && eventVisibleTo(event, viewer, viewer.role === 'gm' ? null : this.playerScene())) this.send(c, message);
     }
+  }
+
+  /** Vista que o mestre manda mostrar (Modo Streamer): só às conexões streamer. */
+  broadcastStreamerView(event: StreamerViewEvent, from: Client): void {
+    const message: ServerMessage = { t: 'event', event, by: from.userId };
+    for (const c of this.clients) if (c.streamer) this.send(c, message);
+  }
+
+  // --- Modo Streamer: janela mostrada na transmissão ------------------------------------
+
+  /** Janela que o mestre está mostrando na transmissão (passageiro: some quando a sala fecha). */
+  private showcase: ShowcaseEvent | null = null;
+
+  /**
+   * O mestre mostra uma janela na transmissão (ou para de mostrar). A ficha citada (`sheetId`) só
+   * vale se existir; a visão do streamer recebe o estado de novo, já com ela inteira, e o aviso vai
+   * às conexões do mestre (o botão da janela fica aceso) e às do streamer.
+   */
+  setShowcase(event: ShowcaseEvent, from: Client): void {
+    // Ficha que não existe (ou não é ficha) não vale: `withShowcase` devolve o mesmo estado
+    const sheetId = event.id && event.sheetId && withShowcase(this.state, this.state, event.sheetId) !== this.state ? event.sheetId : undefined;
+    this.showcase = event.id ? { kind: 'showcase', id: event.id, ...(sheetId && { sheetId }) } : null;
+    for (const c of this.clients) if (c.streamer) this.sendState(c, 'state');
+    const message: ServerMessage = { t: 'event', event: this.showcase ?? { kind: 'showcase', id: null }, by: from.userId };
+    for (const c of this.clients) if (c.streamer || viewerOf(c).role === 'gm') this.send(c, message);
+  }
+
+  /** Quem entra (mestre ou visão do streamer) recebe o que está sendo mostrado. */
+  sendShowcase(client: Client): void {
+    if (this.showcase && (client.streamer || viewerOf(client).role === 'gm')) this.send(client, { t: 'event', event: this.showcase, by: client.userId });
+  }
+
+  /** Estado projetado para a conexão: o de quem olha e, na visão do streamer, a ficha mostrada. */
+  private viewOfClient(c: Client): ClientView {
+    const view = this.viewFor(viewerOf(c));
+    return c.streamer && this.showcase?.sheetId ? { ...view, state: withShowcase(view.state, this.state, this.showcase.sheetId) } : view;
   }
 
   /**
@@ -265,7 +319,7 @@ export class Room {
     if (event.sheetId !== undefined && !subject) return;
     const message: ServerMessage = { t: 'event', event, by: from.userId };
     for (const c of this.clients) {
-      if (c.userId === from.userId) continue;
+      if (c.userId === from.userId || c.streamer) continue;
       if (subject && !sheetEditNoticeVisible(sharedViewer(from), sharedViewer(c), subject.sheet, subject.placement)) continue;
       this.send(c, message);
     }
@@ -326,7 +380,8 @@ export class Room {
     if (!from.mic) return;
     const data = encodeRelayFrame(from.voiceId, frame);
     for (const c of this.clients) {
-      if (c.userId === from.userId || c.ws.readyState !== c.ws.OPEN) continue;
+      // A visão do streamer é muda (o áudio da transmissão sai da aba do mestre)
+      if (c.userId === from.userId || c.streamer || c.ws.readyState !== c.ws.OPEN) continue;
       if (c.ws.bufferedAmount > MAX_VOICE_BUFFERED_BYTES) continue;
       c.ws.send(data, { binary: true });
     }
@@ -346,8 +401,8 @@ export class Room {
 
   /** Estado projetado completo para a conexão (entrada na sala e `sync`), sempre enviado. */
   sendState(client: Client, t: 'welcome' | 'state', you?: Extract<ServerMessage, { t: 'welcome' }>['you']): void {
-    const view = this.viewFor(client);
-    if (client.role !== 'gm') client.lastState = JSON.stringify(view);
+    const view = this.viewOfClient(client);
+    if (viewerOf(client).role !== 'gm') client.lastState = JSON.stringify(view);
     const message: ServerMessage =
       t === 'welcome' && you
         ? { t, tableId: this.tableId, you, version: this.version, ...view }
@@ -363,14 +418,16 @@ export class Room {
     if (this.syncTimer || this.closed) return;
     this.syncTimer = setTimeout(() => {
       this.syncTimer = null;
-      // Mesma conta em várias abas: projeta uma vez por conta
+      // Mesma conta em várias abas: projeta uma vez por quem olha (a visão do streamer é uma só)
       const byUser = new Map<string, string>();
       for (const c of this.clients) {
-        if (c.role === 'gm') continue;
-        let view = byUser.get(c.userId);
+        const viewer = viewerOf(c);
+        if (viewer.role === 'gm') continue;
+        const key = viewer.userId ?? '';
+        let view = byUser.get(key);
         if (view === undefined) {
-          view = JSON.stringify(this.viewFor(c));
-          byUser.set(c.userId, view);
+          view = JSON.stringify(this.viewOfClient(c));
+          byUser.set(key, view);
         }
         if (view === c.lastState || c.ws.readyState !== c.ws.OPEN || c.ws.bufferedAmount > MAX_BUFFERED_BYTES) continue;
         c.lastState = view;

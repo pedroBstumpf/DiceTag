@@ -74,7 +74,8 @@ export class SoundMixerService {
 
     // Mesa online: segue a lista de sons tocando que vem do servidor
     effect(() => {
-      if (!this.session.online()) return;
+      // A visão do streamer é muda: o áudio da transmissão sai da aba do mestre
+      if (!this.session.online() || this.session.spectator()) return;
       const wanted = this.session.playingSounds();
       untracked(() => this.follow(wanted));
     });
