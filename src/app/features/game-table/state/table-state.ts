@@ -1,14 +1,18 @@
 import {
   DEFAULT_SOUND_VOLUME,
+  DEFAULT_STATUS_MAX,
+  Scene,
+  TableEntry,
   TableLore,
   TableState,
   defaultToken,
   hasSheet,
+  rebaseStatusBars,
   withStatusBars,
 } from '../../../core/models/table-session.model';
 
-/** Mesa nova (ou sem dados salvos). */
-export const EMPTY_STATE: TableState = { scenes: [], activeSceneId: null, entries: [] };
+/** Mesa nova (ou sem dados salvos). Já nasce no padrão atual das barras de status. */
+export const EMPTY_STATE: TableState = { scenes: [], activeSceneId: null, entries: [], statusBase: DEFAULT_STATUS_MAX };
 
 /** Aba Lore sem nada revelado. */
 export const EMPTY_LORE: TableLore = { revealed: [] };
@@ -19,7 +23,7 @@ export const EMPTY_LORE: TableLore = { revealed: [] };
  */
 export function normalizeState(raw: TableState | undefined): TableState {
   if (!raw) return EMPTY_STATE;
-  return {
+  const state: TableState = {
     ...raw,
     // Mesas antigas tinham pastas e nomes próprios na aba Lore; hoje ela espelha o mundo
     // e a mesa guarda só as pastas reveladas
@@ -42,4 +46,30 @@ export function normalizeState(raw: TableState | undefined): TableState {
       return e;
     }),
   };
+  return state.statusBase === DEFAULT_STATUS_MAX ? state : rebaseTable(state);
+}
+
+// --- Padrão 12 das barras de status ---------------------------------------------
+
+/**
+ * Mesa de antes do padrão 12: as barras de status ainda cheias no padrão antigo (24 + raça)
+ * passam ao atual, nas fichas e nas cópias dos tokens de NPC. Roda uma vez (marca `statusBase`).
+ */
+function rebaseTable(state: TableState): TableState {
+  const entries = state.entries.map(rebaseEntry);
+  const sheets = new Map(entries.map((e) => [e.id, e.sheet]));
+  const scenes = state.scenes.map((sc): Scene => ({
+    ...sc,
+    tokens: sc.tokens?.map((t) =>
+      t.bars ? { ...t, bars: rebaseStatusBars(t.bars, (t.sheet ?? sheets.get(t.entryId))?.appliedRaces) } : t,
+    ),
+  }));
+  return { ...state, entries, scenes, statusBase: DEFAULT_STATUS_MAX };
+}
+
+/** Barras do token da ficha (personagem ou NPC) no padrão atual. */
+function rebaseEntry(entry: TableEntry): TableEntry {
+  if (!hasSheet(entry.kind) || !entry.token) return entry;
+  const bars = rebaseStatusBars(entry.token.bars, entry.sheet?.appliedRaces);
+  return bars === entry.token.bars ? entry : { ...entry, token: { ...entry.token, bars } };
 }

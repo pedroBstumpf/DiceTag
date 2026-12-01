@@ -1,5 +1,15 @@
 import { Tag } from './tag.model';
-import { CharacterSheet, StatusMods, TableEntry, TokenSettings, defaultToken, normalizeSheet, withStatusBars } from './table-session.model';
+import {
+  CharacterSheet,
+  DEFAULT_STATUS_MAX,
+  StatusMods,
+  TableEntry,
+  TokenSettings,
+  defaultToken,
+  normalizeSheet,
+  rebaseStatusBars,
+  withStatusBars,
+} from './table-session.model';
 
 /**
  * Tipos de item que podem existir no worldbuild.
@@ -76,6 +86,22 @@ export interface WorldItem {
    * mesas do mundo: na mesa aparecem como ações do NPC-referência. Padrão: [].
    */
   abilities?: TableEntry[];
+  /**
+   * npc: padrão das barras de status em que o NPC já está (DEFAULT_STATUS_MAX). Ausente = NPC de
+   * antes do padrão 12: ao carregar, as barras ainda cheias em 24 passam para 12 (`rebaseNpcItem`).
+   */
+  statusBase?: number;
+}
+
+/**
+ * NPC do bestiário de antes do padrão 12: as barras de status ainda cheias no padrão antigo
+ * (24 + raça) passam ao atual, uma única vez (marca `statusBase`). Outros itens: o mesmo objeto.
+ */
+export function rebaseNpcItem(item: WorldItem): WorldItem {
+  if (item.type !== 'npc' || item.statusBase === DEFAULT_STATUS_MAX) return item;
+  const bars = item.token?.bars && rebaseStatusBars(item.token.bars, item.sheet?.appliedRaces);
+  const token = item.token && bars && bars !== item.token.bars ? { ...item.token, bars } : item.token;
+  return { ...item, token, statusBase: DEFAULT_STATUS_MAX };
 }
 
 /** Ficha base de um NPC do bestiário, com os padrões aplicados. */

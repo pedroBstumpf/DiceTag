@@ -194,7 +194,7 @@ export class ChatPanel {
     const modifier = characterModifier(roll);
     const sign = (n: number) => formatModifier(n) || '±0';
     const items = roll.itemsAdded !== false && roll.itemModifier ? ` + itens (${sign(roll.itemModifier)})` : '';
-    const rule = POWER_RULES[roll.outcome] ?? '';
+    const rule = modifier === 0 ? 'Modificador 0: valor fixo pelo resultado' : (POWER_RULES[roll.outcome] ?? '');
     return `${rule} (${sign(modifier)} → ${sign(powerModifier(modifier, roll.outcome))})${items}`;
   }
 

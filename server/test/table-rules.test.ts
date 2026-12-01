@@ -482,7 +482,7 @@ describe('ficha: regras do servidor para o jogador', () => {
   it('personagem novo do jogador começa com o máximo padrão das barras', () => {
     const entry = { id: 'pc-nova', kind: 'character', name: 'Nova', createdAt: 1, token: { ...token(), bars: bars().map((b) => ({ ...b, max: 99 })) } };
     expect(run('addEntry', { entry }).reason).toMatch(/máximo/);
-    expect(run('addEntry', { entry: { ...entry, token: token() } }).ok).toBe(true);
+    expect(run('addEntry', { entry: { ...entry, token: { ...token(), bars: defaultToken('character').bars } } }).ok).toBe(true);
   });
 });
 
@@ -778,7 +778,8 @@ describe('rolagem no servidor', () => {
       if (!out.ok) return;
       expect(out.message.roll).toMatchObject({ modifier: 3, mana: 2 });
       expect(out.world?.item.id).toBe('lobo');
-      expect(out.world?.token.bars.find((b) => b.id === 'status-spirit')?.value).toBe(22);
+      // Espírito padrão (12) − 2 de Mana
+      expect(out.world?.token.bars.find((b) => b.id === 'status-spirit')?.value).toBe(10);
     });
   });
 

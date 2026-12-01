@@ -492,8 +492,32 @@ export type StatusBarId = (typeof STATUS_BARS)[number]['id'];
 /** Modificadores do máximo das barras de status (ex.: de uma Raça). Ausente = 0. */
 export type StatusMods = Partial<Record<StatusBarId, number>>;
 
-/** Valor máximo inicial das barras de status. */
-export const DEFAULT_STATUS_MAX = 24;
+/** Valor máximo inicial das barras de status de personagens e NPCs (a guilda usa GUILD_STATUS_MAX). */
+export const DEFAULT_STATUS_MAX = 12;
+/** Padrão antigo das barras de status (até 2026-12): fichas ainda cheias nele passam para o atual. */
+export const LEGACY_STATUS_MAX = 24;
+
+/** Quanto a raça e a sub-raça somaram ao máximo de uma barra de status. */
+function raceModOf(applied: CharacterSheet['appliedRaces'], barId: string): number {
+  const of = (slot: RaceSlot) => applied?.[slot]?.mods[barId as StatusBarId] ?? 0;
+  return of('race') + of('subrace');
+}
+
+/**
+ * Barras de status ainda no padrão antigo (cheias, com máximo 24 + o que a raça somou) passam
+ * ao padrão atual (12 + raça). Barras alteradas (abaixo do máximo, ou máximo editado) ficam
+ * como estão. Sem mudança, devolve a mesma lista.
+ */
+export function rebaseStatusBars(bars: TokenBar[], applied?: CharacterSheet['appliedRaces']): TokenBar[] {
+  const next = bars.map((bar) => {
+    if (!isStatusBar(bar)) return bar;
+    const mod = raceModOf(applied, bar.id);
+    if (bar.max !== LEGACY_STATUS_MAX + mod || bar.value !== bar.max) return bar;
+    const max = Math.max(1, DEFAULT_STATUS_MAX + mod);
+    return { ...bar, max, value: max };
+  });
+  return next.some((bar, i) => bar !== bars[i]) ? next : bars;
+}
 
 /** A barra é uma das barras de status fixas (não pode ser renomeada nem removida)? */
 export function isStatusBar(bar: TokenBar): boolean {
@@ -712,6 +736,12 @@ export interface TableState {
   sceneFolders?: SceneFolder[];
   /** Itens criados na mesa (ex.: por um jogador no inventário), fora do Worldbuild. Padrão: []. */
   items?: TableItem[];
+  /**
+   * Padrão das barras de status em que a mesa já está (DEFAULT_STATUS_MAX). Ausente = mesa de
+   * antes do padrão 12: ao abrir, as fichas ainda cheias em 24 passam para 12 uma única vez
+   * (`normalizeState`); depois, uma barra posta em 24 pelo mestre não volta a ser convertida.
+   */
+  statusBase?: number;
 }
 
 /**

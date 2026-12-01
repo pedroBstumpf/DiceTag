@@ -765,7 +765,12 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
     Barras e etiquetas ficam no **token da ficha** (`TableEntry.token.bars/tags`), então aparecem no mapa.
     `withStatusBars` garante as três barras (ids `status-*`, rótulo e cor fixos) em personagens novos (`defaultToken`),
     antigos (`normalizeState`) e em toda gravação (`updateEntryToken`); a janela "Token" não as renomeia nem remove.
-    Fichas novas (personagem e NPC) começam com as três barras em **24/24** (`DEFAULT_STATUS_MAX`).
+    Fichas novas (personagem e NPC) começam com as três barras em **12/12** (`DEFAULT_STATUS_MAX`; a guilda, 24/24).
+    **Conversão do padrão antigo (24):** ao abrir, mesas sem `TableState.statusBase` e NPCs do bestiário sem
+    `WorldItem.statusBase` passam as barras de status ainda cheias em 24 (+ o que a raça somou, `appliedRaces`) para
+    12 (+ raça), uma vez só (`rebaseStatusBars`; `normalizeState`, também no servidor, e `rebaseNpcItem` no
+    `WorldbuildService`, que grava de volta os NPCs convertidos no mundo do servidor). Barras alteradas ficam.
+    **No mapa**, cada barra do token só aparece quando está abaixo do máximo (`TokensLayer.affectedBars`).
     **Máximo das barras de status:** na mesa, só o mestre edita à mão (`canEditStatusMax` em `state/permissions.ts`;
     campo desabilitado na ficha e na janela "Token", `TokenEditor.lockStatusMax`). O jogador muda o valor atual, e o
     máximo dele só muda pela raça. Fora da mesa (bestiário no Worldbuild) quem edita a ficha edita o máximo.
@@ -837,7 +842,9 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
 - **Poder Final** (só 2d12; destaque dourado no cartão do chat, com a conta na dica): o modificador do personagem
   ajustado pelo resultado + o dos itens, que só conta se entrou no total ("Somar itens ao total"). Ajuste
   (`powerModifier`): falha crítica → negativo, nunca abaixo de −2 (`MIN_CRITICAL_FAILURE_POWER`) · falha → 1 · sucesso
-  parcial → metade, arredondada para cima · sucesso → igual · sucesso crítico → dobro. Calculado na exibição
+  parcial → metade, arredondada para cima · sucesso → igual · sucesso crítico → dobro. **Modificador do personagem 0**
+  (mesmo com itens somados): valor fixo por resultado, −2 · 0 · 1 · 2 · 4 (`ZERO_MODIFIER_POWER`), e os itens somam
+  por cima. Calculado na exibição
   (`finalPower`, `utils/dice.ts` + spec) a partir do que o `RollResult` já guarda: não é gravado, vale para rolagens
   antigas e não muda o servidor.
 
@@ -897,8 +904,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   Os outros não a recebem (projeção do servidor) nem a abrem.
 - **Conteúdo:** imagem (`GuildSheet.blobId`), nome, **Relações** positivas (1 a 6) ou negativas (−1 a −6; botão +/−
   ao lado dos losangos, que ficam vermelhos), **Status** com cinco barras fixas
-  `GUILD_STATUS_BARS` (Defesa vermelho, Intriga verde, Magia azul, Riqueza roxo, População amarelo; 24/24;
-  `withGuildBars`) + etiquetas, **3 temas** (`GuildTheme`: aspectos, **um** defeito e objetivo com avanço/abandono),
+  `GUILD_STATUS_BARS` (Defesa vermelho, Intriga verde, Magia azul, Riqueza roxo, População amarelo; 24/24,
+  `GUILD_STATUS_MAX`; `withGuildBars`) + etiquetas, **3 temas** (`GuildTheme`: aspectos, **um** defeito e objetivo com avanço/abandono),
   **Equipados**, **Pesquisas e Construções** (`researches`, 3, as regras dos Estudos), **Inventário** com Eiros (o
   tesouro) e **Anotações** (de todos os membros; o servidor não as esconde). Sem raça, rótulos, tag mágica nem Habilidades.
 - **Níveis valem 2** (`GUILD_LEVEL_STEP`): guardados de 1 a 6 (defeito −1 a −6) e exibidos/rolados em dobro (2 a 12;

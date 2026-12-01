@@ -91,11 +91,25 @@ export function characterModifier(roll: Pick<RollResult, 'modifier' | 'itemModif
 export const MIN_CRITICAL_FAILURE_POWER = -2;
 
 /**
+ * Poder de uma rolagem com o modificador do personagem igual a 0 (mesmo com itens somados):
+ * um valor fixo por resultado.
+ */
+const ZERO_MODIFIER_POWER: Partial<Record<RollOutcome, number>> = {
+  'critical-failure': -2,
+  failure: 0,
+  partial: 1,
+  success: 2,
+  'critical-success': 4,
+};
+
+/**
  * Modificador da rolagem (o do personagem, sem os itens) ajustado pelo resultado do 2d12:
  * falha crítica → negativo, nunca abaixo de −2 · falha → 1 · sucesso parcial → metade,
  * arredondada para cima · sucesso → igual · sucesso crítico → dobro.
+ * Com modificador 0, vale a tabela fixa `ZERO_MODIFIER_POWER` (−2, 0, 1, 2, 4).
  */
 export function powerModifier(modifier: number, outcome: RollOutcome): number {
+  if (modifier === 0) return ZERO_MODIFIER_POWER[outcome] ?? 0;
   let power: number;
   switch (outcome) {
     case 'critical-failure':

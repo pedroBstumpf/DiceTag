@@ -1,5 +1,6 @@
 import {
   DEFAULT_STATUS_MAX,
+  LEGACY_STATUS_MAX,
   STATUS_BARS,
   TokenBar,
   defaultSheet,
@@ -7,6 +8,7 @@ import {
   isDown,
   isStatusBar,
   normalizeSheet,
+  rebaseStatusBars,
   withFixedNotePages,
   withStatusBars,
 } from './table-session.model';
@@ -29,6 +31,36 @@ describe('withStatusBars', () => {
     const bars = withStatusBars([extra, { ...STATUS_BARS[2], value: 1, max: 2 }]);
     expect(bars.map((b) => b.id)).toEqual([...STATUS_BARS.map((s) => s.id), 'pv']);
     expect(isStatusBar(bars[3])).toBe(false);
+  });
+});
+
+describe('rebaseStatusBars (padrão 24 → 12)', () => {
+  const full = (max: number) => STATUS_BARS.map((s) => ({ ...s, value: max, max }));
+
+  it('personagens e NPCs novos começam em 12/12', () => {
+    expect(DEFAULT_STATUS_MAX).toBe(12);
+    expect(defaultToken('character').bars.filter(isStatusBar).every((b) => b.value === 12 && b.max === 12)).toBe(true);
+  });
+
+  it('barras cheias no padrão antigo passam para 12/12', () => {
+    const bars = rebaseStatusBars(full(LEGACY_STATUS_MAX));
+    expect(bars.every((b) => b.value === 12 && b.max === 12)).toBe(true);
+  });
+
+  it('barras alteradas (abaixo do máximo ou máximo editado) e extras ficam como estão', () => {
+    const hurt = { ...STATUS_BARS[0], value: 20, max: 24 };
+    const edited = { ...STATUS_BARS[1], value: 30, max: 30 };
+    const extra = { id: 'pv', label: 'PV', value: 24, max: 24, color: '#fff' };
+    const bars = [hurt, edited, extra];
+    expect(rebaseStatusBars(bars)).toBe(bars);
+  });
+
+  it('desconta o que a raça somou: 26/26 com +2 de raça vira 14/14', () => {
+    const body = { ...STATUS_BARS[0], value: 26, max: 26 };
+    const [rebased] = rebaseStatusBars([body], { race: { labels: [], mods: { 'status-body': 2 } } });
+    expect(rebased).toMatchObject({ value: 14, max: 14 });
+    // Sem a raça, 26 não é o padrão antigo
+    expect(rebaseStatusBars([body])[0]).toBe(body);
   });
 });
 

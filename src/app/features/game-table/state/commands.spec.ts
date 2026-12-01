@@ -1,4 +1,4 @@
-import { TableState } from '../../../core/models/table-session.model';
+import { DEFAULT_STATUS_MAX, STATUS_BARS, TableState, TokenBar, defaultToken } from '../../../core/models/table-session.model';
 import { TABLE_COMMANDS, TableCommand, applyCommand } from './commands';
 import { normalizeState } from './table-state';
 
@@ -35,8 +35,35 @@ describe('comandos da mesa', () => {
 });
 
 describe('normalizeState', () => {
-  it('mesa sem dados vira mesa vazia', () => {
-    expect(normalizeState(undefined)).toEqual(empty());
+  it('mesa sem dados vira mesa vazia, já no padrão atual das barras de status', () => {
+    expect(normalizeState(undefined)).toEqual({ ...empty(), statusBase: DEFAULT_STATUS_MAX });
+  });
+
+  describe('padrão 12 das barras de status', () => {
+    const full = (max: number) => STATUS_BARS.map((s) => ({ ...s, value: max, max }));
+    const old = (): TableState => ({
+      scenes: [{ id: 'a', name: 'A', gridSize: 70, showGrid: true, tokens: [{ id: 't', entryId: 'npc', x: 0, y: 0, bars: full(24) }] }],
+      activeSceneId: 'a',
+      entries: [
+        { id: 'pc', kind: 'character', name: 'Ana', createdAt: 0, token: { ...defaultToken('character'), bars: full(24) } },
+        { id: 'npc', kind: 'npc', name: 'Goblin', createdAt: 0, token: { ...defaultToken('npc'), bars: full(24) } },
+      ],
+    });
+    const maxes = (bars?: TokenBar[]) => bars?.map((b) => b.max);
+
+    it('mesa antiga: fichas e tokens de NPC cheios em 24 passam para 12 e a mesa é marcada', () => {
+      const s = normalizeState(old());
+      expect(s.statusBase).toBe(DEFAULT_STATUS_MAX);
+      expect(maxes(s.entries[0].token?.bars)).toEqual([12, 12, 12]);
+      expect(maxes(s.entries[1].token?.bars)).toEqual([12, 12, 12]);
+      expect(maxes(s.scenes[0].tokens?.[0].bars)).toEqual([12, 12, 12]);
+    });
+
+    it('mesa já convertida: um 24/24 posto depois pelo mestre não volta a 12', () => {
+      const s = normalizeState({ ...old(), statusBase: DEFAULT_STATUS_MAX });
+      expect(maxes(s.entries[0].token?.bars)).toEqual([24, 24, 24]);
+      expect(normalizeState(normalizeState(old()))).toEqual(normalizeState(old()));
+    });
   });
 
   it('completa cenas, sons e fichas antigos com os padrões', () => {
