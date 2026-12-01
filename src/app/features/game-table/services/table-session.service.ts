@@ -108,7 +108,7 @@ import {
   squashPending,
   startSync,
 } from '../state/sync';
-import { RoomIdentity, RoomMessage, RoomRoll, RoomEvent, RoomStatus, TableRoom } from './table-room';
+import { RoomIdentity, RoomMessage, RoomRoll, RoomEvent, RoomStatus, TableRoom, VoiceSpeaker } from './table-room';
 import { strokesToErase } from '../state/drawings';
 import { findPlacement, levelOf, tokenSheetPlacement, uniqueName } from '../state/helpers';
 import { clampLevelIn, levelCountOf } from '../state/levels';
@@ -291,6 +291,12 @@ export class TableSessionService extends SheetStore {
   readonly online = signal<RoomIdentity | null>(null);
   /** Mesa online: quem está na sala agora (mestre primeiro), segundo o servidor. Mesa local: vazio. */
   readonly presence = signal<readonly RoomIdentity[]>([]);
+  /** Mesa online: conexões com o microfone ligado (número nos quadros de voz → conta). */
+  readonly voices = signal<readonly VoiceSpeaker[]>([]);
+  /** Microfone desta tela ligado: reenviado à sala ao reconectar (a conexão nova começa sem). */
+  private micOn = false;
+  /** Quem toca os quadros de voz recebidos (o `VoiceService` da página). */
+  private voiceSink: ((frame: Uint8Array) => void) | null = null;
   readonly roomStatus = signal<RoomStatus>('offline');
   /** Motivo de a conexão ter caído de vez (sessão encerrada, mesa excluída…). */
   readonly roomProblem = signal('');
@@ -1097,7 +1103,26 @@ export class TableSessionService extends SheetStore {
         this.roomStatus.set(status);
         this.roomProblem.set(reason ?? '');
       },
+      (frame) => this.voiceSink?.(frame),
     );
+  }
+
+  // --- Voz (mesa online) ---------------------------------------------------------
+
+  /** Liga/desliga o microfone desta tela na sala (só então a voz enviada é repassada). */
+  setMic(on: boolean): void {
+    this.micOn = on;
+    this.room?.sendMic(on);
+  }
+
+  /** Envia um quadro de voz já montado (`utils/voice-frame.ts`). false = descartado. */
+  sendVoice(frame: Uint8Array<ArrayBuffer>): boolean {
+    return !!this.room?.sendVoice(frame);
+  }
+
+  /** Registra quem recebe os quadros de voz dos outros (null = ninguém). */
+  onVoiceFrame(sink: ((frame: Uint8Array) => void) | null): void {
+    this.voiceSink = sink;
   }
 
   /** Sai da sala (ao sair da mesa ou abrir outra). Sem mesa carregada, nada é gravado no navegador. */
@@ -1113,6 +1138,8 @@ export class TableSessionService extends SheetStore {
     this.files = this.localFiles;
     this.online.set(null);
     this.presence.set([]);
+    this.voices.set([]);
+    this.micOn = false;
     this.clearTyping();
     this.serverVision.set(null);
     this.roomStatus.set('offline');
@@ -1129,6 +1156,8 @@ export class TableSessionService extends SheetStore {
         this.dropBursts();
         this.applySync(startSync(normalizeState(message.state), message.version));
         this.loaded.set(true);
+        // Reconectou falando: a conexão nova começa sem microfone na sala
+        if (this.micOn) this.room?.sendMic(true);
         return;
       case 'state':
         this.serverVision.set(message.vision);
@@ -1153,6 +1182,9 @@ export class TableSessionService extends SheetStore {
         return;
       case 'presence':
         this.presence.set(message.people);
+        return;
+      case 'voices':
+        this.voices.set(message.speakers);
         return;
       case 'event':
         this.onRoomEvent(message.event, message.by);

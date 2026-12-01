@@ -28,7 +28,14 @@ export type RoomMessage =
   | { t: 'event'; event: RoomEvent; by: string }
   | { t: 'world' }
   | { t: 'presence'; people: RoomIdentity[] }
+  | { t: 'voices'; speakers: VoiceSpeaker[] }
   | { t: 'error'; code: string; message: string };
+
+/** Conexão com o microfone ligado: o número que vem nos quadros de voz e a conta dona dela. */
+export interface VoiceSpeaker {
+  voiceId: number;
+  userId: string;
+}
 
 /** Evento efêmero: repassado a quem pode vê-lo, sem ser gravado (espelho de `eventSchema` do servidor). */
 export type RoomEvent =
@@ -55,6 +62,11 @@ const FINAL_CLOSE: Record<number, string> = {
 };
 /** Tentativas de reconexão antes de desistir (espera dobra a cada uma: 1 s, 2 s, 4 s…). */
 const MAX_RETRIES = 5;
+/**
+ * Fila de envio acima disto: o quadro de voz não é enviado. Com a rede lenta, voz acumulada só
+ * chegaria atrasada; melhor perder um pedaço (e não atrasar os comandos da mesa).
+ */
+const MAX_VOICE_BUFFERED_BYTES = 32 * 1024;
 
 /**
  * Conexão WebSocket com a sala de uma mesa online (`/ws/tables/:id`, repassado pelo `ng serve`).
@@ -62,6 +74,7 @@ const MAX_RETRIES = 5;
  * Só transporte: abre, reconecta se cair (até `MAX_RETRIES` vezes), entrega cada mensagem do
  * servidor ao `onMessage` e numera os envios (`seq`) para casar com `ack`/`nack`. O que fazer com
  * as mensagens é do `TableSessionService`. Sem Angular: o cookie de sessão vai sozinho (mesma origem).
+ * Mensagens binárias são os quadros de voz dos outros (`utils/voice-frame.ts`), entregues ao `onVoice`.
  */
 export class TableRoom {
   private ws: WebSocket | null = null;
@@ -74,6 +87,7 @@ export class TableRoom {
     private readonly tableId: string,
     private readonly onMessage: (message: RoomMessage) => void,
     private readonly onStatus: (status: RoomStatus, reason?: string) => void,
+    private readonly onVoice: (frame: Uint8Array) => void = () => undefined,
   ) {
     this.open();
   }
@@ -101,6 +115,19 @@ export class TableRoom {
     this.send({ t: 'sync' });
   }
 
+  /** Avisa que o microfone desta conexão ligou ou desligou (só então a sala repassa a voz). */
+  sendMic(on: boolean): boolean {
+    return this.send({ t: 'mic', on });
+  }
+
+  /** Envia um quadro de voz. Sem conexão ou com a fila de envio cheia, o quadro é descartado. */
+  sendVoice(frame: Uint8Array<ArrayBuffer>): boolean {
+    const ws = this.ws;
+    if (ws?.readyState !== WebSocket.OPEN || ws.bufferedAmount > MAX_VOICE_BUFFERED_BYTES) return false;
+    ws.send(frame);
+    return true;
+  }
+
   /** Fecha de vez (ao sair da mesa). */
   close(): void {
     this.closed = true;
@@ -116,7 +143,13 @@ export class TableRoom {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${scheme}://${location.host}/ws/tables/${encodeURIComponent(this.tableId)}`);
     this.ws = ws;
+    ws.binaryType = 'arraybuffer';
     ws.onmessage = (event) => {
+      // Binário = quadro de voz de outra pessoa
+      if (event.data instanceof ArrayBuffer) {
+        this.onVoice(new Uint8Array(event.data));
+        return;
+      }
       let message: RoomMessage;
       try {
         message = JSON.parse(String(event.data)) as RoomMessage;

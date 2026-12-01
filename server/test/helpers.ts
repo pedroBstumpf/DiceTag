@@ -103,6 +103,10 @@ export interface TestSocket {
   next: (t: string) => Promise<any>;
   /** Mensagens recebidas e ainda não consumidas. */
   inbox: any[];
+  /** Próxima mensagem binária (quadro de voz), até 2 s. */
+  nextBinary: () => Promise<Buffer>;
+  /** Mensagens binárias recebidas e ainda não consumidas. */
+  binary: Buffer[];
   closed: Promise<{ code: number; reason: string }>;
 }
 
@@ -112,7 +116,16 @@ export function openSocket(port: number, tableId: string, cookie: string, origin
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/tables/${tableId}`, { headers: { cookie, origin } });
     const inbox: any[] = [];
     const waiters: { t: string; resolve: (m: any) => void }[] = [];
-    ws.on('message', (data) => {
+    const binary: Buffer[] = [];
+    const binaryWaiters: ((b: Buffer) => void)[] = [];
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) {
+        const bytes = data as Buffer;
+        const waiter = binaryWaiters.shift();
+        if (waiter) waiter(bytes);
+        else binary.push(bytes);
+        return;
+      }
       const msg = JSON.parse(data.toString());
       const i = waiters.findIndex((w) => w.t === msg.t);
       if (i >= 0) waiters.splice(i, 1)[0].resolve(msg);
@@ -126,7 +139,14 @@ export function openSocket(port: number, tableId: string, cookie: string, origin
         const timer = setTimeout(() => rej(new Error(`tempo esgotado esperando "${t}"`)), 2000);
         waiters.push({ t, resolve: (m) => (clearTimeout(timer), res(m)) });
       });
-    ws.on('open', () => resolve({ ws, next, inbox, closed }));
+    const nextBinary = () =>
+      new Promise<Buffer>((res, rej) => {
+        const ready = binary.shift();
+        if (ready) return res(ready);
+        const timer = setTimeout(() => rej(new Error('tempo esgotado esperando voz')), 2000);
+        binaryWaiters.push((b) => (clearTimeout(timer), res(b)));
+      });
+    ws.on('open', () => resolve({ ws, next, inbox, nextBinary, binary, closed }));
     ws.on('unexpected-response', (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
     ws.on('error', reject);
   });

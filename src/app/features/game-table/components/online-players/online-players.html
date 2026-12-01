@@ -1,0 +1,128 @@
+@let people = session.people();
+@if (people.length) {
+  <section aria-label="Pessoas na mesa" class="flex flex-col items-start gap-1.5">
+    @if (expanded()) {
+      <ul class="flex flex-col items-start gap-1">
+        @for (p of people; track p.userId) {
+          @let speaking = isSpeaking(p.userId);
+          <li
+            class="glass-sm flex h-8 max-w-60 items-center gap-2 rounded-lg pl-1 pr-1.5 animate-fade-in"
+            [attr.data-user]="p.userId"
+            [attr.data-speaking]="speaking ? 'true' : null"
+          >
+            <!-- Inicial com o ponto de "conectado"; o mestre tem o anel dourado; falando, o anel acende -->
+            <span
+              class="relative grid size-6 shrink-0 place-items-center rounded-full bg-ink-700 text-[11px] font-semibold text-slate-100 motion-safe:transition-shadow"
+              [class]="avatarRing(p.role, speaking)"
+              aria-hidden="true"
+            >
+              {{ initialOf(p.name) }}
+              <span class="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-emerald-400 ring-2 ring-ink-900"></span>
+            </span>
+            <span class="min-w-0 truncate text-xs text-slate-100">{{ p.name }}</span>
+            @if (p.role === 'gm') {
+              <span class="inscription shrink-0 text-[9px] text-astral-300">Mestre</span>
+            }
+            @if (p.userId === myId()) {
+              <span class="shrink-0 pr-1 text-[10px] text-slate-600">(você)</span>
+            }
+            @if (hasMic(p.userId)) {
+              @if (p.userId === myId()) {
+                <mat-icon class="!size-4 shrink-0 !text-[16px] text-astral-300" matTooltip="Seu microfone está ligado" aria-label="Seu microfone está ligado">mic</mat-icon>
+              } @else {
+                <!-- Silenciar só para mim (não muda nada para os outros) -->
+                <button
+                  type="button"
+                  class="grid size-6 shrink-0 place-items-center rounded-md transition-colors hover:bg-white/10"
+                  [class]="isMuted(p.userId) ? 'text-lacre-claro' : 'text-astral-300'"
+                  [matTooltip]="isMuted(p.userId) ? 'Voltar a ouvir ' + p.name : 'Silenciar ' + p.name + ' só para mim'"
+                  [attr.aria-label]="isMuted(p.userId) ? 'Voltar a ouvir ' + p.name : 'Silenciar ' + p.name + ' só para mim'"
+                  [attr.aria-pressed]="isMuted(p.userId)"
+                  (click)="voice.toggleMuted(p.userId)"
+                >
+                  <mat-icon class="!size-4 !text-[16px]">{{ isMuted(p.userId) ? 'volume_off' : 'mic' }}</mat-icon>
+                </button>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="flex items-center gap-1">
+      @if (voice.available()) {
+        <!-- Microfone desta tela: desligado ao entrar; o navegador pede permissão no primeiro clique -->
+        <span [matTooltip]="micTooltip()" matTooltipPosition="above">
+          <button
+            type="button"
+            class="glass-sm grid size-7 place-items-center rounded-lg transition-colors disabled:opacity-50"
+            [class]="voice.mic() ? '!bg-astral-400 text-ink-950' : 'text-slate-300 hover:text-white'"
+            [disabled]="!!voice.unsupported || voice.starting()"
+            [attr.aria-pressed]="voice.mic()"
+            [attr.aria-label]="voice.mic() ? 'Desligar microfone' : 'Ligar microfone'"
+            data-voice="mic"
+            (click)="voice.toggleMic()"
+          >
+            <mat-icon class="!size-4 !text-[16px]">{{ voice.mic() ? 'mic' : 'mic_off' }}</mat-icon>
+          </button>
+        </span>
+        @if (!voice.unsupported) {
+          <button
+            type="button"
+            class="glass-sm grid size-7 place-items-center rounded-lg text-slate-300 transition-colors hover:text-white"
+            matTooltip="Microfone e volume das vozes"
+            matTooltipPosition="above"
+            aria-label="Microfone e volume das vozes"
+            [matMenuTriggerFor]="voiceMenu"
+            (menuOpened)="voice.loadDevices()"
+          >
+            <mat-icon class="!size-4 !text-[16px]">tune</mat-icon>
+          </button>
+        }
+      }
+      <button
+        type="button"
+        class="glass-sm flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs text-slate-300 transition-colors hover:text-white"
+        [attr.aria-expanded]="expanded()"
+        [matTooltip]="expanded() ? 'Esconder quem está na mesa' : 'Mostrar quem está na mesa'"
+        matTooltipPosition="right"
+        (click)="expanded.set(!expanded())"
+      >
+        <mat-icon class="!size-4 !text-[16px]">group</mat-icon>
+        <span><span class="tabular-nums">{{ people.length }}</span> na mesa</span>
+        <mat-icon class="!size-4 !text-[16px]">{{ expanded() ? 'expand_more' : 'expand_less' }}</mat-icon>
+      </button>
+    </div>
+  </section>
+
+  <mat-menu #voiceMenu="matMenu" yPosition="above">
+    <!-- Volume das vozes nesta máquina (o clique aqui não fecha o menu) -->
+    <div class="flex w-60 flex-col gap-1 px-4 py-2" role="group" aria-label="Volume das vozes" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+      <span class="sheet-label">Volume das vozes</span>
+      <input
+        #voiceVolume
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        class="min-w-0 accent-astral-400"
+        aria-label="Volume das vozes nesta máquina"
+        [value]="voice.volume()"
+        (input)="voice.setVolume(voiceVolume.valueAsNumber)"
+      />
+    </div>
+    <div class="px-4 pb-1 pt-2"><span class="sheet-label">Microfone</span></div>
+    <button mat-menu-item (click)="voice.chooseDevice('')">
+      <mat-icon>{{ voice.deviceId() === '' ? 'check' : '' }}</mat-icon>
+      <span>Padrão do sistema</span>
+    </button>
+    @for (device of voice.devices(); track device.deviceId; let i = $index) {
+      @if (device.deviceId !== 'default') {
+        <button mat-menu-item (click)="voice.chooseDevice(device.deviceId)">
+          <mat-icon>{{ voice.deviceId() === device.deviceId ? 'check' : '' }}</mat-icon>
+          <span class="truncate">{{ device.label || 'Microfone ' + (i + 1) }}</span>
+        </button>
+      }
+    }
+  </mat-menu>
+}

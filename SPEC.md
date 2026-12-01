@@ -272,6 +272,11 @@ se autentica na mesa online sem uma conta de jogador, e quais eventos geram foco
 Acrescentado em 2026-11-30: a aba também mostra as **câmeras dos jogadores e do mestre** (depende do item 7 de §6.2)
 e o foco automático inclui **personagem morrendo** e **efeito especial usado**, além de rolagens e itens no mapa.
 
+Decidido em 2026-12-01: a visão do streamer é **outra aba no mesmo navegador do mestre**, capturada como janela pelo
+OBS. Então ela pode usar a sessão do dono (sem link nem conta nova), entrando na sala como "só olhar" e com a projeção
+do jogador. As vozes já chegam pela sala (item 7): a aba pode ouvi-las sem falar; cuidado com o som duplicado se a
+captura pegar o áudio do computador inteiro. As câmeras dependem da parte de vídeo do item 7, ainda não feita.
+
 ### 6.2 Fila das próximas features (definida em 2026-11-30, nenhuma iniciada)
 
 Uma de cada vez, na ordem abaixo: das mais simples para as mais complexas, e as que servem de base antes das que
@@ -287,7 +292,7 @@ atualizar a branch (`git pull --rebase origin main`), spec curta → plano → c
 | 4 | ~~Jogadores online na mesa~~ **feita** | `feat/jogadores-online` | — | Média |
 | 5 | ~~"Fulano está digitando / editando esta ficha"~~ **feita** | `feat/aviso-digitando` | 4 | Média |
 | 6 | ~~Ficha de guilda~~ **feita** | `feat/ficha-guilda` | explicação do dono | Média/grande |
-| 7 | Câmera e voz na mesa | `feat/camera-e-voz` | 4 | Grande |
+| 7 | Câmera e voz na mesa — **voz feita** (pelo servidor); câmera pendente | `feat/camera-e-voz` | 4 | Grande |
 | 8 | Modo Streamer | `feat/modo-streamer` | 4, 7 | Grande |
 
 **1. Poder Final no cartão de rolagem.** O Poder Final = modificador da rolagem ajustado pelo resultado + modificador
@@ -339,5 +344,10 @@ WebSocket que já existe, só entre membros da mesma mesa. *A decidir na spec:* 
 o áudio e o vídeo vão direto entre as máquinas e, em algumas redes, precisam de um servidor TURN (serviço externo ou
 próprio) — escolher sem expor dados desnecessários (STUN público revela o IP aos outros participantes); ajustar a CSP;
 permissão de câmera/microfone exige HTTPS (o Funnel e o `localhost` atendem).
+*Voz feita (2026-12-01), sem STUN/TURN, por decisão do dono do projeto:* a voz vai **pelo servidor**, como quadros
+Opus binários na sala (WebCodecs + AudioWorklet, sem biblioteca), repassados às outras contas da sala; microfone
+desligado ao entrar. Desenho em `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`; regras no `CLAUDE.md`
+("Voz na mesa"). **Câmera fica para depois**, com WebRTC e a decisão de STUN/TURN acima (a `Permissions-Policy` hoje
+proíbe a câmera: liberá-la junto).
 
 **8. Modo Streamer.** Ver §6.1, com as câmeras do item 7 e os focos novos (morte de personagem, efeito especial).

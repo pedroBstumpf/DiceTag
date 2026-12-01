@@ -46,6 +46,7 @@ organizar toda a atmosfera de uma campanha.
 | **Mesa online**: conta do servidor, convites, mesa ligada à sala (WebSocket), Worldbuild e bestiário no servidor, sons, pings e efeitos em tempo real | Pronto (testado com dois navegadores: `npm run e2e` em `server/`) |
 | **Recuperação de senha** da conta do servidor (por e-mail ou por `npm run reset-link`) e remoção de metadados (EXIF) das imagens enviadas | Pronto |
 | **Mesa online robusta**: comandos com o valor final, ficha por campo, memória da névoa marcada pelo servidor | Pronto |
+| **Voz na mesa online** (pelo servidor, sem serviço externo: microfone, anel de quem fala, silenciar para mim) | Pronto; câmera pendente |
 | **Qualidade**: OnPush em todos os componentes, camadas verificadas no build, CI no GitHub (Windows) | Pronto |
 | Front-end usando o servidor em tudo (contas e mesas locais substituídas) | Não iniciado: as duas coisas convivem. **Decidido: o modo local sai** (SPEC §6) |
 
@@ -206,7 +207,8 @@ src/
             ├── services/
             │   ├── table-session.service.ts  # FACHADA da mesa: signals, Blobs, sessão; toda mutação via dispatch + spec
             │   ├── table-room.ts             # conexão WebSocket com a sala da mesa online (seq, reconexão)
-            │   └── sound-mixer.service.ts    # um HTMLAudioElement por som
+            │   ├── sound-mixer.service.ts    # um HTMLAudioElement por som
+            │   └── voice.service.ts          # voz da mesa online: microfone → Opus → sala; vozes recebidas → worklet
             ├── state/                  # puro + specs: comandos (estado, payload) → estado, permissões, visão
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
@@ -231,6 +233,8 @@ src/
             │   ├── race.ts             # raça/sub-raça na ficha: rótulos e modificadores de status (aplicar/desfazer) + spec
             │   ├── dice.ts             # rolagem 2d12/3d6, faixas de resultado, effectiveModifier (fixo + níveis das tags ligadas) + spec
             │   ├── typing.ts           # aviso "digitando": ritmo (canNotifyTyping) e texto (typingText) + spec
+            │   ├── voice-frame.ts      # formato dos quadros binários de voz (cliente e repassado), usado também no servidor + spec
+            │   ├── voice.ts            # voz: "falando" com histerese, dono de cada voz, suporte do navegador, erros + spec
             │   ├── guild-hierarchy.ts  # linhas e cards da Hierarquia da guilda (até 7 por linha) + spec
             │   └── effects.ts          # buildFx: os 20 efeitos descritos como dados (partes SVG + animações)
             └── components/
@@ -245,7 +249,7 @@ src/
                 ├── chat-panel/         # aba Chat: mensagens e cartões de rolagem
                 ├── sound-list/         # aba Sons: mixer
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
-                ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis)
+                ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
                 ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
@@ -631,7 +635,36 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   sozinho; até a lista chegar, só você; na mesa local, só você, com o papel da barra de ações).
   Na tela, `OnlinePlayers` (`components/online-players`):
   cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
-  escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7).
+  escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7, ainda pendentes).
+- **Voz na mesa** (`VoiceService`, nos `providers` da `GameTablePage`; desenho em
+  `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`): vai **pelo servidor**, sem STUN/TURN nem ligação
+  direta entre navegadores (decisão do dono: ninguém vê o IP de ninguém, sem serviço externo).
+  - **Falar:** botão do microfone ao lado da contagem dos `OnlinePlayers` (sempre à mão, mesmo com a lista recolhida),
+    **desligado ao entrar**. `getUserMedia` (eco, ruído e ganho automáticos) → worklet `voice-capture`
+    (`public/voice-worklet.js`: JS puro, servido como arquivo por causa da CSP) em quadros de 20 ms → `AudioEncoder`
+    Opus 24 kbps com DTX → quadro binário `[1][seq u16][opus]` (`utils/voice-frame.ts`) → `session.sendVoice` →
+    `TableRoom.sendVoice` (descarta com a fila de envio acima de 32 KB). Ligar/desligar manda `{ t: 'mic', on }`
+    (`session.setMic`, reenviado ao reconectar). Desligar para a trilha (o indicador do navegador apaga); sair da mesa
+    ou cair de vez também desliga.
+  - **Servidor:** o WebSocket aceita binário **só** nesse formato (`parseClientFrame`; outro binário = mensagem
+    inválida), num balde próprio (`Client.voice`, 60/s, rajada 120, fora do balde geral de 20/s), e repassa só com
+    `mic` ligado, às conexões da sala de **outras contas**, como `[1][voiceId u16][seq u16][opus]`
+    (`Room.relayVoice`; `voiceId` dado pela sala, `nextVoiceId`). Destinatário com a fila acima de 64 KB perde o quadro.
+    Não lê, não grava, não registra. `voices { speakers: [{ voiceId, userId }] }` vai a todos quando alguém liga,
+    desliga ou sai falando, e a quem entra.
+  - **Ouvir:** `TableRoom` (`binaryType = 'arraybuffer'`) → `session.onVoiceFrame` → um `AudioDecoder` por `voiceId` →
+    worklet `voice-playback` (reserva de 100 ms, fila de no máximo 400 ms, mistura, ganho por voz, níveis) → volume das
+    vozes → saída. Contexto bloqueado pelo navegador: `voice.blocked` avisa e o primeiro clique libera (como o mixer).
+  - **Na tela:** anel dourado em quem fala (`voice.speaking`, por conta, histerese de `utils/voice.ts`, atributo
+    `data-speaking` no card, usado pelo e2e); ícone do microfone em quem fala, que **silencia só para mim**
+    (`mutedForMe`, só na sessão); menu com o volume das vozes (`dicetag.voiceVolume`) e o microfone
+    (`dicetag.voiceDevice`). Navegador sem WebCodecs de áudio ou fora de https/localhost: botão desligado com o motivo
+    (`voiceUnsupportedReason`). Erro ao ligar (bloqueado, ocupado, ausente): aviso em português (`micErrorText`).
+  - **Cabeçalho:** o servidor envia `Permissions-Policy` (`PERMISSIONS_POLICY` em `routes/frontend.ts`): microfone só
+    desta origem; câmera, localização e captura de tela proibidas (liberar a câmera quando o vídeo vier).
+  - **Limites:** voz e mensagens grandes dividem a conexão (um estado grande pode dar um soluço); o cancelamento de eco
+    não pega todo som tocado pela página (fone de ouvido é o recomendado); o upload do dono carrega todas as vozes
+    (~24 kbps por pessoa falando).
 - **Aviso "digitando" / "editando esta ficha":** evento passageiro da sala `{ kind: 'typing', sheetId?, done? }` (sem
   `sheetId` = chat; `done` = mandou a mensagem). `session.notifyTyping(sheetId?)` envia no máximo a cada
   `TYPING_NOTICE_MS` = 2 s por lugar (chat: `(input)` do campo; ficha: todo `updateSheet`/`updateStatus`); quem recebe
@@ -1200,7 +1233,8 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
   **só anotado** no `SPEC.md` §6.1. Não começar sem o dono do projeto pedir.
 - **Fila das próximas features** (2026-11-30): `SPEC.md` §6.2 — Poder Final, avançar músicas, ficha sem envio por
   tecla, jogadores online, aviso "digitando", ficha de guilda, câmera e voz, Modo Streamer. Uma de cada vez, nessa ordem,
-  cada uma na sua branch (já criadas).
+  cada uma na sua branch (já criadas). Da "câmera e voz", só a voz está feita (pelo servidor); a câmera espera a decisão
+  sobre STUN/TURN. Próxima: Modo Streamer (aba "só olhar" no navegador do mestre, capturada pelo OBS; SPEC §6.1).
 - A lista de jogadores para o controle do NPC vem dos donos dos personagens (`session.players`), não dos membros da mesa.
 - Efeitos não saem do token automaticamente. (Na mesa online, efeitos, pings, sons e chat já chegam a todos; na mesa
   local, só a própria tela os vê.)

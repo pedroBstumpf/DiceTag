@@ -58,6 +58,12 @@ export function frontendCsp(config: Config): string {
 }
 
 /**
+ * Recursos do navegador que o app pode pedir: só o microfone (voz da mesa), e só nesta origem.
+ * Câmera, localização e captura de tela ficam proibidas até alguma tela precisar delas.
+ */
+export const PERMISSIONS_POLICY = 'microphone=(self), camera=(), geolocation=(), display-capture=(), payment=(), usb=()';
+
+/**
  * Lista os arquivos do build (feito uma vez, ao subir): URL → arquivo. Uma requisição só acha o que
  * está nesta lista, então nada vindo da URL vira caminho no disco (sem `../`, sem arquivos fora da pasta).
  */
@@ -98,7 +104,12 @@ export async function frontendRoutes(app: FastifyInstance, config: Config): Prom
   const index = files.get('/index.html')!;
 
   const send = async (reply: FastifyReply, file: StaticFile, cache: string) =>
-    reply.header('Content-Type', file.type).header('Content-Security-Policy', frontendCsp(config)).header('Cache-Control', cache).send(await readFile(file.path));
+    reply
+      .header('Content-Type', file.type)
+      .header('Content-Security-Policy', frontendCsp(config))
+      .header('Permissions-Policy', PERMISSIONS_POLICY)
+      .header('Cache-Control', cache)
+      .send(await readFile(file.path));
 
   app.get('/*', { config: PUBLIC }, async (req, reply) => {
     const path = new URL(req.url, 'http://localhost').pathname;

@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream';
 import type { FastifyBaseLogger } from 'fastify';
 import { WebSocketServer, type RawData } from 'ws';
 import type { AppContext } from '../context';
-import type { TableCommand, TableState, TokenSettings, Viewer, WorldItem } from '../domain';
+import { parseClientFrame, type TableCommand, type TableState, type TokenSettings, type Viewer, type WorldItem } from '../domain';
 import { audit } from '../lib/audit';
 import { clientIp } from '../lib/client-ip';
 import { newId, isSafeId } from '../lib/ids';
@@ -28,6 +28,12 @@ const MAX_INVALID = 20;
 const INVALID_REFILL_PER_SECOND = 1 / 3;
 /** Autor dos comandos que o próprio servidor aplica (aparece no `by` das mensagens ao mestre). */
 const SERVER_AUTHOR = 'servidor';
+/**
+ * Voz: um quadro a cada 20 ms = 50 por segundo; a folga e a rajada cobrem a variação do
+ * navegador (o codificador às vezes entrega dois de uma vez). Acima disso, é abuso.
+ */
+const VOICE_FRAMES_PER_SECOND = 60;
+const VOICE_FRAMES_BURST = 120;
 const WS_PATH = /^\/ws\/tables\/([A-Za-z0-9_-]{1,64})$/;
 
 /**
@@ -40,8 +46,9 @@ const WS_PATH = /^\/ws\/tables\/([A-Za-z0-9_-]{1,64})$/;
  * - não há sessão válida (cookie) ou a conta não é membro da mesa;
  * - a conta ou a sala já têm conexões demais.
  *
- * Depois de aberta: mensagens só de texto, JSON seguro e validado, cada tipo com o próprio limite
- * de tamanho (`budgets.ts`; teto de 512 KB); limite de taxa por conexão; ping a cada 30 s
+ * Depois de aberta: mensagens de texto em JSON seguro e validado, cada tipo com o próprio limite
+ * de tamanho (`budgets.ts`; teto de 512 KB); binário só no formato fixo do quadro de voz (até
+ * ~1 KB, balde de taxa próprio); limite de taxa por conexão; ping a cada 30 s
  * (conexão morta cai); a cada ping, confere de novo se a sessão e a participação na mesa
  * continuam válidas (logout ou expulsão derrubam a conexão).
  * Sem compressão (`perMessageDeflate: false`): evita "bombas" de descompressão e custo de CPU.
@@ -105,6 +112,9 @@ export class RealtimeHub {
         events: new TokenBucket(5, 15),
         alive: true,
         invalid: new TokenBucket(INVALID_REFILL_PER_SECOND, MAX_INVALID),
+        voice: new TokenBucket(VOICE_FRAMES_PER_SECOND, VOICE_FRAMES_BURST),
+        voiceId: 0,
+        mic: false,
       };
       this.join(tableId, table.worldId, client);
     });
@@ -112,6 +122,7 @@ export class RealtimeHub {
 
   private join(tableId: string, worldId: string, client: Client): void {
     const room = this.roomOf(tableId, worldId);
+    client.voiceId = room.nextVoiceId();
     room.clients.add(client);
     this.socketsByUser.set(client.userId, (this.socketsByUser.get(client.userId) ?? 0) + 1);
     const { ws } = client;
@@ -121,6 +132,8 @@ export class RealtimeHub {
     ws.on('error', (err) => this.log.warn({ err: err.message, tableId }, 'erro no WebSocket'));
     room.sendState(client, 'welcome', { userId: client.userId, name: client.userName, role: client.role });
     room.broadcastPresence();
+    // Quem entra precisa saber quem já está falando (os outros não mudam: só o novo recebe)
+    room.send(client, { t: 'voices', speakers: room.speakers() });
     this.log.info({ tableId, userId: client.userId, role: client.role }, 'entrou na mesa');
   }
 
@@ -130,7 +143,10 @@ export class RealtimeHub {
     if (count > 0) this.socketsByUser.set(client.userId, count);
     else this.socketsByUser.delete(client.userId);
     // Quem ficou vê a lista nova (a mesma conta com outra aba aberta continua nela)
-    if (room.clients.size) room.broadcastPresence();
+    if (room.clients.size) {
+      room.broadcastPresence();
+      if (client.mic) room.broadcastVoices();
+    }
     // Último a sair: grava e libera a memória da sala
     else {
       // Mesa vazia: a música não fica "tocando" até a próxima sessão
@@ -143,7 +159,7 @@ export class RealtimeHub {
   // --- Mensagens -------------------------------------------------------------------
 
   private handleMessage(room: Room, client: Client, data: RawData, isBinary: boolean): void {
-    if (isBinary) return client.ws.close(CLOSE.policy, 'Somente texto.');
+    if (isBinary) return this.handleVoice(room, client, data);
     if (!client.messages.take()) return this.strike(room, client, 'rate', 'Mensagens demais. Aguarde um pouco.');
 
     const text = data.toString();
@@ -190,7 +206,23 @@ export class RealtimeHub {
         return room.broadcastEvent(msg.event, client);
       case 'sync':
         return room.sendState(client, 'state');
+      case 'mic':
+        return room.setMic(client, msg.on);
     }
+  }
+
+  /**
+   * Mensagem binária: só o quadro de voz (`utils/voice-frame.ts`) é aceito. Formato errado ou
+   * acima da taxa contam como mensagem inválida (muitas fecham a conexão). Sem o microfone
+   * anunciado, o quadro é ignorado em silêncio (pode ser o último enviado antes de desligar).
+   * O conteúdo não é lido, gravado nem registrado: só repassado a quem está na sala.
+   */
+  private handleVoice(room: Room, client: Client, data: RawData): void {
+    if (!client.voice.take()) return this.strike(room, client, 'rate', 'Voz demais. Aguarde um pouco.');
+    const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.isBuffer(data) ? data : Buffer.from(data);
+    const frame = parseClientFrame(bytes);
+    if (!frame) return this.strike(room, client, 'invalid', 'Mensagem binária desconhecida.');
+    room.relayVoice(client, frame);
   }
 
   /** Grava o token de um NPC do bestiário (gasto de Mana numa rolagem pela ficha base). */

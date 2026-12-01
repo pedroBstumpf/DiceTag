@@ -355,7 +355,9 @@ async function main(): Promise<void> {
   if (!chromePath) throw new Error('Chrome não encontrado: defina CHROME_PATH.');
 
   await startServer();
-  const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(chromePath, ['--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--mute-audio',
+    // Microfone falso (um bipe) e permissão dada sem perguntar: o teste da voz
+    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', 'about:blank'], { stdio: 'ignore' });
   try {
     let wsUrl = '';
     await until(async () => {
@@ -631,6 +633,42 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   );
   check(gotFx, 'efeito lançado pelo mestre apareceu na tela da jogadora');
   await gm.press('v');
+
+  section('Voz na mesa (pelo servidor)');
+  // Clique de verdade no centro de um elemento (o navegador só libera o áudio com interação)
+  const clickOn = async (page: Page, selector: string): Promise<boolean> => {
+    const rect = await page.eval<{ x: number; y: number } | null>(`(() => {
+      const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect();
+      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+    })()`);
+    if (rect) await page.clickAt(rect.x, rect.y);
+    return !!rect;
+  };
+  const gmCard = `app-online-players li[data-user="${gmAccount.user.id}"]`;
+  check(await clickOn(gm, '[data-voice="mic"]'), 'o botão do microfone aparece na mesa online');
+  const micOn = await until(() => gm.eval(`document.querySelector('[data-voice="mic"]')?.getAttribute('aria-pressed') === 'true'`), 'microfone ligado', 8000).then(
+    () => true,
+    () => false,
+  );
+  check(micOn, 'o mestre liga o microfone (permissão do navegador dada)');
+  // A jogadora clica na própria tela: libera o áudio da página dela
+  await clickOn(player, `app-online-players li[data-user="${playerAccount.user.id}"]`);
+  const sees = await until(() => player.eval(`!!document.querySelector('${gmCard} button[aria-pressed]')`), 'microfone do mestre', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(sees, 'a jogadora vê que o microfone do mestre está ligado');
+  const hears = await until(() => player.eval(`document.querySelector('${gmCard}')?.hasAttribute('data-speaking') === true`), 'voz do mestre', 10_000).then(
+    () => true,
+    () => false,
+  );
+  check(hears, 'a voz do mestre chega à jogadora e acende o anel de "falando"');
+  await clickOn(gm, '[data-voice="mic"]');
+  const off = await until(() => player.eval(`!document.querySelector('${gmCard} button[aria-pressed]')`), 'microfone desligado', 5000).then(
+    () => true,
+    () => false,
+  );
+  check(off, 'desligar o microfone some na tela da jogadora');
 
   section('Sons em tempo real');
   const sound = await gm.upload(`tableId=${table.id}`, SILENT_WAV, 'emboscada.wav');
