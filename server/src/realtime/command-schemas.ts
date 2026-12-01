@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import {
+  CHALLENGE_MAX_LEVEL,
+  CHALLENGE_MIN_LEVEL,
+  CHALLENGE_MIN_WIDTH,
   FX_KINDS,
   GOAL_STEPS,
   GUILD_RANK_MAX_MEMBERS,
@@ -227,6 +230,18 @@ const fixedFx = z.strictObject({
   ownerUserId: accountId.optional(),
 });
 
+/** Barra de Desafio: posição e largura em fração da tela; avanço até o nível (o comando também limita). */
+const challengeFields = {
+  title: text(100),
+  level: z.int().min(CHALLENGE_MIN_LEVEL).max(CHALLENGE_MAX_LEVEL),
+  progress: z.int().min(0).max(CHALLENGE_MAX_LEVEL),
+  characterIds: z.array(id).max(100),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  width: z.number().min(CHALLENGE_MIN_WIDTH).max(1),
+};
+const challenge = z.strictObject({ id, ...challengeFields });
+
 const mapLevel = z.strictObject({ id, name: text(100), blobId: id.optional() });
 const folder = z.strictObject({ id, name: text(100) });
 
@@ -296,6 +311,7 @@ const scene = z.strictObject({
   playerLevel: level.optional(),
   drops: z.array(drop).max(500).optional(),
   effects: z.array(fixedFx).max(100).optional(),
+  challenges: z.array(challenge).max(20).optional(),
 });
 
 const move = z.strictObject({ placementId: id, x: coord, y: coord });
@@ -373,6 +389,10 @@ export const COMMAND_SCHEMAS = {
   addFixedFx: z.strictObject({ sceneId: id, fx: fixedFx }),
   removeFixedFx: z.strictObject({ sceneId: id, fxId: id }),
   clearFixedFx: z.strictObject({ sceneId: id, fxIds: z.array(id).max(1000).optional() }),
+  // Barras de Desafio
+  addChallenge: z.strictObject({ sceneId: id, challenge }),
+  updateChallenge: z.strictObject({ sceneId: id, challengeId: id, patch: z.strictObject(challengeFields).partial() }),
+  removeChallenge: z.strictObject({ sceneId: id, challengeId: id }),
   // Chat
   addChatMessage: z.strictObject({ message: chatMessage }),
   clearChat: z.strictObject({}),

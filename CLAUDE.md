@@ -40,6 +40,7 @@ organizar toda a atmosfera de uma campanha.
 | **Automações** (dono personagem/NPC/geral, ícone, rolagem 2d12/3d6 + modificador, efeito especial) | Pronto |
 | **Rolagem de dados** (2d12: falha crítica…sucesso crítico; 3d6: azar/neutro/sorte) + **chat** da mesa | Pronto |
 | **Efeitos especiais** no mapa (20 efeitos em 4 grupos; 13 cores por elemento) | Pronto |
+| **Barras de Desafio** (presas à tela, por cena: jogadores, avanço em losangos e nível de 4 a 24; só o mestre) | Pronto |
 | **Servidor** (`server/`: API HTTP + sala da mesa por WebSocket, SQLite, contas/convites reais, visão no servidor, LGPD, backup) | Pronto, testado, auditado contra o `BACKEND_SECURITY.md` |
 | **Cópia do navegador** (arquivo `.zehenia`): leva mundos, mesas e imagens de um endereço ou navegador para o servidor | Pronto; testado com uma cópia de dados reais |
 | **Mesa online**: conta do servidor, convites, mesa ligada à sala (WebSocket), Worldbuild e bestiário no servidor, sons, pings e efeitos em tempo real | Pronto (testado com dois navegadores: `npm run e2e` em `server/`) |
@@ -209,6 +210,7 @@ src/
             ├── state/                  # puro + specs: comandos (estado, payload) → estado, permissões, visão
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
+            │   ├── challenges.ts       # Barras de Desafio (criar, alterar por campo, remover; clampChallenge) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
@@ -244,6 +246,7 @@ src/
                 ├── sound-list/         # aba Sons: mixer
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis)
+                ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
                 ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Habilidades)
@@ -1081,11 +1084,29 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   mover parede ou anotação) viram um passo só (`undoKey`, a menos de `UNDO_MERGE_MS` = 800 ms um do outro): desfazer
   volta ao começo. Colar e apagar vários tokens = um passo (`historyStep`; `removeTokens`).
 - Cobre: tokens (colocar, mover, tamanho/camada/opções, tirar, liberar ficha/inventário), o token da ficha
-  (`updateEntry` só com `token`), paredes e portas, desenhos, anotações, itens no chão e efeitos fixos.
+  (`updateEntry` só com `token`), paredes e portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de
+  Desafio (o inverso de `updateChallenge` volta a barra inteira: baixar o nível também corta o avanço).
 - Não cobre: rolagens, chat, compras e transferências, fichas, cenas e camadas, nem remoções que apagam imagens (token de
   NPC ou item no chão com imagem própria). Campo que não existia antes da alteração não tem como voltar e fica de fora.
 - `Scene.notes: MapNote { x, y, title, text, color, gmOnly }`. Clique com a ferramenta Anotação cria;
   marcadores arrastáveis com Anotação ou Selecionar; clique abre o popover; Esc fecha.
+
+### Barras de Desafio (`Scene.challenges`, `state/challenges.ts` + spec, `ChallengeBars`)
+- Faixa horizontal **presa à tela** (não acompanha zoom nem arraste do mapa), à frente do mapa e abaixo das barras da
+  mesa e das janelas (`app-challenge-bars`, `z-[5]` em `game-table.html`). É da **cena**: trocar de cena mostra as dela.
+- `ChallengeBar { title, level, progress, characterIds, x, y, width }`: título opcional; **nível** de 4 a 24
+  (`CHALLENGE_MIN_LEVEL`/`CHALLENGE_MAX_LEVEL`, padrão 8) = quantidade de losangos de **avanço** no centro;
+  personagens atribuídos (nenhum, alguns ou todos; avatares à esquerda); posição e largura em fração da tela
+  (largura mínima `CHALLENGE_MIN_WIDTH`, e no mínimo 16rem na tela). `clampChallenge` mantém tudo nos limites (avanço
+  nunca acima do nível, barra dentro da tela).
+- **Só o mestre** cria (botão `sports_score` na barra de ferramentas, abaixo das ferramentas: cria no meio da tela e abre
+  a configuração, que aparece **acima** da barra), arrasta (alça à esquerda), redimensiona (borda direita, só a largura), marca o avanço (clique no
+  losango marca até ele; no último aceso, desmarca só ele: `progressAfterClick`) e configura no painel da engrenagem
+  (título — enviado no `change`, não por tecla —, nível com −/+, personagens, remover). Arrastar fica só nesta tela
+  até soltar (um comando). Os jogadores só veem.
+- Comandos `addChallenge`, `updateChallenge` (valor final, por campo), `removeChallenge`; no servidor, esquema em
+  `command-schemas.ts` e regra "só o mestre" em `command-rules.ts` (até 20 por cena). A projeção do jogador leva as
+  barras da cena dele sem filtro.
 
 ### Atalhos da mesa (ignorados ao digitar)
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·

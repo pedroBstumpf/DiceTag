@@ -25,6 +25,7 @@ import { GuildSheetView } from './components/guild-sheet/guild-sheet';
 import { EntryWindow } from './components/entry-window/entry-window';
 import { EquippedItemWindow, parseEquippedWindow } from './components/equipped-item-window/equipped-item-window';
 import { OnlinePlayers } from './components/online-players/online-players';
+import { ChallengeBars } from './components/challenge-bars/challenge-bars';
 import { DROP_WINDOW, DropWindow } from './components/drop-window/drop-window';
 import { itemSources } from './components/sheet-inventory/sheet-inventory';
 import { inventoryRow } from './utils/inventory';
@@ -102,6 +103,7 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     SidePanel,
     ActionBar,
     OnlinePlayers,
+    ChallengeBars,
     EntryWindow,
     CharacterSheetView,
     GuildSheetView,

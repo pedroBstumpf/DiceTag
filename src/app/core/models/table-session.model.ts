@@ -50,7 +50,42 @@ export interface Scene {
   drops?: DroppedItem[];
   /** Efeitos especiais fixos (repetem a animação até serem removidos). Padrão: []. */
   effects?: FixedFx[];
+  /** Barras de Desafio desta cena (presas à tela, sobre o mapa). Padrão: []. */
+  challenges?: ChallengeBar[];
 }
+
+// --- Barras de Desafio -------------------------------------------------------
+
+/**
+ * Barra de Desafio: faixa horizontal mostrada sobre o mapa, presa à tela (não acompanha zoom
+ * nem arraste do mapa), a todos que estão na cena. Só o mestre cria, move, configura e marca.
+ * Tem os personagens atribuídos, os losangos de avanço (tantos quanto o nível) e o nível.
+ */
+export interface ChallengeBar {
+  id: string;
+  /** Título opcional ("Fuga pelos telhados"). */
+  title: string;
+  /** Nível: quantidade de losangos de avanço (CHALLENGE_MIN_LEVEL a CHALLENGE_MAX_LEVEL). */
+  level: number;
+  /** Losangos marcados (0 a `level`). */
+  progress: number;
+  /** Personagens atribuídos (ids das fichas; nenhum, alguns ou todos). */
+  characterIds: string[];
+  /** Canto superior esquerdo, em fração da área da tela (0 a 1). */
+  x: number;
+  y: number;
+  /** Largura, em fração da largura da tela (CHALLENGE_MIN_WIDTH a 1). */
+  width: number;
+}
+
+/** Nível mínimo e máximo da Barra de Desafio (= quantidade de losangos). */
+export const CHALLENGE_MIN_LEVEL = 4;
+export const CHALLENGE_MAX_LEVEL = 24;
+/** Nível de uma barra nova. */
+export const CHALLENGE_DEFAULT_LEVEL = 8;
+/** Largura mínima e inicial da barra, em fração da largura da tela. */
+export const CHALLENGE_MIN_WIDTH = 0.18;
+export const CHALLENGE_DEFAULT_WIDTH = 0.4;
 
 /**
  * Efeito especial fixo no mapa: guardado na cena e desenhado em repetição até alguém removê-lo.

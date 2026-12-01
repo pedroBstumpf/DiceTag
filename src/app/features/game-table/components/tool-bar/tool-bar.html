@@ -23,6 +23,21 @@
 
   <span class="my-1 h-px w-7 bg-white/10"></span>
 
+  <!-- Barra de Desafio (mestre): cria uma na cena aberta e abre a configuração dela -->
+  @if (session.role() === 'gm') {
+    <button
+      type="button"
+      class="grid size-10 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
+      matTooltip="Nova Barra de Desafio"
+      matTooltipPosition="right"
+      aria-label="Nova Barra de Desafio"
+      [disabled]="!session.activeScene()"
+      (click)="addChallenge()"
+    >
+      <mat-icon>sports_score</mat-icon>
+    </button>
+  }
+
   <!-- Camadas do mapa (mestre, vista isométrica) -->
   @if (session.role() === 'gm' && session.isometric()) {
     <button

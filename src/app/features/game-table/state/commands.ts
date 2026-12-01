@@ -1,4 +1,5 @@
 import { TableState } from '../../../core/models/table-session.model';
+import { addChallenge, removeChallenge, updateChallenge } from './challenges';
 import { addChatMessage, clearChat } from './chat';
 import { addEntry, removeEntry, setSoundMaster, setSoundPlaying, stopAllSounds, updateEntry } from './entries';
 import { addWall, removeWall, setDoorOpen, setExplored, setFog, setFogMemory, setMapSize, updateWall } from './fog';
@@ -97,6 +98,10 @@ export const TABLE_COMMANDS = {
   addFixedFx,
   removeFixedFx,
   clearFixedFx,
+  // Barras de Desafio (presas à tela, só o mestre)
+  addChallenge,
+  updateChallenge,
+  removeChallenge,
   // Chat
   addChatMessage,
   clearChat,

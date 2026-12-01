@@ -9,6 +9,9 @@
     (dropNotice)="notify($event)"
   />
 
+  <!-- ===== Camada 0b: Barras de Desafio (presas à tela, à frente do mapa e abaixo das barras) ===== -->
+  <app-challenge-bars class="z-[5]" />
+
   <!-- ===== Camada 1: barras sobrepostas (todas escondíveis) ===== -->
   @let panels = session.panels();
 
