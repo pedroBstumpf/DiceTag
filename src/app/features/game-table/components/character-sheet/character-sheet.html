@@ -139,7 +139,8 @@
                       (keydown.enter)="nameInput.blur()"
                     />
                   </label>
-                  <!-- Raça e sub-raça: Raças do mundo; escolher aplica características e modificadores -->
+                  <!-- Raça e sub-raça: Raças do mundo; escolher aplica características e modificadores.
+                       Tamanho e idade: listas fixas, gravadas como o número da opção (1 a 6). -->
                   <div class="grid grid-cols-2 gap-2">
                     @for (slot of raceSlots; track slot.id) {
                       @let orphan = orphanRaceName(slot.id);
@@ -155,6 +156,17 @@
                           <option value="">{{ orphan || '— Nenhuma —' }}</option>
                           @for (o of raceOptions(); track o.key) {
                             <option [value]="o.key" [selected]="o.key === raceKeyOf(slot.id)">{{ o.item.name }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    @for (field of scaleFields; track field.id) {
+                      <label class="sheet-label">
+                        {{ field.label }}
+                        <select #scaleSelect class="sheet-input" (change)="chooseScale(field.id, scaleSelect.value)">
+                          <option value="">{{ field.none }}</option>
+                          @for (o of field.options; track o.value) {
+                            <option [value]="o.value" [selected]="o.value === scaleOf(field.id)">{{ o.label }} ({{ o.value }})</option>
                           }
                         </select>
                       </label>
