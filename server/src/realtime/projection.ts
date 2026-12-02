@@ -18,6 +18,7 @@ import {
   raceTraitsOf,
   type CharacterSheet,
   type DoorWall,
+  type Presentation,
   type Scene,
   type TableEntry,
   type TableState,
@@ -90,6 +91,63 @@ export function withShowcase(projected: TableState, full: TableState, sheetId: s
   const source = full.scenes.find((s) => s.tokens?.some((t) => t.id === placement.id));
   const showcase: Scene = { id: SHOWCASE_SCENE_ID, name: '', gridSize: source?.gridSize ?? 70, showGrid: false, tokens: [placement] };
   return { ...projected, entries, scenes: [showcase, ...projected.scenes] };
+}
+
+/**
+ * Mostrar aos jogadores: as fichas que o mestre está mostrando chegam ao jogador, em só leitura,
+ * só com a parte mostrada (`part`; sem parte = a ficha inteira). Foi o mestre quem escolheu, então
+ * vale mesmo para o que é secreto; o resto continua escondido.
+ * - token de NPC (`npc:<id>`): o token com as liberações da parte ligadas (`sheetPublic`/
+ *   `inventoryPublic`) e a ficha cortada como numa liberação comum (`projectPlacement`); fora da
+ *   vista do jogador, numa cena fictícia que nunca é a aberta (como na transmissão), com a entrada;
+ * - NPC do painel e guilda: a entrada com a ficha (só o inventário, se for essa a parte) e as ações
+ *   dela; personagem: já chega ao jogador (só leitura), nada muda.
+ */
+export function withPresented(projected: TableState, full: TableState, items: readonly Presentation[], viewer: Viewer): TableState {
+  let out = projected;
+  for (const item of items) {
+    if (!item.sheetId) continue;
+    const placementId = tokenSheetPlacement(item.sheetId);
+    out = placementId ? presentPlacement(out, full, placementId, item.part, viewer) : presentEntry(out, full, item.sheetId, item.part);
+  }
+  return out;
+}
+
+/** Token de NPC mostrado: liberações da parte ligadas, no lugar dele ou na cena fictícia. */
+function presentPlacement(projected: TableState, full: TableState, placementId: string, part: Presentation['part'], viewer: Viewer): TableState {
+  const placement = findPlacement(full.scenes, placementId);
+  const entry = placement && full.entries.find((e) => e.id === placement.entryId);
+  if (!placement || entry?.kind !== 'npc') return projected;
+  // Token antigo sem ficha própria: usa a do NPC (é a que a janela mostra)
+  const opened: TokenPlacement = {
+    ...placement,
+    ...(!placement.sheet && entry.sheet && { sheet: entry.sheet }),
+    ...(part !== 'inventory' && { sheetPublic: true }),
+    ...(part !== 'sheet' && { inventoryPublic: true }),
+  };
+  const shown = projectPlacement(opened, entry, viewer);
+  const entries = projected.entries.some((e) => e.id === entry.id) ? projected.entries : [...projected.entries, projectEntry(entry, viewer)];
+  if (projected.scenes.some((s) => s.tokens?.some((t) => t.id === placementId))) {
+    const scenes = projected.scenes.map((s) => (s.tokens?.some((t) => t.id === placementId) ? { ...s, tokens: s.tokens.map((t) => (t.id === placementId ? shown : t)) } : s));
+    return { ...projected, entries, scenes };
+  }
+  const source = full.scenes.find((s) => s.tokens?.some((t) => t.id === placementId));
+  const existing = projected.scenes.find((s) => s.id === SHOWCASE_SCENE_ID);
+  const showcase: Scene = existing
+    ? { ...existing, tokens: [...(existing.tokens ?? []), shown] }
+    : { id: SHOWCASE_SCENE_ID, name: '', gridSize: source?.gridSize ?? 70, showGrid: false, tokens: [shown] };
+  return { ...projected, entries, scenes: [showcase, ...projected.scenes.filter((s) => s.id !== SHOWCASE_SCENE_ID)] };
+}
+
+/** NPC do painel ou guilda mostrados: a entrada com a ficha (ou só o inventário) e as ações dela. */
+function presentEntry(projected: TableState, full: TableState, entryId: string, part: Presentation['part']): TableState {
+  const entry = full.entries.find((e) => e.id === entryId);
+  if (!entry || (entry.kind !== 'npc' && entry.kind !== 'guild')) return projected;
+  const shown: TableEntry =
+    part === 'inventory' && entry.kind === 'npc' && entry.sheet ? { ...entry, sheet: { inventory: entry.sheet.inventory } as CharacterSheet } : entry;
+  const actions = part === 'inventory' ? [] : full.entries.filter((e) => e.ownerEntryId === entry.id);
+  const ids = new Set([entry.id, ...actions.map((e) => e.id)]);
+  return { ...projected, entries: [...projected.entries.filter((e) => !ids.has(e.id)), shown, ...actions] };
 }
 
 /** Polígonos de visão enviados ao jogador (null = sem névoa: ele vê o mapa todo). */

@@ -9,6 +9,8 @@ import {
   normalizeState,
   sheetEditNoticeVisible,
   tokenSheetPlacement,
+  updatePresented,
+  type Presentation,
   type TableCommand,
   type TableEntry,
   type TableRole,
@@ -22,8 +24,8 @@ import type { TokenBucket } from '../lib/limiter';
 import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rules';
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
-import { eventVisibleTo, playerVision, projectState, withShowcase } from './projection';
-import type { SceneEvent, ServerMessage, ShowcaseEvent, StreamerViewEvent, TypingEvent, VoiceSpeaker } from './protocol';
+import { eventVisibleTo, playerVision, projectState, withPresented, withShowcase } from './projection';
+import type { PresentEvent, SceneEvent, ServerMessage, ShowcaseEvent, StreamerViewEvent, TypingEvent, VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -298,15 +300,44 @@ export class Room {
     for (const c of this.clients) if (c.streamer || viewerOf(c).role === 'gm') this.send(c, message);
   }
 
-  /** Quem entra (mestre ou visão do streamer) recebe o que está sendo mostrado. */
+  /**
+   * Quem entra recebe o que está sendo mostrado: o mestre e a visão do streamer, a janela da
+   * transmissão; o mestre e os jogadores, as janelas mostradas aos jogadores.
+   */
   sendShowcase(client: Client): void {
     if (this.showcase && (client.streamer || viewerOf(client).role === 'gm')) this.send(client, { t: 'event', event: this.showcase, by: client.userId });
+    if (this.presented.length && !client.streamer) this.send(client, { t: 'event', event: { kind: 'presented', items: this.presented }, by: client.userId });
   }
 
-  /** Estado projetado para a conexão: o de quem olha e, na visão do streamer, a ficha mostrada. */
+  // --- Mostrar aos jogadores -------------------------------------------------------------
+
+  /** Janelas que o mestre está mostrando aos jogadores (passageiro: some quando a sala fecha). */
+  private presented: Presentation[] = [];
+
+  /**
+   * O mestre mostra uma janela aos jogadores (ou para). A ficha citada só vale se existir. Os
+   * jogadores recebem o estado de novo (com a parte mostrada liberada, `withPresented`) e todos,
+   * menos a visão do streamer, a lista inteira (o mestre acende os botões; o jogador abre as janelas).
+   */
+  setPresented(event: PresentEvent, from: Client): void {
+    const sheetId = event.sheetId && this.sheetSubject(event.sheetId) ? event.sheetId : undefined;
+    const next = updatePresented(this.presented, { id: event.id, active: event.active, ...(sheetId && { sheetId }), ...(event.part && { part: event.part }) });
+    if (next === this.presented) return;
+    this.presented = next;
+    this.schedulePlayerSync();
+    const message: ServerMessage = { t: 'event', event: { kind: 'presented', items: next }, by: from.userId };
+    for (const c of this.clients) if (!c.streamer) this.send(c, message);
+  }
+
+  /**
+   * Estado projetado para a conexão: o de quem olha; na visão do streamer, a ficha mostrada na
+   * transmissão; nos jogadores, as fichas mostradas a eles.
+   */
   private viewOfClient(c: Client): ClientView {
-    const view = this.viewFor(viewerOf(c));
-    return c.streamer && this.showcase?.sheetId ? { ...view, state: withShowcase(view.state, this.state, this.showcase.sheetId) } : view;
+    const viewer = viewerOf(c);
+    const view = this.viewFor(viewer);
+    if (c.streamer) return this.showcase?.sheetId ? { ...view, state: withShowcase(view.state, this.state, this.showcase.sheetId) } : view;
+    return viewer.role !== 'gm' && this.presented.length ? { ...view, state: withPresented(view.state, this.state, this.presented, viewer) } : view;
   }
 
   /**

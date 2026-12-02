@@ -218,6 +218,8 @@ export class RealtimeHub {
         if (msg.event.kind === 'streamerView') return client.role === 'gm' ? room.broadcastStreamerView(msg.event, client) : undefined;
         // Janela mostrada na transmissão: só o mestre escolhe
         if (msg.event.kind === 'showcase') return client.role === 'gm' ? room.setShowcase(msg.event, client) : undefined;
+        // Janela mostrada aos jogadores: só o mestre escolhe
+        if (msg.event.kind === 'present') return client.role === 'gm' ? room.setPresented(msg.event, client) : undefined;
         // Jogador só envia eventos na cena aberta (é a única que ele vê)
         if (client.role !== 'gm' && msg.event.sceneId !== room.snapshot.state.activeSceneId) return;
         return room.broadcastEvent(msg.event, client);
