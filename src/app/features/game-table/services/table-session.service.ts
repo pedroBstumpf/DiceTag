@@ -2242,6 +2242,14 @@ export class TableSessionService extends SheetStore {
     return entry.token ?? defaultToken(entry.kind);
   }
 
+  /**
+   * Imagem que representa a ficha nas listas (painel, "Dar para…"): a da guilda ou a do token.
+   * NPC do bestiário guarda a imagem no NPC do mundo, não na entrada: por isso passa por `tokenOf`.
+   */
+  avatarBlobId(entry: TableEntry): string | undefined {
+    return entry.kind === 'guild' ? entry.guild?.blobId : this.tokenOf(entry).blobId;
+  }
+
   /** Configurações efetivas de um token colocado (regra de vínculo em `state/tokens.ts`). */
   resolveToken(placement: TokenPlacement, byId = this.entryById()): ResolvedToken | null {
     const entry = byId.get(placement.entryId);

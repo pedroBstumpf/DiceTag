@@ -212,6 +212,10 @@ export class SheetInventory {
     if (!session || (level !== 'character' && level !== 'guild')) return [];
     return session.entries().filter((e) => e.id !== this.sheetId() && (e.kind === 'character' || (level === 'character' && e.kind === 'guild' && session.canEditGuild(e.id))));
   });
+  /** Imagem de quem recebe, na lista do "Dar para…" (a mesma do painel da mesa). */
+  avatarOf(entry: TableEntry): string | null {
+    return this.blobs.url(this.session?.avatarBlobId(entry));
+  }
   /** Itens da guilda não vão ao chão do mapa (ela não tem token). */
   private readonly isGuild = computed(() => this.data()?.level === 'guild');
 
