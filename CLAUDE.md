@@ -88,6 +88,7 @@ npm run test:ci              # o mesmo, com cobertura em coverage/ (o CI usa est
 npm run lint                 # ESLint (typescript-eslint strict + angular-eslint com a11y); dívida antiga em eslint-suppressions.json
 npm run lint:prune           # depois de corrigir código antigo: tira do eslint-suppressions.json o que não vale mais
 npm run typecheck            # tsc do app e dos specs, sem gerar arquivos
+npm run audit                # npm audit (alto/crítico reprova); exceções sem correção em scripts/audit.mjs, com data
 
 # Servidor (pasta server/) — guia completo em server/README.md
 npm install && npm run setup # dependências + .env com segredos aleatórios (nunca versionar o .env)
