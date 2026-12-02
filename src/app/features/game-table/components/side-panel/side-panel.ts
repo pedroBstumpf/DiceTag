@@ -50,7 +50,7 @@ export class SidePanel {
     { id: 'sheets', icon: 'group', label: 'Fichas' },
     { id: 'lore', icon: 'menu_book', label: 'Lore' },
     { id: 'sounds', icon: 'graphic_eq', label: 'Sons', gmOnly: true },
-    // O jogador cria e usa as ações dele na aba Habilidades da ficha e na barra de ações
+    // O jogador cria e usa as ações dele na aba Automações da ficha e na barra de ações
     { id: 'automations', icon: 'bolt', label: 'Ações', gmOnly: true },
   ];
   /** Abas do papel atual (Sons e Ações são só do mestre). */
@@ -149,9 +149,9 @@ export class SidePanel {
     event.dataTransfer.effectAllowed = 'copy';
   }
 
-  /** Imagem do token da ficha (guilda: a imagem dela), para o avatar da lista. */
+  /** Imagem do token da ficha (guilda: a imagem dela; NPC do bestiário: a do NPC do mundo), para o avatar da lista. */
   tokenImage(entry: TableEntry): string | null {
-    return this.blobs.url(entry.kind === 'guild' ? entry.guild?.blobId : entry.token?.blobId);
+    return this.blobs.url(this.session.avatarBlobId(entry));
   }
 
   remove(entry: TableEntry): void {

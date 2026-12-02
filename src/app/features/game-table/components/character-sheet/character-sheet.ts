@@ -34,6 +34,11 @@ import { SheetStore } from '../../../../core/services/sheet-store';
 import { TableSessionService } from '../../services/table-session.service';
 import { ShowcaseMirror } from '../../services/showcase-mirror.service';
 import { LevelPips } from '../level-pips/level-pips';
+import { LevelDiamond } from '../level-diamond/level-diamond';
+import { SkillCard } from '../skill-card/skill-card';
+import { SKILL_SLOT_LEVELS, Skill } from '../../../../core/models/skill.model';
+import { aspectSkills, slotUnlocked } from '../../utils/skills';
+import { MatMenuModule } from '@angular/material/menu';
 import { WorldbuildService } from '../../../worldbuild/services/worldbuild.service';
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
 import { formatRoll } from '../../utils/dice';
@@ -44,24 +49,24 @@ import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory'
 import { SheetNotes } from '../sheet-notes/sheet-notes';
 
 /** Abas da ficha. */
-type SheetTab = 'sheet' | 'inventory' | 'notes' | 'abilities';
+type SheetTab = 'sheet' | 'inventory' | 'notes' | 'automations';
 
 const TAB_META: Record<SheetTab, { icon: string; label: string }> = {
   sheet: { icon: 'badge', label: 'Ficha' },
   inventory: { icon: 'backpack', label: 'Inventário' },
   notes: { icon: 'edit_note', label: 'Anotações' },
-  abilities: { icon: 'bolt', label: 'Habilidades' },
+  automations: { icon: 'bolt', label: 'Automações' },
 };
 
 /**
  * Ficha de personagem jogador ou de NPC, com abas:
  * - Ficha: cards Básico (imagem, nome, raça, sub-raça, rótulos), Status (barras
  *   Corpo/Mente/Espírito e etiquetas — as mesmas do token no mapa), Relações (só
- *   personagem), três Temas (tags de nível 1 a 6 e defeitos de -1 a -6) e, no
+ *   personagem), três Temas (aspectos de nível 1 a 6 e defeitos de -1 a -6, no losango LevelDiamond) e, no
  *   personagem, os itens Equipados (clique abre o cartão numa janela).
  * - Inventário: itens do mundo que a ficha possui, com o cartão ao lado (SheetInventory).
  * - Anotações (só personagem): caderno de texto rico em páginas (SheetNotes).
- * - Habilidades (só na mesa): as ações (automações) da ficha.
+ * - Automações (só na mesa): as ações (automações) da ficha.
  *
  * Lê e grava pelo `SheetStore` fornecido por quem exibe (a mesa ou o Worldbuild), pelo
  * id da ficha: personagem, NPC da mesa (a ficha base, se vier do bestiário), token de
@@ -71,7 +76,7 @@ const TAB_META: Record<SheetTab, { icon: string; label: string }> = {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-character-sheet',
-  imports: [NgTemplateOutlet, MatIconModule, MatTooltipModule, TagEditor, LevelPips, SheetInventory, SheetNotes],
+  imports: [NgTemplateOutlet, MatIconModule, MatMenuModule, MatTooltipModule, TagEditor, LevelPips, LevelDiamond, SkillCard, SheetInventory, SheetNotes],
   templateUrl: './character-sheet.html',
   host: { class: 'flex h-full flex-col' },
 })
@@ -94,7 +99,7 @@ export class CharacterSheetView {
   readonly readonly = input(false);
   /** Pedido para abrir outra ficha/ação/item numa janela. */
   readonly openEntry = output<string>();
-  /** Uma habilidade foi usada pela ficha. */
+  /** Uma automação foi usada pela ficha. */
   readonly used = output<TableEntry>();
 
   // --- Dados ---------------------------------------------------------------
@@ -162,9 +167,9 @@ export class CharacterSheetView {
   readonly tabs = computed(() => {
     const data = this.data();
     if (!data) return [];
-    let ids: SheetTab[] = this.isNpc() ? ['sheet', 'inventory', 'abilities'] : ['sheet', 'inventory', 'notes', 'abilities'];
-    // Ações existem na mesa e nos NPCs do bestiário (onde moram as habilidades deles)
-    if ((!data.entry || !this.session) && data.level !== 'world') ids = ids.filter((id) => id !== 'abilities');
+    let ids: SheetTab[] = this.isNpc() ? ['sheet', 'inventory', 'automations'] : ['sheet', 'inventory', 'notes', 'automations'];
+    // Ações existem na mesa e nos NPCs do bestiário (onde moram as automações deles)
+    if ((!data.entry || !this.session) && data.level !== 'world') ids = ids.filter((id) => id !== 'automations');
     const access = this.access();
     // Na transmissão, a ficha mostrada tem todas as abas (o mestre escolhe qual aparece)
     if (!access.edit && !this.onStream()) ids = ids.filter((id) => (id === 'sheet' && access.sheet) || (id === 'inventory' && access.inventory));
@@ -379,6 +384,47 @@ export class CharacterSheetView {
     this.updateTheme(theme.id, { [list]: theme[list].map((t) => (t.id === tagId ? { ...t, ...patch } : t)) });
   }
 
+  // --- Habilidades nos Aspectos (lista da mesa; só na mesa, não no bestiário) ----
+
+  /** Os espaços de Habilidade aparecem na mesa (a lista é da mesa). */
+  readonly skillsOn = computed(() => !!this.session && !!this.entry() && this.data()?.level !== 'world');
+  readonly skillSlots = [0, 1] as const;
+  readonly slotLevels = SKILL_SLOT_LEVELS;
+  /** Busca do menu de escolha. */
+  readonly skillQuery = signal('');
+  /** Habilidades da mesa para escolher (busca pelo nome, sem acentos), em ordem alfabética. */
+  readonly skillOptions = computed(() => {
+    const fold = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
+    const q = fold(this.skillQuery().trim());
+    return [...(this.session?.skills() ?? [])].filter((s) => !q || fold(s.name).includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  });
+
+  /** Habilidade escolhida no espaço (null = vazio ou excluída da lista). */
+  slotSkill(tag: ThemeTag, slot: number): Skill | null {
+    const id = tag.skills?.[slot];
+    return (id && this.session?.skills().find((s) => s.id === id)) || null;
+  }
+
+  /** Nível em que as Habilidades do Aspecto valem (a mesma nos dois espaços = 2). */
+  slotSkillLevel(tag: ThemeTag): 1 | 2 {
+    return aspectSkills(tag, this.session?.skills() ?? []).some((a) => a.level === 2) ? 2 : 1;
+  }
+
+  /** O espaço pode receber uma Habilidade? Mestre: sempre; jogador: com o Aspecto no nível que o libera. */
+  slotOpen(tag: ThemeTag, slot: number): boolean {
+    return this.isGm() || slotUnlocked(tag.level, slot);
+  }
+
+  /** Escolher esta Habilidade deixaria a mesma nos dois espaços (vira Nível 2)? */
+  sameInOtherSlot(tag: ThemeTag, slot: number, skillId: string): boolean {
+    return tag.skills?.[slot === 0 ? 1 : 0] === skillId;
+  }
+
+  /** Põe (ou tira, com null) a Habilidade no espaço do Aspecto. */
+  pickSkill(tag: ThemeTag, slot: number, skillId: string | null): void {
+    this.session?.setAspectSkill(this.sheetId(), tag.id, slot, skillId);
+  }
+
   removeThemeTag(theme: CharacterTheme, list: ThemeTagList, tagId: string): void {
     this.updateTheme(theme.id, { [list]: theme[list].filter((t) => t.id !== tagId) });
   }
@@ -431,38 +477,38 @@ export class CharacterSheetView {
     this.openEntry.emit(equippedWindowId(this.sheetId(), inventoryId));
   }
 
-  // --- Habilidades ---------------------------------------------------------
+  // --- Automações ---------------------------------------------------------
   // Na mesa: as ações da entrada dona da ficha (NPC-referência: as do NPC do mundo).
-  // No bestiário: as habilidades guardadas no próprio NPC do mundo, editadas aqui mesmo.
+  // No bestiário: as automações guardadas no próprio NPC do mundo, editadas aqui mesmo.
 
   /** NPC do bestiário desta ficha (só fichas base abertas pelo Worldbuild/aba Lore). */
   private readonly worldNpc = computed(() => (this.data()?.level === 'world' ? this.worldbuild.byId().get(this.sheetId()) : undefined));
-  /** Ficha do bestiário: habilidades editadas na própria ficha (sem janela de configuração). */
-  readonly worldAbilities = computed(() => !!this.worldNpc());
-  /** Texto de ajuda da aba conforme onde as habilidades moram. */
-  readonly abilitiesHint = computed(() => {
-    if (this.worldAbilities()) return 'Habilidades deste NPC, válidas em todas as mesas do mundo. Na mesa, elas ficam na barra de ações; lá também dá para escolher ícone, tags e efeito especial.';
-    if (this.data()?.level === 'character') return 'Ações deste personagem, criadas pelo jogador ou pelo mestre. Também ficam na barra de ações (teclas 1–0). Ao configurar uma habilidade, ligue tags dos temas: o nível delas entra no modificador e acompanha a ficha.';
-    if (this.entry()?.worldNpcId) return 'Habilidades deste NPC: ficam no NPC do mundo e valem em todas as mesas dele. Também aparecem na barra de ações (teclas 1–0).';
+  /** Ficha do bestiário: automações editadas na própria ficha (sem janela de configuração). */
+  readonly worldAutomations = computed(() => !!this.worldNpc());
+  /** Texto de ajuda da aba conforme onde as automações moram. */
+  readonly automationsHint = computed(() => {
+    if (this.worldAutomations()) return 'Automações deste NPC, válidas em todas as mesas do mundo. Na mesa, elas ficam na barra de ações; lá também dá para escolher ícone, tags e efeito especial.';
+    if (this.data()?.level === 'character') return 'Ações deste personagem, criadas pelo jogador ou pelo mestre. Também ficam na barra de ações (teclas 1–0). Ao configurar uma automação, ligue tags dos temas: o nível delas entra no modificador e acompanha a ficha.';
+    if (this.entry()?.worldNpcId) return 'Automações deste NPC: ficam no NPC do mundo e valem em todas as mesas dele. Também aparecem na barra de ações (teclas 1–0).';
     return 'Ações deste NPC. Também ficam na barra de ações (teclas 1–0).';
   });
 
   /** Ações desta ficha. */
-  readonly abilities = computed(() => {
+  readonly automations = computed(() => {
     const npc = this.worldNpc();
     if (npc) return npc.abilities ?? [];
     const entry = this.entry();
     return entry && this.session ? this.session.automationsOf(entry.id) : [];
   });
 
-  /** Cria uma habilidade (na mesa, já abre para configurar). */
-  addAbility(): void {
+  /** Cria uma automação (na mesa, já abre para configurar). */
+  addAutomation(): void {
     const npc = this.worldNpc();
     if (npc) {
       const ability: TableEntry = {
         id: newId(),
         kind: 'automation',
-        name: `Habilidade ${this.abilities().length + 1}`,
+        name: `Automação ${this.automations().length + 1}`,
         icon: 'bolt',
         roll: { ...DEFAULT_ROLL },
         createdAt: Date.now(),
@@ -476,36 +522,36 @@ export class CharacterSheetView {
     this.openEntry.emit(created.id);
   }
 
-  /** Bestiário: altera nome ou rolagem de uma habilidade do NPC do mundo. */
-  updateWorldAbility(id: string, patch: Partial<Pick<TableEntry, 'name' | 'roll'>>): void {
+  /** Bestiário: altera nome ou rolagem de uma automação do NPC do mundo. */
+  updateWorldAutomation(id: string, patch: Partial<Pick<TableEntry, 'name' | 'roll'>>): void {
     const npc = this.worldNpc();
     if (npc) this.worldbuild.update(npc.id, { abilities: (npc.abilities ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)) });
   }
 
-  /** Rolagem da habilidade (padrão: 2d12 + 0). */
+  /** Rolagem da automação (padrão: 2d12 + 0). */
   rollOf(action: TableEntry) {
     return action.roll ?? DEFAULT_ROLL;
   }
 
-  /** Bestiário: rolagem da habilidade com um campo trocado (texto inválido no modificador é ignorado). */
+  /** Bestiário: rolagem da automação com um campo trocado (texto inválido no modificador é ignorado). */
   setWorldRoll(action: TableEntry, patch: { dice?: string; modifier?: string }): void {
     const roll = action.roll ?? DEFAULT_ROLL;
     const modifier = patch.modifier === undefined ? roll.modifier : Number(patch.modifier || 0);
     if (!Number.isFinite(modifier)) return;
     const dice = patch.dice === '3d6' ? '3d6' : patch.dice === '2d12' ? '2d12' : roll.dice;
-    this.updateWorldAbility(action.id, { roll: { ...roll, dice, modifier: Math.round(modifier) } });
+    this.updateWorldAutomation(action.id, { roll: { ...roll, dice, modifier: Math.round(modifier) } });
   }
 
-  /** Bestiário: exclui a habilidade do NPC do mundo (some de todas as mesas). */
-  removeWorldAbility(action: TableEntry): void {
+  /** Bestiário: exclui a automação do NPC do mundo (some de todas as mesas). */
+  removeWorldAutomation(action: TableEntry): void {
     const npc = this.worldNpc();
-    if (!npc || !confirm(`Excluir a habilidade "${action.name}"? Ela some do NPC em todas as mesas do mundo.`)) return;
+    if (!npc || !confirm(`Excluir a automação "${action.name}"? Ela some do NPC em todas as mesas do mundo.`)) return;
     this.worldbuild.update(npc.id, { abilities: (npc.abilities ?? []).filter((a) => a.id !== action.id) });
   }
 
-  /** Fórmula com o nível atual das tags ligadas à habilidade (as desta ficha). */
+  /** Fórmula com o nível atual das tags ligadas à automação (as desta ficha). */
   formula(action: TableEntry): string {
-    if (this.worldAbilities() || !this.session) return formatRoll(action.roll ?? DEFAULT_ROLL);
+    if (this.worldAutomations() || !this.session) return formatRoll(action.roll ?? DEFAULT_ROLL);
     return this.session.formulaOf(action, this.sheetId());
   }
 

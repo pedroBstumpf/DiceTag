@@ -5,6 +5,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { DICE_KINDS, DiceKind, GUILD_DICE_KINDS, ROLL_OUTCOMES, RollConfig } from '../../../../core/models/table-session.model';
 import { Tag } from '../../../../core/models/tag.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
+import { SkillReminder } from '../skill-reminder/skill-reminder';
 import { SheetTagOption, TableSessionService } from '../../services/table-session.service';
 import { NEGATED_TAG_PREFIX, StatusPick, formatModifier, levelUpText, powerOf, quickModifier, rollUsesTags } from '../../utils/dice';
 
@@ -33,7 +34,7 @@ function groupByTheme(tags: SheetTagOption[]): ThemeGroup[] {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quick-roll',
-  imports: [MatIconModule, MatTooltipModule, AutoFocus],
+  imports: [MatIconModule, MatTooltipModule, AutoFocus, SkillReminder],
   templateUrl: './quick-roll.html',
   host: { class: 'block w-80 max-w-[calc(100vw-2rem)]', '(keydown.escape)': 'done.emit()' },
 })
@@ -99,6 +100,9 @@ export class QuickRoll {
 
   private readonly themePicks = signal(new Set<string>());
   private readonly statusPicks = signal(new Map<string, 1 | -1>());
+
+  /** Habilidades dos Aspectos ligados nesta rolagem (lembrete; o 3d6 não usa Aspectos). */
+  readonly skillNames = computed(() => (this.usesTags() ? this.session.aspectSkillNames(this.sheetId(), this.themePicks()) : []));
 
   isPicked(tag: SheetTagOption): boolean {
     return this.themePicks().has(tag.id);

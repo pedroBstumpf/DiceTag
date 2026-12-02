@@ -10,6 +10,7 @@ import {
   npcSheetOf,
   npcTokenOf,
   raceTraitsOf,
+  skillSlotsChangeAllowed,
   withGuildBars,
   withStatusBars,
   type CharacterSheet,
@@ -38,7 +39,9 @@ import type { WorldView } from './world';
  *   mesma função do front) e grava nomes, rótulos, `appliedRaces` e máximos das barras;
  * - SN dos estudos e máximo das barras de status: só o mestre (`canEditStatusMax`); as três
  *   barras de status não podem sumir (voltariam cheias, no padrão);
- * - item novo no inventário: do mundo, só se a conta pode vê-lo (pasta revelada); da mesa, só se existe.
+ * - item novo no inventário: do mundo, só se a conta pode vê-lo (pasta revelada); da mesa, só se existe;
+ * - Habilidades nos Aspectos: só preenche espaço vazio, no nível que o libera (3 e 6), com uma Habilidade
+ *   da lista da mesa; trocar ou tirar uma escolhida é do mestre (`skillSlotsChangeAllowed`).
  * Os limites de cada campo (níveis, tamanhos) já vêm do esquema (`command-schemas.ts`).
  */
 
@@ -66,6 +69,11 @@ export function playerSheetChange(ctx: RuleContext, before: SheetBefore, next: S
     const incoming = next.sheet;
     if (studyGoalChanged(prev.studies, incoming.studies ?? [])) return deny('Só o mestre define o SN dos estudos.');
     if (!newItemsAllowed(ctx, prev.inventory, incoming.inventory ?? [])) return deny('Item não encontrado.');
+    if (incoming.themes) {
+      const skillIds = new Set((ctx.state.skills ?? []).map((s) => s.id));
+      const refused = skillSlotsChangeAllowed(prev.themes, incoming.themes as CharacterSheet['themes'], skillIds);
+      if (refused) return deny(refused);
+    }
 
     // Raça: vale a gravada; trocar a referência faz o servidor aplicar a Raça do mundo
     let race: SheetInput = {

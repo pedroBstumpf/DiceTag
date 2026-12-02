@@ -260,7 +260,7 @@
                   <div class="flex flex-col gap-2">
                     @for (a of theme.tags; track a.id) {
                       <div class="rounded-lg bg-white/[0.03] p-1.5 ring-1 ring-white/5">
-                        <div class="flex items-center gap-1">
+                        <div class="flex items-center gap-1.5">
                           <input
                             #aspectText
                             class="sheet-input min-w-0 flex-1"
@@ -269,11 +269,11 @@
                             [value]="a.text"
                             (input)="updateAspect(theme, a.id, { text: aspectText.value })"
                           />
+                          <app-level-diamond [value]="a.level" [step]="step" label="Nível do aspecto" (picked)="updateAspect(theme, a.id, { level: $event })" />
                           <button type="button" class="grid size-6 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300" aria-label="Remover aspecto" (click)="removeAspect(theme, a.id)">
                             <mat-icon class="!text-[14px]">close</mat-icon>
                           </button>
                         </div>
-                        <app-level-pips class="mt-1" [value]="a.level" [step]="step" label="Nível do aspecto" (picked)="updateAspect(theme, a.id, { level: $event })" />
                       </div>
                     }
                   </div>
@@ -286,15 +286,17 @@
                   <div class="mt-3 border-t border-red-400/15 pt-2">
                     <h4 class="sheet-label mb-1.5 !text-red-300/70">Defeito</h4>
                     <div class="rounded-lg bg-red-500/[0.04] p-1.5 ring-1 ring-red-400/10">
-                      <input
-                        #flawText
-                        class="sheet-input w-full"
-                        placeholder="Defeito"
-                        [attr.aria-label]="'Defeito do tema ' + (i + 1)"
-                        [value]="theme.flaw.text"
-                        (input)="updateFlaw(theme, { text: flawText.value })"
-                      />
-                      <app-level-pips class="mt-1" [value]="theme.flaw.level" [negative]="true" [step]="step" label="Nível do defeito" (picked)="updateFlaw(theme, { level: $event })" />
+                      <div class="flex items-center gap-1.5">
+                        <input
+                          #flawText
+                          class="sheet-input min-w-0 flex-1"
+                          placeholder="Defeito"
+                          [attr.aria-label]="'Defeito do tema ' + (i + 1)"
+                          [value]="theme.flaw.text"
+                          (input)="updateFlaw(theme, { text: flawText.value })"
+                        />
+                        <app-level-diamond [value]="theme.flaw.level" [negative]="true" [step]="step" label="Nível do defeito" (picked)="updateFlaw(theme, { level: $event })" />
+                      </div>
                     </div>
                   </div>
 

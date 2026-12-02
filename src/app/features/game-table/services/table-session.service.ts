@@ -57,6 +57,8 @@ import { ServerApiService } from '../../../core/services/server-api.service';
 import { ServerFileStore } from '../../../core/services/server-file-store';
 import { StorageService } from '../../../core/services/storage.service';
 import { newId } from '../../../core/utils/id';
+import { EMPTY_SKILL_TEXT, Skill } from '../../../core/models/skill.model';
+import { aspectSkills } from '../utils/skills';
 import {
   TagLevels,
   baseTagId,
@@ -117,7 +119,7 @@ import { clampLevelIn, levelCountOf } from '../state/levels';
 import * as rules from '../state/permissions';
 import { SheetAccess, Viewer } from '../state/permissions';
 import { EMPTY_LORE, EMPTY_STATE, normalizeState } from '../state/table-state';
-import { npcAbilitiesOf, toStoredAbility, withAbility, withoutAbility } from '../state/npc-abilities';
+import { npcAutomationsOf, toStoredAutomation, withAutomation, withoutAutomation } from '../state/npc-automations';
 import { ResolvedToken, TokenPatch, copyPlacement, resolveToken, splitTokenPatch } from '../state/tokens';
 
 // Tipos e auxiliares que os componentes já importam daqui (moram em state/)
@@ -218,6 +220,9 @@ const NO_TABLE_ITEMS: TableItem[] = [];
 const NO_STROKES: Stroke[] = [];
 const NO_NOTES: MapNote[] = [];
 const NO_CHALLENGES: ChallengeBar[] = [];
+const NO_SKILLS: Skill[] = [];
+/** Tempo que o lembrete das Habilidades (rolagem de uma Automação) fica na tela. */
+export const SKILL_REMINDER_MS = 6000;
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_RESOLVED: ResolvedToken[] = [];
 const NO_FOLDERS: SceneFolder[] = [];
@@ -353,23 +358,23 @@ export class TableSessionService extends SheetStore {
   /** Último aviso enviado por esta tela, por lugar (ritmo de `canNotifyTyping`). */
   private readonly typingSent = new Map<string, number>();
   /**
-   * Habilidades dos NPCs-referência: moram no NPC do mundo e aparecem aqui como ações
+   * Automações dos NPCs-referência: moram no NPC do mundo e aparecem aqui como ações
    * do NPC (valem em todas as mesas do mundo).
    */
-  private readonly npcAbilities = computed(() => npcAbilitiesOf(this.state().entries, (e) => this.worldNpcOf(e)));
-  /** NPC do mundo onde mora cada habilidade (id da ação → id do NPC). */
-  private readonly abilityHome = computed(() => new Map(this.npcAbilities().map((a) => [a.entry.id, a.npcId])));
+  private readonly npcAutomations = computed(() => npcAutomationsOf(this.state().entries, (e) => this.worldNpcOf(e)));
+  /** NPC do mundo onde mora cada automação (id da ação → id do NPC). */
+  private readonly automationHome = computed(() => new Map(this.npcAutomations().map((a) => [a.entry.id, a.npcId])));
 
   /**
    * Arquivos da mesa; NPC-referência mostra sempre o nome atual da ficha base, e as
-   * habilidades dele (do mundo) entram como ações.
+   * automações dele (do mundo) entram como ações.
    */
   readonly entries = computed(() => [
     ...this.state().entries.map((e) => {
       const base = this.worldNpcOf(e);
       return base && base.name !== e.name ? { ...e, name: base.name } : e;
     }),
-    ...this.npcAbilities().map((a) => a.entry),
+    ...this.npcAutomations().map((a) => a.entry),
   ]);
   readonly activeScene = computed(() => this.scenes().find((s) => s.id === this.state().activeSceneId) ?? null);
   readonly entryById = computed(() => new Map(this.entries().map((e) => [e.id, e])));
@@ -755,6 +760,8 @@ export class TableSessionService extends SheetStore {
     const mana = manaCost(config, levels, this.magicTagIds(sheet));
     const shortfall = this.manaShortfall(sheet, mana);
     if (shortfall) return { refused: shortfall };
+    // Aspectos com Habilidades: lembrete na tela (elas ainda não entram na conta)
+    this.remindSkills(sheet, config);
     // Mesa online: quem sorteia é o servidor (com as tags atuais da ficha); o resultado vem no chat
     if (this.room) {
       if (!this.sendRoll({ sheetId: sheet ?? undefined, roll: config, label: entry.name, icon: entry.icon ?? 'bolt' })) {
@@ -1516,10 +1523,10 @@ export class TableSessionService extends SheetStore {
     return entry;
   }
 
-  /** Grava uma entrada nova: habilidade de NPC-referência vai para o NPC do mundo; o resto, para a mesa. */
+  /** Grava uma entrada nova: automação de NPC-referência vai para o NPC do mundo; o resto, para a mesa. */
   private placeEntry(entry: TableEntry): void {
     const npc = entry.kind === 'automation' ? this.abilityTarget(entry.ownerEntryId) : undefined;
-    if (npc) this.worldbuild.update(npc.id, { abilities: withAbility(npc.abilities, toStoredAbility(entry)) });
+    if (npc) this.worldbuild.update(npc.id, { abilities: withAutomation(npc.abilities, toStoredAutomation(entry)) });
     else this.dispatch('addEntry', { entry });
   }
 
@@ -1561,13 +1568,13 @@ export class TableSessionService extends SheetStore {
   }
 
   /**
-   * Altera um arquivo. Habilidade de NPC-referência é gravada no NPC do mundo; trocar o dono
+   * Altera um arquivo. Automação de NPC-referência é gravada no NPC do mundo; trocar o dono
    * de uma ação a muda de lugar (mesa ↔ NPC do mundo), mantendo o id.
    */
   updateEntry(id: string, patch: Partial<Omit<TableEntry, 'id' | 'kind'>>): void {
     const current = this.entryById().get(id);
     const ownerChanged = !!current && 'ownerEntryId' in patch && patch.ownerEntryId !== current.ownerEntryId;
-    const homeId = this.abilityHome().get(id);
+    const homeId = this.automationHome().get(id);
     const movesToWorld = ownerChanged && current.kind === 'automation' && !!this.abilityTarget(patch.ownerEntryId);
     if (current && (ownerChanged ? homeId || movesToWorld : homeId)) {
       const updated = { ...current, ...patch };
@@ -1576,7 +1583,7 @@ export class TableSessionService extends SheetStore {
         this.placeEntry(updated);
       } else if (homeId) {
         const npc = this.worldbuild.byId().get(homeId);
-        if (npc) this.worldbuild.update(homeId, { abilities: withAbility(npc.abilities, toStoredAbility(updated)) });
+        if (npc) this.worldbuild.update(homeId, { abilities: withAutomation(npc.abilities, toStoredAutomation(updated)) });
       }
       return;
     }
@@ -1585,11 +1592,11 @@ export class TableSessionService extends SheetStore {
 
   /** Exclui o arquivo, as ações dele, os tokens dele em todas as cenas e os arquivos (áudio/imagem). */
   removeEntry(id: string): void {
-    // Habilidade de NPC-referência: sai do NPC do mundo (de todas as mesas do mundo)
-    const homeId = this.abilityHome().get(id);
+    // Automação de NPC-referência: sai do NPC do mundo (de todas as mesas do mundo)
+    const homeId = this.automationHome().get(id);
     if (homeId) {
       const npc = this.worldbuild.byId().get(homeId);
-      if (npc) this.worldbuild.update(homeId, { abilities: withoutAbility(npc.abilities, id) });
+      if (npc) this.worldbuild.update(homeId, { abilities: withoutAutomation(npc.abilities, id) });
       return;
     }
     const entry = this.entryById().get(id);
@@ -2235,6 +2242,14 @@ export class TableSessionService extends SheetStore {
     return entry.token ?? defaultToken(entry.kind);
   }
 
+  /**
+   * Imagem que representa a ficha nas listas (painel, "Dar para…"): a da guilda ou a do token.
+   * NPC do bestiário guarda a imagem no NPC do mundo, não na entrada: por isso passa por `tokenOf`.
+   */
+  avatarBlobId(entry: TableEntry): string | undefined {
+    return entry.kind === 'guild' ? entry.guild?.blobId : this.tokenOf(entry).blobId;
+  }
+
   /** Configurações efetivas de um token colocado (regra de vínculo em `state/tokens.ts`). */
   resolveToken(placement: TokenPlacement, byId = this.entryById()): ResolvedToken | null {
     const entry = byId.get(placement.entryId);
@@ -2604,6 +2619,78 @@ export class TableSessionService extends SheetStore {
     if (sceneId) this.dispatch('removeNote', { sceneId, noteId });
   }
 
+  // --- Habilidades da mesa (a lista só o mestre edita; os Aspectos as recebem) --------
+
+  /** Lista de Habilidades da mesa. */
+  readonly skills = computed(() => this.state().skills ?? NO_SKILLS);
+  /**
+   * Lembrete das Habilidades dos Aspectos usados na última Automação rolada (nomes), para a página
+   * mostrar por `SKILL_REMINDER_MS`. `at` diferencia dois lembretes iguais seguidos.
+   */
+  readonly skillReminder = signal<{ names: string[]; at: number } | null>(null);
+
+  /** Cria uma Habilidade vazia com um nome livre ("Habilidade", "Habilidade2"…). Só o mestre. */
+  addSkill(): Skill | null {
+    if (this.role() !== 'gm') return null;
+    const names = new Set(this.skills().map((s) => s.name.toLocaleLowerCase('pt-BR')));
+    let n = 1;
+    while (names.has(n === 1 ? 'habilidade' : `habilidade${n}`)) n++;
+    const skill: Skill = { id: newId(), name: n === 1 ? 'Habilidade' : `Habilidade${n}`, level1: EMPTY_SKILL_TEXT, level2: EMPTY_SKILL_TEXT };
+    this.dispatch('addSkill', { skill });
+    return skill;
+  }
+
+  /** Altera campos de uma Habilidade (valor final; um nível vai com os dois textos). Só o mestre. */
+  updateSkill(skillId: string, patch: Partial<Omit<Skill, 'id'>>): void {
+    if (this.role() === 'gm') this.dispatch('updateSkill', { skillId, patch });
+  }
+
+  removeSkill(skillId: string): void {
+    if (this.role() === 'gm') this.dispatch('removeSkill', { skillId });
+  }
+
+  /**
+   * Põe (ou tira, com null) uma Habilidade no espaço `slot` (0 = nível 3, 1 = nível 6) do Aspecto
+   * `tagId` da ficha. O servidor confere a regra do jogador (`skillSlotsChangeAllowed`).
+   */
+  setAspectSkill(sheetId: string, tagId: string, slot: number, skillId: string | null): void {
+    const data = this.sheetData(sheetId);
+    if (!data) return;
+    const themes = data.sheet.themes.map((theme) => {
+      if (!theme.tags.some((t) => t.id === tagId)) return theme;
+      return {
+        ...theme,
+        tags: theme.tags.map((t) => {
+          if (t.id !== tagId) return t;
+          const skills = [t.skills?.[0] ?? null, t.skills?.[1] ?? null];
+          skills[slot] = skillId;
+          // Sem nenhuma, o campo some (fichas sem Habilidades ficam como eram)
+          const { skills: _old, ...rest } = t;
+          return skills.some((s) => s) ? { ...rest, skills } : rest;
+        }),
+      };
+    });
+    this.updateSheet(sheetId, { themes });
+  }
+
+  /** Nomes das Habilidades dos Aspectos `tagIds` da ficha (Nível 2 marcado), sem repetir. */
+  aspectSkillNames(sheetId: string | null | undefined, tagIds: Iterable<string>): string[] {
+    const data = sheetId ? this.sheetData(sheetId) : null;
+    if (!data) return [];
+    const ids = new Set(tagIds);
+    const names = data.sheet.themes
+      .flatMap((t) => t.tags)
+      .filter((t) => ids.has(t.id))
+      .flatMap((t) => aspectSkills(t, this.skills()).map((a) => (a.level === 2 ? `${a.skill.name} (Nível 2)` : a.skill.name)));
+    return [...new Set(names)];
+  }
+
+  /** Lembra as Habilidades dos Aspectos ligados a uma rolagem de Automação (só 2d12/4d12, que usam tags). */
+  private remindSkills(sheetId: string | null | undefined, roll: RollConfig): void {
+    if (!rollUsesTags(roll.dice)) return;
+    const names = this.aspectSkillNames(sheetId, (roll.attributes ?? []).map(baseTagId));
+    if (names.length) this.skillReminder.set({ names, at: Date.now() });
+  }
   // --- Barras de Desafio (só o mestre) --------------------------------------
 
   /** Barras de Desafio da cena aberta. */

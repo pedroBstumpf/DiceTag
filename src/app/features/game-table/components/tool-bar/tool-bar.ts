@@ -40,7 +40,7 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 
 /**
  * Barra de ferramentas (lateral esquerda da mesa):
- * ferramentas de mapa, Barra de Desafio (mestre) e controles de zoom (a grade fica nas opções da cena).
+ * ferramentas de mapa, Habilidades da mesa, Barra de Desafio (mestre) e controles de zoom (a grade fica nas opções da cena).
  * Ferramentas com opções (ex.: Névoa) abrem um submenu ao lado da barra.
  */
 @Component({
@@ -58,6 +58,8 @@ export class ToolBar {
   readonly zoomOut = output();
   readonly fit = output();
   readonly hide = output();
+  /** Abrir a lista de Habilidades da mesa (janela da página). */
+  readonly skillsOpened = output();
 
   /** Cria uma Barra de Desafio na cena aberta e já abre a configuração dela. */
   addChallenge(): void {
