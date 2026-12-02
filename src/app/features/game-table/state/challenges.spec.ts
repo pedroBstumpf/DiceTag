@@ -1,6 +1,7 @@
 import { ChallengeBar, TableState } from '../../../core/models/table-session.model';
-import { addChallenge, clampChallenge, progressAfterClick, removeChallenge, updateChallenge } from './challenges';
+import { addChallenge, clampChallenge, progressAfterClick, removeChallenge, updateChallenge, validChallenges } from './challenges';
 import { applyCommand } from './commands';
+import { normalizeState } from './table-state';
 import { inverseOf } from './undo';
 
 const bar = (patch: Partial<ChallengeBar> = {}): ChallengeBar => ({
@@ -49,6 +50,20 @@ describe('Barras de Desafio', () => {
     expect(clampChallenge(bar({ width: 2 })).width).toBe(1);
     expect(clampChallenge(bar({ x: 0.9, width: 0.4 })).x).toBeCloseTo(0.6);
     expect(clampChallenge(bar({ x: -1, y: 5 }))).toMatchObject({ x: 0, y: 1 });
+  });
+
+  it('ao abrir, barras estragadas (sem id, nível ou posição) são descartadas e as outras ficam nos limites', () => {
+    const broken = [{ id: 'x' }, null, 'lixo', bar({ id: '' }), bar({ id: 'n', level: Number.NaN })];
+    const list = validChallenges([bar(), ...broken, bar({ id: 'd', level: 40 })] as unknown as ChallengeBar[]);
+    expect(list.map((c) => c.id)).toEqual(['c', 'd']);
+    expect(list[1].level).toBe(24);
+    expect(validChallenges(undefined)).toEqual([]);
+
+    const old = table();
+    old.scenes[0].challenges = [bar(), { id: 'x' } as ChallengeBar];
+    expect(challengesOf(normalizeState(old))).toEqual([bar()]);
+    // Cena sem barras continua sem o campo
+    expect('challenges' in normalizeState(table()).scenes[0]).toBe(false);
   });
 
   it('clicar num losango marca até ele; clicar no último aceso desmarca só ele', () => {

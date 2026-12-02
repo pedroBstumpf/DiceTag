@@ -10,6 +10,7 @@ import {
   rebaseStatusBars,
   withStatusBars,
 } from '../../../core/models/table-session.model';
+import { validChallenges } from './challenges';
 
 /** Mesa nova (ou sem dados salvos). Já nasce no padrão atual das barras de status. */
 export const EMPTY_STATE: TableState = { scenes: [], activeSceneId: null, entries: [], statusBase: DEFAULT_STATUS_MAX };
@@ -35,6 +36,8 @@ export function normalizeState(raw: TableState | undefined): TableState {
       walls: sc.walls ?? [],
       drawings: sc.drawings ?? [],
       notes: sc.notes ?? [],
+      // Barras de Desafio estragadas não abrem (só a cena que tem barras ganha o campo)
+      ...(sc.challenges ? { challenges: validChallenges(sc.challenges) } : {}),
     })),
     entries: raw.entries.map((e) => {
       if (e.kind === 'sound') return { ...e, volume: e.volume ?? DEFAULT_SOUND_VOLUME, loop: e.loop ?? true };
