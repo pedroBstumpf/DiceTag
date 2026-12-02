@@ -134,16 +134,18 @@ atualize aqui quando a regra mudar.
 - `TableEntry.token` (ficha): `blobId`, `size` (0.5–6 quadrados; `TOKEN_SIZES` vai até 6 para criaturas enormes), `vision { enabled, range (m) }`, `speed?`, `bars`, `tags`
   (`TokenTag.level` opcional, ex.: Exaustão 2). Cores de barras/etiquetas: paleta `TOKEN_COLORS` ou cor livre.
   Padrão (`defaultToken`): tamanho 3 (`DEFAULT_TOKEN_SIZE`; fichas que já existiam mantêm o seu), visão 18 m (ligada para personagem, desligada para NPC).
-- `Scene.tokens: TokenPlacement { id, entryId, x, y (centro), size?, vision?, bars?, tags? }`.
+- `Scene.tokens: TokenPlacement { id, entryId, x, y (centro), size?, vision?, bars?, tags?, locked?, flipX?, flipY?, rotation? }`.
+  A ordem da lista é a ordem de desenho (o último fica por cima).
 - **Personagem:** vinculado — tamanho, visão, barras e etiquetas vêm da ficha; alterar qualquer token altera a ficha e todos.
 - **NPC:** ao ser colocado, copia tamanho, **visão**, barras, etiquetas **e a ficha** para a própria colocação (cada goblin
   tem seu PV, sua visão, seus temas e seu inventário — ver "Ficha de NPC"). Ligar a visão de um goblin não liga a dos
   outros. Tokens antigos sem `vision` usam a do NPC até a primeira alteração. "Usar como padrão do NPC" grava a visão também.
 - Imagem e velocidade vêm **sempre da ficha** (inclusive para NPC).
 - **Ficha x token:** clicar na ficha no painel abre só a ficha. Colocar no mapa **só arrastando** a ficha
-  do painel. Duplo clique: personagem → janela "Token" (imagem, tamanho, visão, barras, etiquetas); NPC → ficha do
-  token, com o botão "Opções do token" (na janela "Token", "Usar como padrão do NPC" → `saveTokenAsDefault` grava no
-  token padrão — no bestiário, se for referência).
+  do painel. **Duplo clique** (`GameTablePage.openToken`): quem pode editar o token (`canEdit`, personagem ou NPC) abre a
+  janela "Token" (imagem, tamanho, visão, barras, etiquetas; "Abrir ficha" leva à ficha); quem não pode (jogador × NPC que
+  não controla) abre a ficha do token só se liberada. Na janela "Token", "Usar como padrão do NPC" → `saveTokenAsDefault`
+  grava no token padrão — no bestiário, se for referência.
 - Selecionar: clique seleciona, arrastar move com snap (Shift livre), alça redimensiona em passos de 0,5,
   Delete remove do mapa. **WASD/setas** com token selecionado: desliza na velocidade da ficha
   (`TokenSettings.speed`, padrão 2 quadrados/s, 0,5–12, editada na janela "Token"; vem sempre da ficha, inclusive no NPC; Shift ×2,5);
@@ -162,6 +164,28 @@ atualize aqui quando a regra mudar.
     mesmo deslocamento; comando `moveTokens`); **WASD** move o grupo na velocidade do principal e alinha ao soltar;
     **Delete** remove todos; Esc limpa. O principal é o que tem a alça e o que janela, ficha, "quem age" e PageUp/PageDown usam.
   - `movableSelection` = selecionados da camada em foco que a conta pode mover (`canEdit`), o principal primeiro.
+- **Menu de botão direito** (`TokenMenu`, `components/token-menu/`; a camada emite `tokenMenu`/`dropMenu` no
+  `contextmenu`, sempre com `preventDefault`, e o `MapStage` seleciona o token e passa o ponto do clique à página, que
+  abre o `mat-menu` numa âncora invisível ali). Token, para quem o edita: **Trazer para a frente / Enviar para trás**
+  (comando `setTokenOrder { placementId, index }`, índice final: fim/início de `scene.tokens`), **Travar posição /
+  Destravar** (`setTokenLock`), **Transformação** (espelhar na horizontal/vertical, girar 90°, redefinir:
+  `setTokenTransform { placementId, flipX, flipY, rotation }`, valores finais; giro em graus inteiros 0–359, neutros
+  ficam ausentes). Mestre na mesa online, também: **Atribuir a** (comando `assignEntry { entryId, userId | null }`:
+  personagem = `ownerUserId`, NPC = `controllerUserId` — vale para todos os tokens dele; lista `assignablePlayers` =
+  donos de personagem + jogadores na sala), **Mostrar ficha** e **Mostrar inventário** (aos jogadores, ver
+  `mesa-online.md`; "Loja aberta" liga o `inventoryPublic` do token do NPC). Item no chão (mestre): frente/trás
+  (`setDropOrder`). Jogador sem permissão não ganha menu (nem o do navegador). Os quatro comandos de ordem, trava e
+  transformação têm Ctrl+Z (`inverseOf`).
+- **Trava** (`locked`): o token não muda de posição — não começa arraste, sai do grupo arrastado e do WASD
+  (`session.movingSelection`, sem os travados; `movableSelection` continua valendo para Delete), `canMoveTokenTo` recusa,
+  e o comando `moveToken`/`moveTokens` o ignora; o servidor recusa mover token travado para todos, inclusive o mestre
+  (destrava antes). Tamanho, barras e giro continuam valendo. Cadeado no canto do token. Quem edita o token trava e
+  destrava (o jogador destrava mesmo se o mestre travou).
+- **Transformação** só na imagem (barras, etiquetas, cadeado e alças ficam retos; vale na isométrica, dentro do token
+  "em pé"). **Giro livre**: o token principal selecionado que a conta edita tem a **alça de girar** (canto superior
+  esquerdo, `rotate_right`); arrastar gira em volta do centro pelo ângulo do ponteiro no mapa, Shift encaixa de 15 em
+  15°; durante o arraste só a tela local muda (`MapStage.rotatePreview` → `TokensLayer.rotatePreview`) e, ao soltar, vai
+  um `setTokenTransform` (um Ctrl+Z).
 - **Copiar e colar** (`Ctrl+C` / `Ctrl+V`, só tokens que a conta edita — `canEdit`): `copyTokens` guarda na sessão cópias
   dos `TokenPlacement` selecionados como estavam (o principal primeiro); `MapStage.pasteTokens` cola o principal sob o mouse
   (fora do mapa: centro da área livre), alinhado à grade se visível, e os demais **na mesma formação**, na camada em foco e

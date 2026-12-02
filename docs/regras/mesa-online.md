@@ -102,8 +102,9 @@ atualize aqui quando a regra mudar.
     também recebem a configuração no estado (inofensiva).
   - **Mostrar uma janela na transmissão:** o mestre (mesa online) tem o botão `live_tv` na barra de título das janelas de
     ficha (personagem, NPC, token de NPC, guilda, NPC do bestiário), item (do mundo, da mesa, equipado, no chão),
-    documento, linha do tempo, mapa e raça (`SHOWCASE_TYPES`; projetado no espaço `[windowActions]` da
-    `FloatingWindow`). Clique = evento `{ kind: 'showcase', id, sheetId? }` (`sheetId` = a ficha da mesa que a janela
+    documento, linha do tempo, mapa e raça (`SHOW_TARGETS` em `game-table.ts`, que diz também quais vão "Para os
+    jogadores": o botão abre um menu com os destinos; projetado no espaço `[windowActions]` da `FloatingWindow`).
+    "Na transmissão" = evento `{ kind: 'showcase', id, sheetId? }` (`sheetId` = a ficha da mesa que a janela
     exibe, `showcaseSheetOf`); de novo, ou fechar a janela, ou "Parar de mostrar" no painel = `id: null`. O servidor
     (só aceita do mestre) guarda em `Room.showcase` (passageiro), reenvia o estado à visão do streamer com a ficha
     inteira (`withShowcase` em `projection.ts`: entrada completa; token de NPC numa cena fictícia `#vitrine` que vem
@@ -112,6 +113,21 @@ atualize aqui quando a regra mudar.
     corpo das janelas (`ng-template #windowBody` da `GameTablePage`, `content(id, trusted)`), `inert` e só leitura
     (`sheetAccess` libera a ficha mostrada, sem editar; a faixa "Somente leitura" some, `CharacterSheetView.onStream`;
     na transmissão a ficha tem todas as abas, e a projeção leva junto as ações dela).
+  - **Mostrar aos jogadores** (o mesmo mecanismo, outro destino; partes puras em `state/presentation.ts` + spec): o mestre
+    manda o evento `{ kind: 'present', id, active, sheetId?, part? }` (`part`: só `'sheet'` ou só `'inventory'`; sem parte
+    = a janela inteira) pelo item "Para os jogadores" do botão `live_tv` ou pelo menu de botão direito do token ("Mostrar
+    ficha", "Mostrar inventário", que também abrem a janela na tela do mestre). O servidor (só do mestre) guarda a lista
+    passageira em `Room.presented` (`updatePresented`: até `MAX_PRESENTED` = 8, a mais antiga sai; mesma janela = troca),
+    manda a lista inteira `{ kind: 'presented', items }` ao mestre e aos jogadores (não à visão do streamer), também a quem
+    entra depois (`sendShowcase`), e reprojeta o estado dos jogadores com `withPresented` (`projection.ts`): token de NPC
+    com as liberações da parte ligadas e a ficha cortada como numa liberação comum (fora da vista, na cena fictícia
+    `#vitrine`), NPC do painel e guilda com a entrada (só o inventário, se for a parte). A parte não mostrada nunca sai
+    (teste em `server/test/presentation.test.ts`). No cliente, `session.presented` guarda a lista; `sheetAccess` soma a
+    leitura da parte (`presentedAccess` em `permissions.ts`, nunca edição); a guilda abre para quem não é membro enquanto
+    mostrada (só leitura pelo `canEditGuild`). O jogador recebe a janela aberta na tela dele (efeito na `GameTablePage`,
+    que espera a ficha chegar no estado; fechar não reabre) e ela fecha quando o mestre para — salvo se ele mesmo já a
+    tinha aberto. Fechar a janela no mestre para de mostrar nos dois destinos. Hoje só fichas vão aos jogadores; itens do
+    mundo, documentos e mapas dependem de o servidor entregar conteúdo do mundo ao jogador (rota da Lore).
   - **Ao vivo, como na tela do mestre:** a aba do mestre e a visão do streamer ficam no mesmo navegador, então o
     `ShowcaseMirror` (`services/showcase-mirror.service.ts`, nos `providers` da página, canal
     `BroadcastChannel('zehenia-vitrine:<mesa>')` aberto em `openOnline`) leva na hora o que não passa pelo servidor: a

@@ -22,7 +22,7 @@ organizar toda a atmosfera de uma campanha.
 | **Mesa de jogo** (mapa em camadas, 4 barras escondíveis, janelas flutuantes) | Pronto |
 | **Vista isométrica** por cena + **camadas do mapa** (até 5, "ar" para voo) + **pastas de cenas** | Pronto |
 | Sons: **mixer** com faixas simultâneas, volume/repetição por faixa e volume mestre | Pronto |
-| **Tokens** (imagem, tamanho, visão, barras e etiquetas com cor/nível; vínculo personagem/NPC; WASD com velocidade configurável) | Pronto |
+| **Tokens** (imagem, tamanho, visão, barras e etiquetas com cor/nível; vínculo personagem/NPC; WASD com velocidade configurável; menu de botão direito: frente/trás, trava, espelhar e giro livre pela alça; mestre: atribuir, mostrar ficha/inventário aos jogadores) | Pronto |
 | **Névoa de guerra + paredes + portas** (visão por ray casting, por papel, memória de áreas exploradas) | Pronto |
 | **Pincel** (desenho livre, borracha) e **anotações** no mapa | Pronto |
 | **Desfazer/refazer** (Ctrl+Z / Ctrl+Y) das ações do mapa, como comandos (valem na mesa online) | Pronto |
@@ -42,6 +42,7 @@ organizar toda a atmosfera de uma campanha.
 | **Mesa online robusta**: comandos com o valor final, ficha por campo, memória da névoa marcada pelo servidor | Pronto |
 | **Voz na mesa online** (pelo servidor, sem serviço externo: microfone, anel de quem fala, silenciar para mim) | Pronto; câmera pendente |
 | **Modo Streamer** (aba "só olhar" com a visão dos jogadores, câmera automática, cartão de rolagem, painel do mestre) | Pronto; sem as câmeras dos jogadores |
+| **Mostrar aos jogadores** (o mestre abre uma ficha ou só o inventário na tela de todos, em só leitura) | Pronto para fichas da mesa; itens do mundo, documentos e mapas ainda não |
 | **Qualidade**: OnPush em todos os componentes, camadas verificadas no build, CI no GitHub (Windows) | Pronto |
 | Front-end usando o servidor em tudo (contas e mesas locais substituídas) | Não iniciado: as duas coisas convivem. **Decidido: o modo local sai** (SPEC §6) |
 
