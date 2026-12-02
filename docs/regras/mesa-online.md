@@ -1,0 +1,177 @@
+# Mesa online (servidor): sala, voz, Modo Streamer
+
+Regras detalhadas, tiradas do `CLAUDE.md` (que tem o índice). Leia quando a tarefa tocar neste assunto e
+atualize aqui quando a regra mudar.
+
+## Mesa online (servidor) — `OnlineTables`, rota `mesa-online/:id`
+- **Conta** (`ServerAccountService`, `core/`): a do dono ou a do convidado, com sessão por cookie HttpOnly (o token nunca
+  chega ao JavaScript). As rotas esperam `ensureChecked()`.
+  `ServerApiService` chama `/api` com URLs relativas (proxy do `ng serve`); erros do servidor viram `ServerError` em
+  PT-BR e servidor desligado vira o aviso `SERVER_OFFLINE`.
+- **Minhas mesas → "Mesas online"** (`features/tables/online-tables`): menu da conta (Baixar meus dados, Excluir a conta,
+  Sair), criar mesa pelo nome (dono) e, por mesa, o papel da conta, "Gerar convite" (link de uso único, mostrado uma vez),
+  "Jogadores" (nome + id, link de retorno, tirar da mesa), "Excluir mesa" ou "Sair da mesa" e "Abrir mesa online". O convidado
+  só vê as mesas dele; as mesas locais são do dono, em "Neste navegador".
+- **A mesa online é a mesma `GameTablePage`** (input `online` = dado da rota): busca a mesa (`OnlineTablesService.get`,
+  com o motivo na tela se não abrir) e chama `session.connect(id)`. A conexão é a `TableRoom`
+  (`services/table-room.ts`: WebSocket, `seq`, reconexão até 5 vezes; fechamentos 4401/4403/4404 são definitivos).
+- **Na sessão** (`TableSessionService`): com sala, `dispatch` aplica pela reconciliação pura de `state/sync.ts`
+  (confirmado + pendentes = tela; `ack` confirma com o payload final, `nack` desfaz e avisa, `cmd` de outra pessoa entra
+  no confirmado, `state` do jogador substitui) e envia; `flush` não grava nada (o estado online nunca vai para o
+  IndexedDB). **Rajadas** (`burstKey`: mover tokens, memória da névoa e controles de volume) vão agrupadas a cada `BURST_MS` = 100 ms, só com
+  o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. **Digitação na ficha**
+  (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, sem barras) também é rajada, por ficha e
+  campos, mas vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
+  sem parar (`scheduleTyping`). Quem digita vê na hora; os outros, ao parar (não há mais "ver o outro digitando").
+  Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. Por isso, na tela
+  de quem assiste, o token **desliza** entre as posições recebidas (`TokensLayer.glide`: transição de 100 ms em
+  `left/top`, igual a `BURST_MS`); os tokens que a própria tela está movendo (`pendingMoveIds` em `state/sync.ts` →
+  `session.localMoves`, atualizado junto com o estado) não deslizam. A névoa faz o mesmo: na mesa online
+  (`FogLayer.smooth`), cada quadro novo se mistura ao anterior em 100 ms (`utils/fog-fade.ts` + spec; composição
+  `lighter` = mistura exata, sem piscar); quadros a menos de 50 ms um do outro (arrasto desta tela) trocam na hora.
+- **Papel da conta:** `welcome.you.role`; `setRole` não faz nada online e a barra de ações mostra só o rótulo. A conta
+  usada nas regras (`viewer`, chat, dono de personagem/item/efeito) é `me` = a do servidor.
+- **Quem está na mesa:** mensagem `presence { people }` (conta, nome, papel; uma linha por conta, mestre primeiro e
+  depois por nome: `presenceOf` em `server/src/realtime/presence.ts` + teste), enviada a todos por `Room.broadcastPresence`
+  quando alguém entra ou sai (o `RealtimeHub.presence` do Painel do Mestre conta pela mesma função). Na sessão,
+  `session.presence` (a lista do servidor) e `session.people` (o que os cards mostram: **sempre com você**, mesmo
+  sozinho; até a lista chegar, só você; na mesa local, só você, com o papel da barra de ações).
+  Na tela, `OnlinePlayers` (`components/online-players`):
+  cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
+  escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7, ainda pendentes).
+- **Voz na mesa** (`VoiceService`, nos `providers` da `GameTablePage`; desenho em
+  `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`): vai **pelo servidor**, sem STUN/TURN nem ligação
+  direta entre navegadores (decisão do dono: ninguém vê o IP de ninguém, sem serviço externo).
+  - **Falar:** botão do microfone ao lado da contagem dos `OnlinePlayers` (sempre à mão, mesmo com a lista recolhida),
+    **desligado ao entrar**. `getUserMedia` (eco, ruído e ganho automáticos) → worklet `voice-capture`
+    (`public/voice-worklet.js`: JS puro, servido como arquivo por causa da CSP) em quadros de 20 ms → `AudioEncoder`
+    Opus 24 kbps com DTX → quadro binário `[1][seq u16][opus]` (`utils/voice-frame.ts`) → `session.sendVoice` →
+    `TableRoom.sendVoice` (descarta com a fila de envio acima de 32 KB). Ligar/desligar manda `{ t: 'mic', on }`
+    (`session.setMic`, reenviado ao reconectar). Desligar para a trilha (o indicador do navegador apaga); sair da mesa
+    ou cair de vez também desliga.
+  - **Servidor:** o WebSocket aceita binário **só** nesse formato (`parseClientFrame`; outro binário = mensagem
+    inválida), num balde próprio (`Client.voice`, 60/s, rajada 120, fora do balde geral de 20/s), e repassa só com
+    `mic` ligado, às conexões da sala de **outras contas**, como `[1][voiceId u16][seq u16][opus]`
+    (`Room.relayVoice`; `voiceId` dado pela sala, `nextVoiceId`). Destinatário com a fila acima de 64 KB perde o quadro.
+    Não lê, não grava, não registra. `voices { speakers: [{ voiceId, userId }] }` vai a todos quando alguém liga,
+    desliga ou sai falando, e a quem entra.
+  - **Ouvir:** `TableRoom` (`binaryType = 'arraybuffer'`) → `session.onVoiceFrame` → um `AudioDecoder` por `voiceId` →
+    worklet `voice-playback` (reserva de 100 ms, fila de no máximo 400 ms, mistura, ganho por voz, níveis) → volume das
+    vozes → saída. Contexto bloqueado pelo navegador: `voice.blocked` avisa e o primeiro clique libera (como o mixer).
+  - **Na tela:** anel dourado em quem fala (`voice.speaking`, por conta, histerese de `utils/voice.ts`, atributo
+    `data-speaking` no card, usado pelo e2e); ícone do microfone em quem fala, que **silencia só para mim**
+    (`mutedForMe`, só na sessão); menu com o volume das vozes (`dicetag.voiceVolume`) e o microfone
+    (`dicetag.voiceDevice`). Navegador sem WebCodecs de áudio ou fora de https/localhost: botão desligado com o motivo
+    (`voiceUnsupportedReason`). Erro ao ligar (bloqueado, ocupado, ausente): aviso em português (`micErrorText`).
+  - **Cabeçalho:** o servidor envia `Permissions-Policy` (`PERMISSIONS_POLICY` em `routes/frontend.ts`): microfone só
+    desta origem; câmera, localização e captura de tela proibidas (liberar a câmera quando o vídeo vier).
+  - **Limites:** voz e mensagens grandes dividem a conexão (um estado grande pode dar um soluço); o cancelamento de eco
+    não pega todo som tocado pela página (fone de ouvido é o recomendado); o upload do dono carrega todas as vozes
+    (~24 kbps por pessoa falando).
+- **Modo Streamer** (desenho em `docs/superpowers/specs/2026-12-01-modo-streamer-design.md`): uma terceira visão, para
+  transmitir. É **outra aba no navegador do mestre** (decisão do dono), capturada como janela pelo OBS.
+  - **Abrir:** botão `live_tv` na barra de cenas (mestre, mesa online) → janela `streamer` (`StreamerPanel`) → "Abrir a
+    visão do streamer" = `/mesa-online/:id/transmissao` numa aba nova (`ownerGuard`; input `streamer` da `GameTablePage`).
+  - **Servidor:** o WebSocket aceita `?view=streamer` só do mestre da mesa (senão 403). A conexão (`Client.streamer`)
+    olha como um **jogador sem personagem** (`viewerOf` → `{ role: 'player', userId: STREAMER_VIEWER_ID }`): toda
+    decisão de projeção e envio da sala usa `viewerOf(c)`, nunca `c.role` (que continua o da conta, para a conferência
+    periódica). Só pode mandar `sync` (o resto = erro `readonly`, e o `TableRoom` nem envia); fica fora da `presence`
+    (`presenceOf`), não recebe voz nem "digitando". `welcome.you` = `{ role: 'player', streamer: true }`.
+  - **Na aba:** o mapa (sem ponteiro), as Barras de Desafio e o `StreamerOverlay`, com duas colunas
+    (`STREAMER_COLUMNS`, também os `insets` do mapa, que enquadra e centraliza só no meio): à **esquerda**, os cards de
+    quem está na mesa (`session.presence`, o mestre no topo), cada um com o quadrado onde ficará a câmera (por enquanto
+    a inicial e `videocam_off`) e o microfone ligado; à **direita**, os cartões de rolagem (`RollCard` grande) e as
+    legendas dos outros acontecimentos, o mais novo em cima (até `MAX_FEED` = 3), que aparecem na hora (não esperam a
+    câmera) e somem depois de `holdSeconds` + 4 s. Sem barras, janelas, atalhos nem avisos (eles apareceriam na
+    transmissão; só a situação da conexão, no centro do topo, quando não está online).
+    **Muda:** `session.spectator` desliga o mixer e a voz (o áudio da transmissão sai da aba do mestre). O mundo é lido
+    com `canEdit: false` (nunca grava).
+  - **Acontecimentos** (`streamerFocuses`, puro, comparando cada estado com o retrato anterior; primeiro estado ou outra
+    cena = nada): rolagem nova (`ChatMessage.sheetId`, gravado pelo servidor em `rolls.ts`, leva ao token de quem rolou
+    — `tokenOfSheet`; rolagem sem ficha, como a rápida do mestre sem token, não move a câmera), **token que andou**
+    (os que andaram no mesmo estado viram um acontecimento só, no centro deles, com a chave `follow`), item novo no chão
+    da cena, personagem que passou a `isDown`; **efeito** e **ping** pelos eventos da sala (`session.remoteFx`,
+    `session.remotePing`). Fila de até 4 (`MAX_QUEUE`), um de cada vez: a câmera desliza e dá zoom
+    (`MapStage.focusOn`, ~10 quadrados na menor direção), segura `holdSeconds` e volta à base. O mesmo grupo andando
+    de novo **é seguido** (a câmera acompanha e o tempo recomeça), sem entrar na fila.
+  - **Configuração** (`TableState.streamer`, comando `setStreamer { settings }`, valor final, só o mestre; padrões em
+    `STREAMER_DEFAULTS`/`normalizeStreamer`): câmera `auto` (base = vista mandada pelo mestre ou o mapa inteiro),
+    `follow` (base = o token `followTokenId`, acompanhando quando ele anda) ou `fixed` (não se move; cartões aparecem);
+    quais acontecimentos movem a câmera (`rolls`, `moves`, `drops`, `down`, `fx`, `pings`; mesas com a configuração
+    antiga ganham os novos ligados); mostrar os cartões de rolagem; tempo de 2 a 15 s (padrão 5). Os jogadores
+    também recebem a configuração no estado (inofensiva).
+  - **Mostrar uma janela na transmissão:** o mestre (mesa online) tem o botão `live_tv` na barra de título das janelas de
+    ficha (personagem, NPC, token de NPC, guilda, NPC do bestiário), item (do mundo, da mesa, equipado, no chão),
+    documento, linha do tempo, mapa e raça (`SHOWCASE_TYPES`; projetado no espaço `[windowActions]` da
+    `FloatingWindow`). Clique = evento `{ kind: 'showcase', id, sheetId? }` (`sheetId` = a ficha da mesa que a janela
+    exibe, `showcaseSheetOf`); de novo, ou fechar a janela, ou "Parar de mostrar" no painel = `id: null`. O servidor
+    (só aceita do mestre) guarda em `Room.showcase` (passageiro), reenvia o estado à visão do streamer com a ficha
+    inteira (`withShowcase` em `projection.ts`: entrada completa; token de NPC numa cena fictícia `#vitrine` que vem
+    antes das outras e nunca é a aberta) e avisa as conexões do mestre (o botão acende: `session.showcase`) e do
+    streamer, inclusive a quem entra depois. A visão do streamer mostra a janela no meio, entre as colunas, com o mesmo
+    corpo das janelas (`ng-template #windowBody` da `GameTablePage`, `content(id, trusted)`), `inert` e só leitura
+    (`sheetAccess` libera a ficha mostrada, sem editar; a faixa "Somente leitura" some, `CharacterSheetView.onStream`;
+    na transmissão a ficha tem todas as abas, e a projeção leva junto as ações dela).
+  - **Ao vivo, como na tela do mestre:** a aba do mestre e a visão do streamer ficam no mesmo navegador, então o
+    `ShowcaseMirror` (`services/showcase-mirror.service.ts`, nos `providers` da página, canal
+    `BroadcastChannel('zehenia-vitrine:<mesa>')` aberto em `openOnline`) leva na hora o que não passa pelo servidor: a
+    **rolagem** de cada área da janela (diretiva `appScrollMirror`, `directives/scroll-mirror.directive.ts`: áreas
+    pelas classes `overflow-*-auto/scroll`, em ordem, e a posição como fração, porque as janelas têm tamanhos
+    diferentes), a **aba** das fichas (`publishTab` em `selectTab`; na transmissão, `tab` segue o espelho) e o **item do
+    mundo** mostrado a cada alteração (`WorldbuildService.mirrorItem`, só no mundo de leitura). A aba do mestre guarda
+    a última rolagem e aba de cada janela e manda ao passar a mostrá-la. As fichas da mesa vão pelo servidor: a
+    digitação na ficha mostrada sai na rajada de 100 ms, sem esperar a pausa (`typingOnStream`). O `RichTextEditor` só
+    leitura acompanha o `content` novo (documentos e anotações; `SheetNotes` passa `editable` pela permissão da ficha).
+  - **Vista do mestre:** "Mostrar ao streamer o que estou vendo" = evento `{ kind: 'streamerView', sceneId, view }`
+    (`MapStage.currentView`: centro no mundo e zoom; `null` = "Voltar à vista geral"); o servidor só aceita do mestre e
+    só entrega às conexões streamer. A aba mostra com `MapStage.showView` e guarda como base da câmera automática.
+  - **Limites:** a visão do streamer recebe o mundo pela rota da Lore com a conta do mestre (tudo do mundo, para desenhar
+    os tokens; nada disso aparece na tela); a vista mandada usa o mesmo zoom, então telas de tamanhos diferentes mostram
+    áreas diferentes; câmeras dos jogadores esperam a parte de vídeo do item 7 (os quadrados já estão no lugar); a aba
+    não toca as vozes, então os cards não mostram quem está falando, só o microfone ligado.
+  - **e2e:** a seção "Modo Streamer" abre a aba no mesmo contexto do mestre (`Page.open(cdp, gm.context)`), confere as
+    colunas, a câmera indo até um ping e o cartão de rolagem, e fecha a janela (`Page.close`) e espera o limite de
+    requisições (`calm`): a aba carrega o app inteiro pelo mesmo IP.
+- **Aviso "digitando" / "editando esta ficha":** evento passageiro da sala `{ kind: 'typing', sheetId?, done? }` (sem
+  `sheetId` = chat; `done` = mandou a mensagem). `session.notifyTyping(sheetId?)` envia no máximo a cada
+  `TYPING_NOTICE_MS` = 2 s por lugar (chat: `(input)` do campo; ficha: todo `updateSheet`/`updateStatus`); quem recebe
+  mostra por `TYPING_SHOW_MS` = 4 s, renovado a cada aviso (`markTyping`). Regras e texto em `utils/typing.ts` + spec
+  ("Ana e Bruno estão digitando…"). O servidor (`Room.broadcastTyping`) nunca devolve à mesma conta e, na ficha, só
+  repassa se quem avisa a edita e a quem pode abri-la (`sheetEditNoticeVisible` em `state/permissions.ts` + spec): o NPC
+  secreto do mestre não vaza. Na tela: linha fixa acima do campo do chat (`session.chatTypists`) e, na ficha, a ponta
+  direita da barra de abas (`SheetStore.editorsOf`, vazio fora da mesa online). Não é gravado.
+- **Rolagens no servidor:** `useAction` devolve `RollSent` e `quickRoll` devolve `null`; o resultado chega no chat e em
+  `session.serverRoll` (aviso da página). O servidor soma temas e itens equipados (`equippedTagLevels`), gasta a Mana e
+  treina os estudos (`realtime/rolls.ts`). O "Rolar" envia o que foi escolhido (`RollConfig` com os ids); só o modificador
+  digitado e as etiquetas de status vão como número (são livres também na mesa local).
+- **Névoa do jogador:** usa os polígonos `vision` do servidor (`serverVision`), que não envia as paredes.
+- **Memória da névoa no servidor:** a sala (`Room.explore`, agrupado em 200 ms depois de cada mudança) soma à memória
+  da cena aberta o que os jogadores enxergam na camada deles, com as posições oficiais (`nextExplored` em
+  `utils/fog-memory.ts`, a mesma função da mesa local), e grava por um `setExplored` do "servidor". Funciona com o
+  mestre em outra cena ou com a aba dele em segundo plano. O servidor não lê a imagem do mapa: o mestre informa o
+  tamanho ao abrir a cena (`Scene.mapSize`, comando `setMapSize`, só do mestre). Na mesa local, quem marca é o navegador.
+- **Barra superior:** situação da conexão (Online, Reconectando…, Desconectado com o motivo na dica).
+- **Arquivos** (`FileStore`, SPEC §2): `SheetStore.files` é a `LocalFileStore` (IndexedDB) e o `connect` troca por
+  uma `ServerFileStore` da mesa (mapas, camadas, tokens/fichas, sons, itens da mesa, imagens personalizadas do
+  inventário vão para `/api/files`; o servidor confere tipo, cotas e quem baixa). Gravar arquivo = `uploadFile`
+  (null + aviso `uploadFailed` se o servidor recusar; nada muda). Ler = `session.getBlob` / `BlobUrlService`: primeiro
+  o navegador (mesas antigas), depois o servidor. Nunca gravar `blob:` direto no `StorageService`.
+  **`ServerFileStore.put` é o único caminho de envio:** imagens saem dali sem metadados (`withoutImageMetadata`), com a
+  orientação da foto preservada.
+- **Mundo da mesa online** (`WorldbuildService.openOnline`/`closeOnline`): as mesmas telas, com os itens vindos do
+  servidor. O dono (mestre) lê e grava o mundo (`/worlds/:id/items`, um item por vez, agrupado em 1 s, com nova tentativa
+  se a conexão falhar). O jogador lê `/tables/:id/lore` (`projectLore`: pastas reveladas + o mínimo do que a mesa mostra a
+  ele, fora da árvore: NPCs à vista, Raças e o cartão dos itens que aparecem para ele) e busca de novo com a mensagem
+  `world` ou quando `loreNeeds` muda. Quem controla um NPC do bestiário grava por `PATCH /tables/:id/npcs/:itemId`.
+  Minhas mesas → menu da mesa: "Preparar o mundo da mesa" (`/worldbuild?servidor=<id>`) e "Enviar … deste navegador"
+  (`WorldImportService`; o mundo local não muda).
+- **Pings e efeitos** (`TableRoom.sendEvent`, mensagem `event`): repassados sem gravar; o efeito leva a semente, então
+  todas as máquinas desenham o mesmo. A névoa vale (`eventVisibleTo`).
+- **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor; avançar ou
+  voltar = `setSoundPlaying` com `offset`, ver "Sons (mixer)"). O mixer
+  online segue essa lista em todas as máquinas e entra no ponto certo da faixa (`trackOffset`, `utils/sound.ts`). O jogador
+  recebe só o som que está tocando, sem o nome. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
+  primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).
+- **Fichas dos outros:** com `Viewer.shared` (mesa online), o personagem de outro jogador abre em só leitura.
+- **Limites:** a ficha é gravada por campo, mas cada campo vai inteiro (duas pessoas mexendo no inventário ao mesmo
+  tempo: vale a última lista); depois de 5 tentativas de reconexão (cerca de 30 s), é preciso recarregar a página.
