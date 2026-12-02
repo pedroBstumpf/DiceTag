@@ -66,6 +66,8 @@ No servidor do front **e** na API: CSP com `default-src 'self'`, nonce para scri
 - Lockfile commitado; CI com `npm ci`.
 - Atualizações via **Dependabot/Renovate** em PRs pequenos e agrupados.
 - `npm audit --audit-level=high` (ou osv-scanner) DEVE rodar no CI e bloquear.
+  No front-end, `npm run audit` (`scripts/audit.mjs`) aplica essa regra e aceita só avisos **sem correção possível**,
+  listados um a um (GHSA) com o motivo e a data de revisão; vencida a data, o aviso volta a bloquear.
 - Avaliar dependência nova (manutenção, licença, tamanho, scripts de instalação) e registrar no PR.
 - Considerar `--ignore-scripts` e *minimum release age*.
 - **SBOM** (CycloneDX) por release; licenças verificadas automaticamente.
