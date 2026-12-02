@@ -42,6 +42,7 @@ export interface DropPointerDown {
         [matTooltip]="row.name"
         matTooltipPosition="above"
         (pointerdown)="onDown($event, d, 'move')"
+        (contextmenu)="onMenu($event, d)"
       >
         <!-- Losango com a imagem do item (ou o ícone), borda na cor escolhida -->
         <div
@@ -112,6 +113,14 @@ export class DropsLayer {
   readonly upright = input('');
 
   readonly dropDown = output<DropPointerDown>();
+  /** Botão direito num item (abre o menu de contexto; o do navegador nunca aparece sobre ele). */
+  readonly dropMenu = output<{ event: MouseEvent; drop: DroppedItem }>();
+
+  onMenu(event: MouseEvent, drop: DroppedItem): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.dropMenu.emit({ event, drop });
+  }
 
   readonly quantityOf = quantityOf;
   readonly defaultColor = DROP_COLOR;

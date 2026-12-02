@@ -116,6 +116,7 @@
           [selectedId]="session.selectedDropId()"
           [upright]="upright()"
           (dropDown)="onDropDown($event)"
+          (dropMenu)="onDropMenu($event)"
         />
 
         <!-- 5. Névoa de guerra -->
@@ -142,7 +143,9 @@
           [upright]="upright()"
           [glide]="session.online() !== null"
           [localMoves]="session.localMoves()"
+          [rotatePreview]="rotatePreview()"
           (tokenDown)="onTokenDown($event)"
+          (tokenMenu)="onTokenMenu($event)"
         />
 
         <!-- 7. Portas (sempre visíveis; o jogador só vê as que algum token enxerga) -->

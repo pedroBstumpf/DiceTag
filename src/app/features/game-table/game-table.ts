@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -32,6 +33,7 @@ import { itemSources } from './components/sheet-inventory/sheet-inventory';
 import { inventoryRow } from './utils/inventory';
 import { TableItemWindow } from './components/table-item-window/table-item-window';
 import { MapStage } from './components/map-stage/map-stage';
+import { MapMenuTarget, PresentRequest, TokenMenu } from './components/token-menu/token-menu';
 import { SceneBar } from './components/scene-bar/scene-bar';
 import { SidePanel, sidePanelTabsFor } from './components/side-panel/side-panel';
 import { ImmersiveRails } from './components/immersive-rails/immersive-rails';
@@ -67,20 +69,31 @@ const TOKEN_WINDOW = 'token:';
 const STREAMER_WINDOW = 'streamer';
 /** Id da janela da lista de Habilidades da mesa. */
 export const SKILLS_WINDOW = 'skills';
-/** Janelas que o mestre pode mostrar na transmissão: fichas, itens, documentos, mapas… (não configurações). */
-const SHOWCASE_TYPES: ReadonlySet<WindowContent['type']> = new Set([
-  'sheet',
-  'guild',
-  'npc',
-  'item',
-  'document',
-  'timeline',
-  'image',
-  'race',
-  'table-item',
-  'drop',
-  'equipped',
-]);
+/** Para onde o mestre pode mandar uma janela: a transmissão (Modo Streamer) ou a tela dos jogadores. */
+type ShowTarget = 'stream' | 'players';
+const STREAM_ONLY: readonly ShowTarget[] = ['stream'];
+const STREAM_AND_PLAYERS: readonly ShowTarget[] = ['stream', 'players'];
+/**
+ * O que cada tipo de janela pode mostrar (não configurações). Aos jogadores, por enquanto, só as
+ * fichas da mesa (o servidor entrega a ficha a eles); itens, documentos e mapas entram aqui depois.
+ */
+const SHOW_TARGETS: Partial<Record<WindowContent['type'], readonly ShowTarget[]>> = {
+  sheet: STREAM_AND_PLAYERS,
+  guild: STREAM_AND_PLAYERS,
+  npc: STREAM_ONLY,
+  item: STREAM_ONLY,
+  document: STREAM_ONLY,
+  timeline: STREAM_ONLY,
+  image: STREAM_ONLY,
+  race: STREAM_ONLY,
+  'table-item': STREAM_ONLY,
+  drop: STREAM_ONLY,
+  equipped: STREAM_ONLY,
+};
+/** Janelas que podem ir à transmissão (a visão do streamer só exibe estas). */
+const SHOWCASE_TYPES: ReadonlySet<WindowContent['type']> = new Set(
+  (Object.keys(SHOW_TARGETS) as WindowContent['type'][]).filter((type) => SHOW_TARGETS[type]?.includes('stream')),
+);
 
 /** Tamanho inicial das janelas por tipo de conteúdo. */
 const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: number }> = {
@@ -133,9 +146,11 @@ const PEEK_SIDE_SPACE = 360;
     RouterLink,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
     MatTooltipModule,
     FloatingWindow,
     MapStage,
+    TokenMenu,
     SceneBar,
     ToolBar,
     SidePanel,
@@ -211,6 +226,10 @@ export class GameTablePage {
   /** Colunas da visão do streamer (a janela mostrada fica entre elas). */
   readonly streamerColumns = STREAMER_COLUMNS;
 
+  /** Jogador: janelas mostradas pelo mestre já tratadas e as que este aviso abriu (controle interno). */
+  private readonly presentedHere = new Set<string>();
+  private readonly openedByPresent = new Set<string>();
+
   /** Mesa online aberta (dados vindos do servidor) e o erro, se não abriu. */
   private readonly onlineTable = signal<OnlineTable | null>(null);
   private readonly onlineChecked = signal(false);
@@ -253,6 +272,28 @@ export class GameTablePage {
   readonly peekTab = computed(() => sidePanelTabsFor(this.session.role()).find((t) => t.id === this.session.peek().side) ?? null);
 
   constructor() {
+    // Mostrar aos jogadores: a janela que o mestre mostra abre na tela do jogador (uma vez: fechar
+    // não a reabre) e fecha quando o mestre para. Tenta de novo quando a ficha chega no estado,
+    // que pode vir depois do aviso (`content` lido aqui é rastreado).
+    effect(() => {
+      if (this.isGm() || this.streamer()) return;
+      const ids = new Set(this.session.presented().map((p) => p.id));
+      for (const id of [...this.presentedHere]) {
+        if (ids.has(id)) continue;
+        this.presentedHere.delete(id);
+        if (this.openedByPresent.delete(id)) untracked(() => this.windows.close(id));
+      }
+      for (const id of ids) {
+        if (this.presentedHere.has(id) || !this.content(id)) continue;
+        this.presentedHere.add(id);
+        untracked(() => {
+          // Já aberta pelo próprio jogador: só traz para a frente (e não fecha quando o mestre parar)
+          if (!this.windows.windows().some((w) => w.id === id)) this.openedByPresent.add(id);
+          this.open(id);
+        });
+      }
+    });
+
     // Lembrete das Habilidades (Automação usada): some sozinho depois de SKILL_REMINDER_MS
     effect((onCleanup) => {
       const reminder = this.session.skillReminder();
@@ -401,9 +442,9 @@ export class GameTablePage {
       return { title: `${token.name} (token)`, icon: 'smart_toy', color: TABLE_ENTRY_META.npc.color, type: 'sheet' };
     }
     const entry = this.session.entryById().get(id);
-    // Guilda: só os membros e o mestre abrem
+    // Guilda: só os membros e o mestre abrem (e todos, em só leitura, enquanto o mestre a mostra)
     if (entry?.kind === 'guild') {
-      if (!(trusted || this.session.canEditGuild(entry.id))) return null;
+      if (!(trusted || this.session.canEditGuild(entry.id) || this.session.presentedOf(entry.id))) return null;
       const meta = TABLE_ENTRY_META.guild;
       return { title: entry.name, icon: meta.icon, color: meta.color, type: 'guild' };
     }
@@ -442,17 +483,64 @@ export class GameTablePage {
     this.windows.open(id, { width: el?.clientWidth ?? 1200, height: el?.clientHeight ?? 800 }, WINDOW_SIZES[type]);
   }
 
-  /** Fecha a janela; se ela estava na transmissão, para de mostrar. */
+  /** Fecha a janela; se ela estava na transmissão ou na tela dos jogadores, para de mostrar. */
   closeWindow(id: string): void {
     this.windows.close(id);
     if (this.session.showcase()?.id === id) this.session.setShowcase(null);
+    if (this.isGm() && this.session.presentedOf(id)) this.session.setPresented(id, false);
   }
 
   // --- Modo Streamer: mostrar uma janela na transmissão ----------------------------------
 
-  /** O mestre pode mostrar na transmissão janelas deste tipo (fichas e itens, não configurações). */
+  /** O mestre pode mostrar janelas deste tipo (na transmissão e/ou aos jogadores; não configurações). */
   canShowcase(type: WindowContent['type']): boolean {
-    return this.online() && this.isGm() && !this.streamer() && SHOWCASE_TYPES.has(type);
+    return this.online() && this.isGm() && !this.streamer() && !!SHOW_TARGETS[type]?.length;
+  }
+
+  /** O tipo de janela pode ir à tela dos jogadores. */
+  canPresent(type: WindowContent['type']): boolean {
+    return !!SHOW_TARGETS[type]?.includes('players');
+  }
+
+  /** A janela está sendo mostrada aos jogadores agora. */
+  isPresented(id: string): boolean {
+    return !!this.session.presentedOf(id);
+  }
+
+  /** A janela está no ar em algum destino (o botão da barra de título acende). */
+  isShown(id: string): boolean {
+    return this.isShowcased(id) || this.isPresented(id);
+  }
+
+  /** Mostra a janela inteira aos jogadores (ou para, se já estava). */
+  togglePresented(id: string): void {
+    this.session.setPresented(id, !this.isPresented(id), this.showcaseSheetOf(id));
+  }
+
+  /**
+   * Menu do token: mostra aos jogadores a ficha ou só o inventário (ou para, se já mostrava essa
+   * parte). Abre a janela também na tela do mestre, para ele ver o que está mostrando.
+   */
+  presentSheet({ sheetId, part }: PresentRequest): void {
+    if (this.session.presentedOf(sheetId)?.part === part) {
+      this.session.setPresented(sheetId, false);
+      return;
+    }
+    this.open(sheetId);
+    this.session.setPresented(sheetId, true, sheetId, part);
+  }
+
+  // --- Menu de botão direito do mapa ------------------------------------------------------
+
+  /** Token ou item no chão que recebeu o botão direito (null = menu fechado). */
+  readonly menuTarget = signal<MapMenuTarget | null>(null);
+
+  onTokenMenu({ placementId, x, y }: { placementId: string; x: number; y: number }): void {
+    this.menuTarget.set({ kind: 'token', placementId, x, y });
+  }
+
+  onDropMenu({ dropId, x, y }: { dropId: string; x: number; y: number }): void {
+    this.menuTarget.set({ kind: 'drop', dropId, x, y });
   }
 
   /** A janela está sendo mostrada na transmissão agora. */
@@ -482,17 +570,19 @@ export class GameTablePage {
   });
 
   /**
-   * Duplo clique num token: personagem abre a janela "Token"; NPC abre a ficha própria
-   * daquele token (status, inventário e temas individuais) — para o jogador, só se ele
-   * controla o NPC ou o mestre deixou a ficha/inventário públicos.
+   * Duplo clique num token: quem pode editá-lo abre a janela "Token" (opções; a ficha abre por lá
+   * ou pelo painel lateral). Quem não pode (jogador × NPC que não controla) abre a ficha própria do
+   * token, se o mestre deixou a ficha ou o inventário públicos.
    */
   openToken(placementId: string): void {
     const entry = this.session.resolvedTokenById(placementId)?.entry;
-    if (entry?.kind === 'npc') {
-      if (this.session.canOpenSheet(NPC_TOKEN_SHEET + placementId)) this.open(NPC_TOKEN_SHEET + placementId);
+    if (!entry) return;
+    if (this.session.canEdit(entry)) {
+      this.open(TOKEN_WINDOW + placementId);
       return;
     }
-    this.open(TOKEN_WINDOW + placementId);
+    const sheetId = entry.kind === 'npc' ? NPC_TOKEN_SHEET + placementId : entry.id;
+    if (this.session.canOpenSheet(sheetId)) this.open(sheetId);
   }
 
   /** Clique num item no chão: abre o cartão dele (com "Pegar"). */

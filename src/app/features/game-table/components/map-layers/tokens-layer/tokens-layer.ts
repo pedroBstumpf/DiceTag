@@ -1,18 +1,32 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TokenBar, isDown } from '../../../../../core/models/table-session.model';
 import { readableTextOn } from '../../../../../shared/utils/color';
 import { BlobUrlService } from '../../../../../shared/services/blob-url.service';
 import { ResolvedToken } from '../../../services/table-session.service';
+import { isTokenLocked, transformOf } from '../../../state/tokens';
 
 /** Tipo de dado arrastado do painel lateral para o mapa (id da ficha). */
 export const TOKEN_DRAG_TYPE = 'application/x-dicetag-entry';
 
-/** Ponteiro pressionado sobre um token (corpo ou alça de redimensionar). */
+/** Ponteiro pressionado sobre um token (corpo, alça de redimensionar ou alça de girar). */
 export interface TokenPointerDown {
   event: PointerEvent;
   token: ResolvedToken;
-  mode: 'move' | 'resize';
+  mode: 'move' | 'resize' | 'rotate';
+}
+
+/** Botão direito sobre um token (abre o menu de contexto). */
+export interface TokenMenuRequest {
+  event: MouseEvent;
+  token: ResolvedToken;
+}
+
+/** Giro em andamento (alça de girar): só a tela local, até soltar. */
+export interface RotatePreview {
+  id: string;
+  deg: number;
 }
 
 /** Cor do círculo de tokens sem imagem, por tipo de ficha. */
@@ -35,7 +49,7 @@ const GLIDE = 'transition-[left,top] duration-100 ease-linear motion-reduce:tran
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-tokens-layer',
-  imports: [MatTooltipModule],
+  imports: [MatIconModule, MatTooltipModule],
   templateUrl: './tokens-layer.html',
   host: { class: 'pointer-events-none absolute left-0 top-0' },
 })
@@ -59,8 +73,30 @@ export class TokensLayer {
   readonly glide = input(false);
   /** Tokens que esta tela está movendo: seguem o ponteiro sem deslize. */
   readonly localMoves = input<ReadonlySet<string>>(NO_IDS);
+  /** Giro em andamento (prévia local da alça de girar). */
+  readonly rotatePreview = input<RotatePreview | null>(null);
 
   readonly tokenDown = output<TokenPointerDown>();
+  /** Botão direito num token (o menu nativo do navegador nunca aparece sobre ele). */
+  readonly tokenMenu = output<TokenMenuRequest>();
+
+  /** Token travado no lugar (mostra o cadeado). */
+  readonly isLocked = (token: ResolvedToken): boolean => isTokenLocked(token.placement);
+
+  /** Espelhos e giro só da imagem (barras, etiquetas e alças ficam retas); a prévia da alça vale na hora. */
+  imageTransform(token: ResolvedToken): string | null {
+    const t = transformOf(token.placement);
+    const preview = this.rotatePreview();
+    const rotation = preview?.id === token.placement.id ? preview.deg : t.rotation;
+    if (!rotation && !t.flipX && !t.flipY) return null;
+    return `rotate(${rotation}deg) scale(${t.flipX ? -1 : 1}, ${t.flipY ? -1 : 1})`;
+  }
+
+  onMenu(event: MouseEvent, token: ResolvedToken): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.tokenMenu.emit({ event, token });
+  }
 
   /** Classes do token: ponteiro conforme a ferramenta e, na mesa online, o deslize. */
   tokenClass(token: ResolvedToken): string {

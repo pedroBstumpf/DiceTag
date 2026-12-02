@@ -32,7 +32,12 @@
     (tokenOpened)="openToken($event)"
     (dropOpened)="openDrop($event)"
     (dropNotice)="notify($event)"
+    (tokenMenu)="onTokenMenu($event)"
+    (dropMenu)="onDropMenu($event)"
   />
+
+  <!-- Menu de botão direito do mapa (token ou item no chão), no ponto do clique -->
+  <app-token-menu [target]="menuTarget()" (closed)="menuTarget.set(null)" (present)="presentSheet($event)" />
 
   <!-- ===== Camada 0b: Barras de Desafio (presas à tela, à frente do mapa e abaixo das barras) ===== -->
   <app-challenge-bars class="z-[5]" />
@@ -156,20 +161,33 @@
           (focused)="windows.focus(win.id)"
           (closed)="closeWindow(win.id)"
         >
-          <!-- Mestre com o Modo Streamer: mostrar esta janela na transmissão (aceso = no ar) -->
+          <!-- Mestre na mesa online: mostrar esta janela na transmissão e/ou aos jogadores (aceso = no ar) -->
           @if (canShowcase(c.type)) {
-            <button
-              windowActions
-              mat-icon-button
-              class="!size-8 !p-1"
-              [class.!text-astral-300]="isShowcased(win.id)"
-              [matTooltip]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão (Modo Streamer)'"
-              [attr.aria-label]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão'"
-              [attr.aria-pressed]="isShowcased(win.id)"
-              (click)="toggleShowcase(win.id)"
-            >
-              <mat-icon class="!text-[18px]" [class.icon-filled]="isShowcased(win.id)">live_tv</mat-icon>
-            </button>
+            <div windowActions class="contents">
+              <button
+                mat-icon-button
+                class="!size-8 !p-1"
+                [class.!text-astral-300]="isShown(win.id)"
+                matTooltip="Mostrar esta janela"
+                aria-label="Mostrar esta janela"
+                [attr.aria-pressed]="isShown(win.id)"
+                [matMenuTriggerFor]="showMenu"
+              >
+                <mat-icon class="!text-[18px]" [class.icon-filled]="isShown(win.id)">live_tv</mat-icon>
+              </button>
+              <mat-menu #showMenu="matMenu">
+                <button mat-menu-item (click)="toggleShowcase(win.id)">
+                  <mat-icon [class.text-astral-300]="isShowcased(win.id)">{{ isShowcased(win.id) ? 'check' : 'live_tv' }}</mat-icon>
+                  <span>{{ isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Na transmissão (Modo Streamer)' }}</span>
+                </button>
+                @if (canPresent(c.type)) {
+                  <button mat-menu-item (click)="togglePresented(win.id)">
+                    <mat-icon [class.text-astral-300]="isPresented(win.id)">{{ isPresented(win.id) ? 'check' : 'groups' }}</mat-icon>
+                    <span>{{ isPresented(win.id) ? 'Parar de mostrar aos jogadores' : 'Para os jogadores' }}</span>
+                  </button>
+                }
+              </mat-menu>
+            </div>
           }
           <!-- `contents`: não muda o layout; só ouve a rolagem (espelhada na transmissão quando a janela é mostrada) -->
           <div class="contents" [appScrollMirror]="win.id">
