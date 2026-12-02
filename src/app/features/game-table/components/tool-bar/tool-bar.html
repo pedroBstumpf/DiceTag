@@ -1,4 +1,12 @@
-<nav class="glass flex flex-col items-center gap-0.5 rounded-xl p-1.5 shadow-xl shadow-black/40">
+<!-- Modo imersivo (compact): faixa fina e lisa, translúcida até o mouse ou o foco chegarem -->
+<nav
+  class="flex flex-col items-center rounded-xl shadow-xl shadow-black/40"
+  [class]="
+    compact()
+      ? 'glass-sm gap-0 p-1 opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 [&>button]:size-8 [&_.mat-icon]:!size-[18px] [&_.mat-icon]:!text-[18px]'
+      : 'glass gap-0.5 p-1.5'
+  "
+>
   <!-- Ferramentas -->
   @for (tool of tools(); track tool.id) {
     <button
@@ -73,11 +81,13 @@
     <mat-icon>fit_screen</mat-icon>
   </button>
 
-  <span class="my-1 h-px w-6 bg-white/10"></span>
+  @if (!compact()) {
+    <span class="my-1 h-px w-6 bg-white/10"></span>
 
-  <button type="button" class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-white/10 hover:text-white" matTooltip="Esconder ferramentas" matTooltipPosition="right" (click)="hide.emit()">
-    <mat-icon>left_panel_close</mat-icon>
-  </button>
+    <button type="button" class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-white/10 hover:text-white" matTooltip="Esconder ferramentas" matTooltipPosition="right" (click)="hide.emit()">
+      <mat-icon>left_panel_close</mat-icon>
+    </button>
+  }
 </nav>
 
 <!-- Submenus (ao lado da barra): o da ferramenta ativa e, se aberto, o de camadas -->

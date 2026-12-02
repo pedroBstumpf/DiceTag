@@ -134,6 +134,23 @@ export interface TablePanels {
   actions: boolean;
 }
 
+/** Abas do painel lateral direito (Chat, Fichas, Lore, Sons, Ações). */
+export type TablePanelTab = 'chat' | 'sheets' | 'lore' | 'sounds' | 'automations';
+
+/**
+ * Modo imersivo: o que está aberto pelos ícones das barras finas (só uma peça por barra).
+ * `side` = a única aba do painel direito à mostra; `people` = quem está na mesa (e o microfone).
+ */
+export interface ImmersivePeek {
+  scenes: boolean;
+  side: TablePanelTab | null;
+  actions: boolean;
+  people: boolean;
+}
+
+/** Modo imersivo com tudo fechado (só os ícones). */
+const NO_PEEK: ImmersivePeek = { scenes: false, side: null, actions: false, people: false };
+
 /** Efeito especial em exibição no mapa (transitório, não é salvo). */
 export interface FxInstance {
   id: string;
@@ -611,21 +628,49 @@ export class TableSessionService extends SheetStore {
     () => this.tool() === 'fog' || (this.showWallsAlways() && this.role() === 'gm'),
   );
 
-  /** Barras visíveis da mesa (todas podem ser escondidas). */
+  /** Barras visíveis da mesa fora do modo imersivo (todas podem ser escondidas). */
   readonly panels = signal<TablePanels>({ scenes: true, tools: true, side: true, actions: true });
 
-  /** true quando todas as barras estão escondidas (modo imersivo). */
-  readonly immersive = computed(() => Object.values(this.panels()).every((v) => !v));
+  /**
+   * Modo imersivo: as barras viram faixas finas só com ícones, e cada ícone abre só a peça dele
+   * (`peek`). Fica ligado até sair (tecla "\" ou o ícone), mesmo com uma peça aberta.
+   */
+  readonly immersive = signal(false);
+  /** Modo imersivo: peças abertas pelos ícones. */
+  readonly peek = signal<ImmersivePeek>(NO_PEEK);
 
+  /** Mostra ou esconde uma barra; no modo imersivo, abre ou fecha só a peça dela (o "esconder" de cada barra fecha a peça). */
   togglePanel(name: keyof TablePanels): void {
+    if (this.immersive()) {
+      if (name === 'scenes' || name === 'actions') this.peek.update((p) => ({ ...p, [name]: !p[name] }));
+      else if (name === 'side') this.peek.update((p) => ({ ...p, side: p.side ? null : 'chat' }));
+      return;
+    }
     this.panels.update((p) => ({ ...p, [name]: !p[name] }));
   }
 
-  /** Esconde tudo ou, se já estiver tudo escondido, mostra tudo. */
-  toggleImmersive(): void {
-    const show = this.immersive();
-    this.panels.set({ scenes: show, tools: show, side: show, actions: show });
+  /** Modo imersivo: abre só esta aba do painel direito ou, se já for ela, fecha. */
+  togglePeekTab(tab: TablePanelTab): void {
+    this.peek.update((p) => ({ ...p, side: p.side === tab ? null : tab }));
   }
+
+  /** Modo imersivo: abre ou fecha a lista de quem está na mesa. */
+  togglePeekPeople(): void {
+    this.peek.update((p) => ({ ...p, people: !p.people }));
+  }
+
+  /** Entra no modo imersivo (só os ícones) ou sai dele, mostrando todas as barras. */
+  toggleImmersive(): void {
+    const entering = !this.immersive();
+    this.immersive.set(entering);
+    this.peek.set(NO_PEEK);
+    if (!entering) this.panels.set({ scenes: true, tools: true, side: true, actions: true });
+  }
+
+  /** Quantas mensagens do chat já foram vistas (o chat à mostra marca; serve ao aviso de novidade). */
+  readonly chatSeen = signal(0);
+  /** Há mensagens no chat que ninguém viu nesta tela. */
+  readonly chatUnseen = computed(() => this.chat().length > this.chatSeen());
 
   // --- Ações (automações) e quem age ---------------------------------------
 

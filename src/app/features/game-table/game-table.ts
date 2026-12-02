@@ -33,7 +33,8 @@ import { inventoryRow } from './utils/inventory';
 import { TableItemWindow } from './components/table-item-window/table-item-window';
 import { MapStage } from './components/map-stage/map-stage';
 import { SceneBar } from './components/scene-bar/scene-bar';
-import { SidePanel } from './components/side-panel/side-panel';
+import { SidePanel, sidePanelTabsFor } from './components/side-panel/side-panel';
+import { ImmersiveRails } from './components/immersive-rails/immersive-rails';
 import { TABLE_TOOLS, ToolBar, toolAllowed } from './components/tool-bar/tool-bar';
 import { TokenWindow } from './components/token-window/token-window';
 import { BlobUrlService } from '../../shared/services/blob-url.service';
@@ -102,6 +103,10 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
 
 /** Espaço ocupado por cada barra (para enquadrar o mapa na área livre). */
 const PANEL_SPACE = { top: 56, left: 72, right: 328, bottom: 92 };
+/** Modo imersivo: espaço das faixas finas de ícones em cada borda (8px da borda + a faixa + folga). */
+const RAIL_SPACE = 52;
+/** Modo imersivo: espaço da aba do painel da mesa aberta pela faixa direita (faixa + painel de 304px). */
+const PEEK_SIDE_SPACE = 360;
 
 /**
  * Tela da mesa de jogo — a mais importante do app.
@@ -110,7 +115,8 @@ const PANEL_SPACE = { top: 56, left: 72, right: 328, bottom: 92 };
  * - topo: cenas/mapas         - esquerda: ferramentas
  * - direita: fichas, lore, sons, automações
  * - baixo: barra de ações (mestre/jogador)
- * Todas podem ser escondidas (ou tudo de uma vez: modo imersivo, tecla "\").
+ * Todas podem ser escondidas; no modo imersivo (tecla "\") viram faixas finas de ícones, e cada ícone
+ * abre só a peça dele (`session.peek`).
  * Arquivos abrem em janelas que podem ser movidas, redimensionadas,
  * minimizadas e fixadas em qualquer ponto da tela.
  *
@@ -133,6 +139,7 @@ const PANEL_SPACE = { top: 56, left: 72, right: 328, bottom: 92 };
     SceneBar,
     ToolBar,
     SidePanel,
+    ImmersiveRails,
     ActionBar,
     OnlinePlayers,
     ChallengeBars,
@@ -221,6 +228,8 @@ export class GameTablePage {
   readonly insets = computed(() => {
     // Visão do streamer: pessoas à esquerda, acontecimentos à direita; o mapa fica no meio
     if (this.streamer()) return { top: 0, left: STREAMER_COLUMNS.left, right: STREAMER_COLUMNS.right, bottom: 0 };
+    // Modo imersivo: só as faixas de ícones contam (o que elas abrem flutua sobre o mapa)
+    if (this.session.immersive()) return { top: RAIL_SPACE, left: RAIL_SPACE, right: RAIL_SPACE, bottom: RAIL_SPACE };
     const p = this.session.panels();
     return {
       top: p.scenes ? PANEL_SPACE.top : 0,
@@ -229,6 +238,19 @@ export class GameTablePage {
       bottom: p.actions ? PANEL_SPACE.bottom : 0,
     };
   });
+
+  /** Onde fica a barra de ações (e o lembrete das Habilidades acima dela): a área livre entre as barras, em px. */
+  readonly actionsArea = computed(() => {
+    if (this.session.immersive()) {
+      // Acima da faixa de baixo e fora da aba do painel aberta à direita
+      return { bottom: RAIL_SPACE, left: RAIL_SPACE, right: this.session.peek().side ? PEEK_SIDE_SPACE : RAIL_SPACE };
+    }
+    const p = this.session.panels();
+    return { bottom: 12, left: p.tools ? 60 : 0, right: p.side ? 316 : 0 };
+  });
+
+  /** Modo imersivo: a aba do painel da mesa aberta pela faixa direita (ícone e nome para o cabeçalho). */
+  readonly peekTab = computed(() => sidePanelTabsFor(this.session.role()).find((t) => t.id === this.session.peek().side) ?? null);
 
   constructor() {
     // Lembrete das Habilidades (Automação usada): some sozinho depois de SKILL_REMINDER_MS

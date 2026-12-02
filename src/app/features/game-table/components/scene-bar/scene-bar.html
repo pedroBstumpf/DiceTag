@@ -190,16 +190,23 @@
         </div>
       </mat-menu>
     }
+    <!-- No modo imersivo, o painel lateral é a aba aberta pela faixa direita -->
+    @let sideShown = session.immersive() ? session.peek().side !== null : session.panels().side;
     <button
       mat-icon-button
       class="max-sm:!hidden"
-      [matTooltip]="session.panels().side ? 'Esconder painel lateral' : 'Mostrar painel lateral'"
+      [matTooltip]="sideShown ? 'Esconder painel lateral' : 'Mostrar painel lateral'"
       (click)="session.togglePanel('side')"
     >
-      <mat-icon>{{ session.panels().side ? 'right_panel_close' : 'right_panel_open' }}</mat-icon>
+      <mat-icon>{{ sideShown ? 'right_panel_close' : 'right_panel_open' }}</mat-icon>
     </button>
-    <button mat-icon-button matTooltip="Modo imersivo: esconder tudo (\)" (click)="session.toggleImmersive()">
-      <mat-icon>visibility_off</mat-icon>
+    <button
+      mat-icon-button
+      [matTooltip]="session.immersive() ? 'Sair do modo imersivo (\\)' : 'Modo imersivo: só os ícones (\\)'"
+      [attr.aria-pressed]="session.immersive()"
+      (click)="session.toggleImmersive()"
+    >
+      <mat-icon>{{ session.immersive() ? 'visibility' : 'visibility_off' }}</mat-icon>
     </button>
     <button mat-icon-button class="max-sm:!hidden" matTooltip="Tela cheia" (click)="toggleFullscreen()">
       <mat-icon>fullscreen</mat-icon>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TableRole, TableTool } from '../../../../core/models/table-session.model';
@@ -43,6 +43,7 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
  * ferramentas de mapa, Habilidades da mesa, Barra de Desafio (mestre) e enquadrar o mapa (a grade fica nas opções da
  * cena; o zoom, na roda do mouse e nas teclas + e -).
  * Ferramentas com opções (ex.: Névoa) abrem um submenu ao lado da barra.
+ * No modo imersivo (`compact`) vira uma faixa fina, translúcida até o mouse chegar, sem o botão de esconder.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +53,8 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 })
 export class ToolBar {
   readonly session = inject(TableSessionService);
+  /** Faixa fina do modo imersivo (botões menores, sem "esconder"). */
+  readonly compact = input(false, { transform: booleanAttribute });
   /** Ferramentas do papel atual (a Névoa some no papel de jogador). */
   readonly tools = computed(() => TABLE_TOOLS.filter((t) => !t.gmOnly || this.session.role() === 'gm'));
 
