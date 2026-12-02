@@ -82,8 +82,10 @@ export interface WorldItem {
   /** npc: token padrão (imagem, tamanho, visão, barras e etiquetas). Padrão: defaultToken('npc'). */
   token?: TokenSettings;
   /**
-   * npc: habilidades (ações automatizadas, `kind: 'automation'`, sem dono). Valem em todas as
+   * npc: automações (ações automatizadas, `kind: 'automation'`, sem dono). Valem em todas as
    * mesas do mundo: na mesa aparecem como ações do NPC-referência. Padrão: [].
+   * O nome do campo é o antigo ("habilidades"): fica assim para não perder os dados gravados. As
+   * Habilidades da mesa são outra coisa (`TableState.skills`).
    */
   abilities?: TableEntry[];
   /**

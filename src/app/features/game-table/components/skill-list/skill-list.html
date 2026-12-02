@@ -1,0 +1,123 @@
+<!-- Cabeçalho: busca e, para o mestre, criar -->
+<div class="flex shrink-0 items-center gap-2 border-b border-white/10 p-3">
+  <label class="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-ink-950 px-2.5 ring-1 ring-white/10 focus-within:ring-astral-500/60">
+    <mat-icon class="!size-4 shrink-0 !text-[16px] text-slate-500">search</mat-icon>
+    <input
+      #search
+      class="min-w-0 flex-1 bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"
+      placeholder="Buscar habilidade"
+      aria-label="Buscar habilidade"
+      [value]="query()"
+      (input)="query.set(search.value)"
+    />
+  </label>
+  @if (isGm()) {
+    <button type="button" class="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-astral-400 px-3 text-sm font-semibold text-ink-950 hover:bg-astral-300" (click)="add()">
+      <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+      Habilidade
+    </button>
+  }
+</div>
+
+<div class="@container min-h-0 flex-1 overflow-y-auto p-3">
+  @if (isGm()) {
+    <p class="mb-3 text-xs leading-relaxed text-slate-400">
+      Escreva os modificadores no texto com <span class="font-mono text-astral-300">&#64;</span>: <span class="font-mono text-astral-300">&#64;+2</span>,
+      <span class="font-mono text-astral-300">&#64;-1</span>, <span class="font-mono text-astral-300">&#64;x2</span> ou
+      <span class="font-mono text-astral-300">&#64;/2</span>. Valem sobre o Aspecto que tem a Habilidade (por enquanto, não entram na conta das rolagens).
+    </p>
+  }
+
+  <div class="grid gap-3 @2xl:grid-cols-2">
+    @for (skill of shown(); track skill.id) {
+      @if (isGm()) {
+        <!-- Mestre: card editável -->
+        <article class="sheet-card">
+          <div class="mb-2 flex items-center gap-2">
+            <mat-icon class="!size-5 shrink-0 !text-[20px] text-astral-300">military_tech</mat-icon>
+            <input
+              #nameInput
+              class="sheet-input min-w-0 flex-1 font-book !text-base"
+              aria-label="Nome da habilidade (uma palavra)"
+              matTooltip="Uma palavra só, sem espaços"
+              [attr.data-skill-name]="skill.id"
+              [attr.maxlength]="nameMax"
+              [value]="skill.name"
+              (input)="onNameInput(nameInput)"
+              (change)="rename(skill, nameInput)"
+              (keydown.enter)="nameInput.blur()"
+            />
+            <button
+              type="button"
+              class="grid size-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300"
+              [attr.aria-label]="'Excluir ' + skill.name"
+              matTooltip="Excluir habilidade"
+              (click)="remove(skill)"
+            >
+              <mat-icon class="!text-[18px]">delete</mat-icon>
+            </button>
+          </div>
+
+          @for (level of levels; track level) {
+            @let text = textOf(skill, level);
+            <section class="mt-2 rounded-lg bg-white/[0.03] p-2 ring-1 ring-white/5">
+              <h4 class="sheet-label mb-1">Nível {{ level }}{{ level === 2 ? ' · escolhida nos dois espaços do Aspecto' : '' }}</h4>
+              <textarea
+                #effect
+                rows="3"
+                class="w-full resize-y rounded-md bg-ink-950 px-2 py-1.5 text-xs leading-relaxed text-slate-200 outline-none ring-1 ring-white/10 placeholder:text-slate-600 focus:ring-astral-500/60"
+                placeholder="Efeito (ex.: golpeia com o escudo, @+2 contra quem estiver caído)"
+                [attr.aria-label]="'Efeito do nível ' + level"
+                [attr.maxlength]="textMax"
+                [value]="text.effect"
+                (change)="setText(skill, level, 'effect', effect.value)"
+              ></textarea>
+              @let effectMods = modifiersOf(text.effect);
+              @if (effectMods.length) {
+                <p class="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
+                  Modificadores:
+                  @for (mod of effectMods; track $index) {
+                    <span class="rounded bg-astral-500/20 px-1 font-mono font-semibold text-astral-200 ring-1 ring-astral-400/40">{{ mod }}</span>
+                  }
+                </p>
+              }
+              <h5 class="sheet-label mb-1 mt-2 !text-red-300/80">Contra Efeito (Falha ou Falha Crítica)</h5>
+              <textarea
+                #counter
+                rows="2"
+                class="w-full resize-y rounded-md bg-ink-950 px-2 py-1.5 text-xs leading-relaxed text-slate-200 outline-none ring-1 ring-white/10 placeholder:text-slate-600 focus:ring-red-400/50"
+                placeholder="O que acontece se a rolagem falhar usando a habilidade"
+                [attr.aria-label]="'Contra efeito do nível ' + level"
+                [attr.maxlength]="textMax"
+                [value]="text.counter"
+                (change)="setText(skill, level, 'counter', counter.value)"
+              ></textarea>
+              @let counterMods = modifiersOf(text.counter);
+              @if (counterMods.length) {
+                <p class="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
+                  Modificadores:
+                  @for (mod of counterMods; track $index) {
+                    <span class="rounded bg-astral-500/20 px-1 font-mono font-semibold text-astral-200 ring-1 ring-astral-400/40">{{ mod }}</span>
+                  }
+                </p>
+              }
+            </section>
+          }
+        </article>
+      } @else {
+        <!-- Jogador: só leitura -->
+        <app-skill-card class="sheet-card" [skill]="skill" />
+      }
+    } @empty {
+      <div class="col-span-full py-10 text-center text-sm text-slate-500">
+        @if (query()) {
+          Nenhuma habilidade com "{{ query() }}".
+        } @else if (isGm()) {
+          Nenhuma habilidade ainda. Crie a primeira com o botão "Habilidade".
+        } @else {
+          O mestre ainda não criou habilidades nesta mesa.
+        }
+      </div>
+    }
+  </div>
+</div>

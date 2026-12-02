@@ -12,6 +12,7 @@ import {
   isGuildMember,
   normalizeGuild,
   levelOf,
+  MAX_SKILLS,
   movePathBlocked,
   normalizeSheet,
   ownsCharacter,
@@ -499,4 +500,14 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
 
   // Modo Streamer: a visão de transmissão é do mestre
   setStreamer: gmOnly(),
+
+  // Lista de Habilidades da mesa: só o mestre cria, altera e exclui (os jogadores só leem)
+  addSkill: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const skills = ctx.state.skills ?? [];
+    if (ctx.full || skills.length >= MAX_SKILLS) return deny(FULL);
+    return skills.some((s) => s.id === p.skill.id) ? deny('Habilidade já existe.') : allow(p);
+  },
+  updateSkill: gmOnly(),
+  removeSkill: gmOnly(),
 };

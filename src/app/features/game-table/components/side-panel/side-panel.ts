@@ -50,7 +50,7 @@ export class SidePanel {
     { id: 'sheets', icon: 'group', label: 'Fichas' },
     { id: 'lore', icon: 'menu_book', label: 'Lore' },
     { id: 'sounds', icon: 'graphic_eq', label: 'Sons', gmOnly: true },
-    // O jogador cria e usa as ações dele na aba Habilidades da ficha e na barra de ações
+    // O jogador cria e usa as ações dele na aba Automações da ficha e na barra de ações
     { id: 'automations', icon: 'bolt', label: 'Ações', gmOnly: true },
   ];
   /** Abas do papel atual (Sons e Ações são só do mestre). */

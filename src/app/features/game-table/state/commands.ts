@@ -22,6 +22,7 @@ import {
   updateScene,
 } from './scenes';
 import { patchSheet } from './sheets';
+import { addSkill, removeSkill, updateSkill } from './skills';
 import { setStreamer } from './streamer';
 import { moveToken, moveTokens, placeToken, removeToken, setTokenPublic, updatePlacement } from './tokens';
 
@@ -112,6 +113,10 @@ export const TABLE_COMMANDS = {
   updateTableItem,
   // Modo Streamer (configuração da visão de transmissão, só o mestre)
   setStreamer,
+  // Lista de Habilidades da mesa (só o mestre)
+  addSkill,
+  updateSkill,
+  removeSkill,
 } as const;
 
 /** Nome de um comando da mesa. */

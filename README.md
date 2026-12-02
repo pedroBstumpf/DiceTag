@@ -120,7 +120,7 @@ O mapa ocupa a tela inteira e as barras flutuam por cima — todas escondíveis:
 - **Janelas:** todo arquivo abre numa janela que pode ser movida, redimensionada, minimizada (vira uma barra
   estreita), maximizada e fixada.
 - **Visão de Jogador:** sem a ferramenta Névoa, sem as cenas da barra superior e sem as abas Sons e Ações; move
-  tokens de personagens, mas de NPCs só os que o mestre liberou, e cria ações na aba Habilidades da ficha.
+  tokens de personagens, mas de NPCs só os que o mestre liberou, e cria ações na aba Automações da ficha.
 - **Modo imersivo:** tecla `\` esconde/mostra todas as barras; no modo imersivo, o botão "Sair do modo imersivo"
   (canto superior direito) reabre todas de uma vez.
 
@@ -128,8 +128,9 @@ O mapa ocupa a tela inteira e as barras flutuam por cima — todas escondíveis:
 Clicar num personagem no painel abre a ficha, com quatro abas:
 - **Ficha:** cards de tamanhos diferentes — **Básico** (imagem, nome, raça, sub-raça e rótulos), **Status**
   (barras Corpo, Mente e Espírito, começando em 24, e as etiquetas do personagem, que também aparecem no token), **Relações**
-  (personagens com nível de 1 a 6 e descrição) e três **Temas** (nome, tags com nível de 1 a 6, **Defeitos**
-  com nível de -1 a -6 e um **Objetivo** com 5 marcadores azuis de avanço e, à esquerda, 5 vermelhos de abandono) e, abaixo deles, os itens **Equipados** (clique
+  (personagens com nível de 1 a 6 e descrição) e três **Temas** (nome, **Aspectos** com nível de 1 a 6, **Defeitos**
+  com nível de -1 a -6 — o nível aparece num losango ao lado do nome: clique na metade de cima para subir, na de
+  baixo para descer —, dois espaços de **Habilidade** abaixo de cada Aspecto e um **Objetivo** com 5 marcadores azuis de avanço e, à esquerda, 5 vermelhos de abandono) e, abaixo deles, os itens **Equipados** (clique
   abre o cartão do item numa janela) e os **Estudos e Treinos**: três etiquetas com SA (Sucessos Acumulados) e SN
   (Sucessos Necessários, definido pelo mestre). Ligado a uma rolagem, sem modificador, o estudo ganha 1 SA com 12+ e 2
   com sucesso crítico; ao alcançar o SN, mestre e jogador são avisados de que ele subiu de nível.
@@ -142,12 +143,21 @@ Clicar num personagem no painel abre a ficha, com quatro abas:
   Worldbuild) e aparecem na aba **Lore** da mesa, visíveis a todos os jogadores.
 - **Anotações:** caderno de texto rico com páginas. **Background** e **Jornal** são fixas (sempre as primeiras);
   as demais podem ser criadas, excluídas e arrastadas para reorganizar.
-- **Habilidades:** as ações do personagem, criadas por ele ou pelo mestre, com botão para usar. Cada ação pode
+- **Automações:** as ações do personagem, criadas por ele ou pelo mestre, com botão para usar. Cada ação pode
   usar tags e defeitos dos temas: o nível atual delas entra no modificador e acompanha a ficha automaticamente.
+
+### Habilidades da mesa
+Cada mesa tem uma lista de **Habilidades** (botão na barra de ferramentas, acima dos Desafios), que só o mestre edita;
+os jogadores a leem. Cada Habilidade tem um nome de uma palavra e dois níveis, cada um com **Efeito** e **Contra
+Efeito** (para Falha ou Falha Crítica). Modificadores vão no texto com `@` (`@+2`, `@-1`, `@x2`, `@/2`) e valem sobre o
+Aspecto a que a Habilidade está ligada; por enquanto não entram nas rolagens. Abaixo de cada Aspecto de personagem
+ou NPC há dois espaços: o jogador preenche o primeiro com o Aspecto no nível 3 e o segundo no nível 6, e só o mestre
+troca ou tira o que já foi escolhido. A mesma Habilidade nos dois espaços vira **Nível 2**. Ao rolar com um Aspecto
+que tem Habilidades, um cartão pequeno lembra quais são.
 
 ### Ficha de NPC, bestiário e lojas
 A ficha de NPC é igual à de personagem (inclusive os itens **equipados**), sem Anotações e sem Relações. As fichas base ficam no **bestiário**
-(aba "NPCs" do Worldbuild); o NPC no painel da mesa é só uma referência a ela. As **habilidades** também ficam no
+(aba "NPCs" do Worldbuild); o NPC no painel da mesa é só uma referência a ela. As **automações** também ficam no
 NPC do bestiário e valem em todas as mesas do mundo. Cada **token** de NPC colocado no
 mapa é uma cópia individual — duplo clique abre a ficha daquele token, com status, etiquetas, temas e inventário
 próprios, sem mexer no NPC do painel nem no bestiário. NPCs são do mestre, que pode:

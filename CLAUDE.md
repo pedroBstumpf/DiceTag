@@ -34,7 +34,8 @@ organizar toda a atmosfera de uma campanha.
 | **Pincel** (desenho livre, borracha) e **anotações** no mapa | Pronto |
 | **Desfazer/refazer** (Ctrl+Z / Ctrl+Y) das ações do mapa, como comandos (valem na mesa online) | Pronto |
 | **Itens no mapa** (largar da Lore ou do inventário; abrir o cartão; pegar com personagem ou NPC) | Pronto |
-| **Ficha de personagem** (abas Ficha, Inventário, Anotações, Habilidades; cards Básico, Status, Relações, 3 Temas) | Pronto |
+| **Ficha de personagem** (abas Ficha, Inventário, Anotações, Automações; cards Básico, Status, Relações, 3 Temas; nível dos Aspectos num losango) | Pronto |
+| **Habilidades da mesa** (lista do mestre; nível 1 e 2 com efeito e contra efeito; modificadores `@`; 2 espaços por Aspecto, liberados nos níveis 3 e 6; lembrete na rolagem) | Pronto; os modificadores ainda não entram nas rolagens |
 | **Ficha de NPC** (igual à de personagem, sem Anotações; controle por jogador; ficha/inventário públicos; **loja em Eiros**) | Pronto |
 | **Ficha de guilda** (modelo próprio; membros escolhidos pelo mestre; 5 status, temas de 2 a 12, Pesquisas e Construções, **Hierarquia**; rola pelo "Rolar") | Pronto |
 | **Automações** (dono personagem/NPC/geral, ícone, rolagem 2d12/3d6 + modificador, efeito especial) | Pronto |
@@ -215,6 +216,8 @@ src/
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
             │   ├── challenges.ts       # Barras de Desafio (criar, alterar por campo, remover; clampChallenge) + spec
+            │   ├── skills.ts           # Habilidades da mesa (addSkill, updateSkill, removeSkill) e skillSlotsChangeAllowed + spec
+            │   ├── npc-automations.ts  # automações dos NPCs do bestiário (moram em WorldItem.abilities) + spec
             │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
@@ -259,7 +262,11 @@ src/
                 ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
-                ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Habilidades)
+                ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Automações)
+                ├── skill-list/         # janela "Habilidades da mesa" (mestre edita; jogador lê)
+                ├── skill-card/         # cartão só leitura de uma Habilidade (SKILL_ICON; destaca o nível em uso)
+                ├── skill-reminder/     # lembrete com os nomes das Habilidades dos Aspectos da rolagem
+                ├── level-diamond/      # nível do Aspecto/Defeito num losango: metade de cima sobe, de baixo desce
                 ├── guild-sheet/        # FICHA de guilda (abas Ficha, Inventário, Anotações, Hierarquia; "Rolar pela guilda")
                 ├── guild-hierarchy/    # aba Hierarquia: cargos e cards (personagens, NPCs, imagens)
                 ├── sheet-inventory/    # aba Inventário: lista de itens + cartão; equipado; no NPC, preços e compra (loja)
@@ -267,7 +274,7 @@ src/
                 ├── table-item-window/  # janela do cartão de um item criado na mesa (aba Lore)
                 ├── drop-window/        # janela de um item largado no mapa: cartão + "Pegar com"
                 ├── sheet-notes/        # aba Anotações: caderno com páginas (RichTextEditor)
-                ├── level-pips/         # seletor de nível 1–6 em losangos (relações e tags de tema)
+                ├── level-pips/         # seletor de nível 1–6 em losangos (relações, objetivo)
                 ├── token-editor/       # editor de tamanho, visão, barras e etiquetas
                 ├── token-window/       # janela "Token" (duplo clique num token): único lugar das opções do token
                 └── note-popover/       # edição de anotação junto ao marcador
@@ -487,8 +494,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   `femaleBlobId` — só guardadas por enquanto — e `statusMods` por barra de status; editor `RaceCard`, menu Criar →
   "Raça"; `setRaceImage` / `clearRaceImage`; excluir apaga as imagens).
 - **Bestiário (NPCs):** aba **NPCs** do explorador (e "NPC" no menu Criar). A ficha base abre com a mesma
-  `CharacterSheetView` + `WorldNpcStore` (diretiva `appWorldNpcSheet`), sem Anotações. A aba
-  **Habilidades** edita ali mesmo (nome, dados, modificador; ícone, tags e efeito só na mesa) as `WorldItem.abilities`
+  `CharacterSheetView` + `WorldNpcStore` (diretiva `appWorldNpcSheet`), sem Anotações e sem os espaços de Habilidade
+  dos Aspectos. A aba **Automações** edita ali mesmo (nome, dados, modificador; ícone, tags e efeito só na mesa) as `WorldItem.abilities`
   do NPC, que valem em todas as mesas do mundo (ver "Ações automatizadas").
   Excluir um NPC do Worldbuild apaga a imagem e as imagens personalizadas do inventário dele.
 - **Abas do explorador** (ícones com o nome na dica e contador; `LIST_VIEWS` em `explorer.ts`): **Arquivos** (árvore) e
@@ -850,7 +857,7 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   jogador sai dela), **cenas** da barra superior (fica só voltar, título da mesa e os botões de painel, imersivo e tela
   cheia), abas **Sons** e **Ações** do painel direito, **mover/redimensionar/remover tokens** que não pode editar
   (`canEdit`: NPC só com controle; `MapStage.canMoveToken`, sem alça) e **criar ações pela barra de baixo** (cria na
-  aba Habilidades da própria ficha).
+  aba Automações da própria ficha).
 - Estado de sessão **não persistido**: ferramenta ativa, papel, visibilidade das barras, janelas abertas,
   tokens selecionados, pincel, modo de parede, sons tocando, pilhas de desfazer/refazer, efeitos na tela, tokens copiados (Ctrl+C).
 
@@ -883,8 +890,11 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
     máximo dele só muda pela raça. Fora da mesa (bestiário no Worldbuild) quem edita a ficha edita o máximo.
   - **Relações** (personagem, NPC e guilda): nome, sinal (botão **+/−**: positiva ou negativa), nível **1–6** ou
     **−1 a −6** (`LevelPips`, vermelho quando negativa) e descrição. O servidor aceita −6…−1 e 1…6 (nunca 0).
-  - **Temas (3):** nome + tags com nível **1–6** (cada tag pode ser **mágica**, ver "Tags mágicas") e, embaixo, **Defeitos** (`flaws`) com nível **-1 a -6**
-    (`LevelPips` com `negative`). Fichas antigas ganham `flaws: []` em `sheetOf`. Só personagem: **Objetivo** abaixo dos
+  - **Temas (3):** nome + tags (**Aspectos**) com nível **1–6** (cada tag pode ser **mágica**, ver "Tags mágicas") e, embaixo, **Defeitos** (`flaws`) com nível **-1 a -6**
+    (`LevelDiamond`: o número num losango ao lado do nome, antes do ícone de magia; a metade de cima sobe 1, a de baixo
+    desce 1, cada uma acende em amarelo; no Defeito, "subir" o deixa mais forte, −2 → −3; regra pura `stepLevel` em
+    `utils/level-step.ts` + spec; o mesmo na guilda, com `step`). Abaixo de cada Aspecto (personagem e NPC da mesa),
+    os dois espaços de **Habilidade** (ver "Habilidades da mesa"). Fichas antigas ganham `flaws: []` em `sheetOf`. Só personagem: **Objetivo** abaixo dos
     defeitos (`goal`, texto, + `goalProgress` de 0 a `GOAL_STEPS` = 5 marcadores azuis; clicar no último aceso desmarca)
     e, à esquerda dos azuis, 5 marcadores vermelhos de **abandono** (`goalAbandon`, crescem para a esquerda:
     `LevelPips` com `negative` + `reverse`); todos acesos = "Objetivo abandonado".
@@ -916,8 +926,8 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   nem renomear — garantidas por `withFixedNotePages` em `normalizeSheet` (a antiga "Página 1" vazia some). As demais
   são reordenadas arrastando (CDK `cdkDropList`, estilos globais `.cdk-drag-*` em `styles.scss`). O `RichTextEditor` lê o conteúdo só ao ser criado: a página aberta é renderizada num `@for` com
   `track` pelo id para recriar o editor ao trocar de página.
-- **Aba Habilidades:** as automações do personagem (`automationsOf`), criadas por ele ou pelo mestre; "Usar" rola
-  como a barra de ações (`onActionUsed`).
+- **Aba Automações** (antes "Habilidades"; renomeada para não confundir com as Habilidades da mesa): as automações do
+  personagem (`automationsOf`), criadas por ele ou pelo mestre; "Usar" rola como a barra de ações (`onActionUsed`).
 - **Tags na rolagem:** na configuração de uma ação de personagem, o jogador liga tags e defeitos dos temas
   (`RollConfig.attributes` = ids das tags). O **nível atual** é lido na hora (`tagLevelsOf` → `effectiveModifier`),
   então subir a tag na ficha atualiza todas as ações que a usam. Fórmulas exibidas usam `session.formulaOf(action)`.
@@ -956,7 +966,7 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   antigas e não muda o servidor.
 
 ### Ficha de NPC (mesma `CharacterSheetView`, `isNpc`)
-- Igual à do personagem, **sem a aba Anotações** (abas Ficha, Inventário, Habilidades). Tem o card Relações (desde a
+- Igual à do personagem, **sem a aba Anotações** (abas Ficha, Inventário, Automações). Tem o card Relações (desde a
   ficha de guilda, com relações positivas ou negativas).
   NPCs também têm as barras de status (`hasSheet`). Ações de NPC também usam as tags dos temas.
 - **Três níveis** (`SheetData.level`), todos pela mesma tela e pelo `SheetStore`:
@@ -1014,9 +1024,9 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   `GUILD_STATUS_BARS` (Defesa vermelho, Intriga verde, Magia azul, Riqueza roxo, População amarelo; 24/24,
   `GUILD_STATUS_MAX`; `withGuildBars`) + etiquetas, **3 temas** (`GuildTheme`: aspectos, **um** defeito e objetivo com avanço/abandono),
   **Equipados**, **Pesquisas e Construções** (`researches`, 3, as regras dos Estudos), **Inventário** com Eiros (o
-  tesouro) e **Anotações** (de todos os membros; o servidor não as esconde). Sem raça, rótulos, tag mágica nem Habilidades.
+  tesouro) e **Anotações** (de todos os membros; o servidor não as esconde). Sem raça, rótulos, tag mágica, Automações nem espaços de Habilidade.
 - **Níveis valem 2** (`GUILD_LEVEL_STEP`): guardados de 1 a 6 (defeito −1 a −6) e exibidos/rolados em dobro (2 a 12;
-  `LevelPips` com `step`). Máximo das barras e SN das pesquisas: só o mestre (como na ficha; conferido no servidor por
+  `LevelDiamond` com `step`). Máximo das barras e SN das pesquisas: só o mestre (como na ficha; conferido no servidor por
   `playerGuildPatch` em `realtime/sheet-rules.ts`).
 - **Peças comuns por projeção:** `sheetOf`/`sheetData` devolvem a guilda como ficha (`guildAsSheet`: aspectos e
   defeito dobrados, defeito sem texto fora, pesquisas como estudos; `SheetData.kind`/`level` = `'guild'`) e
@@ -1042,11 +1052,12 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
 - **Dono** (`TableEntry.ownerEntryId`): personagem = ação do jogador dele; NPC = ação do mestre para aquele NPC
   (vale para cada token dele); ausente = ação geral do mestre. O papel **deriva do dono** (`role` é legado:
   automações antigas sem dono aparecem como gerais do mestre). Excluir a ficha exclui as ações dela.
-- **Habilidades de NPC do bestiário moram no NPC do mundo** (`WorldItem.abilities`, ações sem dono). Na mesa, cada
-  NPC-referência ganha as dele como ações (`npcAbilitiesOf` em `state/npc-abilities.ts` + spec; `entries` as inclui com
+- **Automações de NPC do bestiário moram no NPC do mundo** (`WorldItem.abilities`, ações sem dono; o campo gravado
+  manteve o nome antigo para não perder dados). Na mesa, cada
+  NPC-referência ganha as dele como ações (`npcAutomationsOf` em `state/npc-automations.ts` + spec; `entries` as inclui com
   `ownerEntryId` = a referência; o mesmo NPC duas vezes na mesa: ficam com a primeira). `addEntry`/`updateEntry`/
-  `removeEntry` gravam no NPC do mundo (`abilityHome`); trocar o dono move a ação entre mesa e mundo **com o mesmo id**.
-  Tirar o NPC da mesa não apaga as habilidades. Ações antigas de NPC-referência gravadas na mesa são movidas para o NPC
+  `removeEntry` gravam no NPC do mundo (`automationHome`); trocar o dono move a ação entre mesa e mundo **com o mesmo id**.
+  Tirar o NPC da mesa não apaga as automações. Ações antigas de NPC-referência gravadas na mesa são movidas para o NPC
   do mundo ao abrir a mesa (effect no `TableSessionService`, só com o NPC do mundo carregado).
 - **Personagem x conta:** `ownerUserId` = conta que criou (ausente = de qualquer um); "Vincular à minha conta" na ficha.
 - **Quem age** (`session.actor`, único lugar da regra): mestre = o que ele escolhe no menu "Agindo" da barra
@@ -1055,7 +1066,7 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   primeiro personagem dele. `actorSheetId` = a ficha cujas tags valem (com o token do NPC que age selecionado, a cópia
   dele); "Usar" numa ficha rola com as tags daquela ficha (`useAction(action, sheetId)`), em nome dela no chat.
   A barra de baixo (`hotbar`, até 10; teclas 1–9 e 0) mostra as ações de quem age; espaço vazio (só mestre) cria
-  uma ação já com esse dono; o jogador cria as dele na aba Habilidades da ficha.
+  uma ação já com esse dono; o jogador cria as dele na aba Automações da ficha.
 - **Rolagem básica** ("Rolar", à direita da barra de baixo, mestre e jogador; `QuickRoll` num overlay do CDK): 2d12 ou
   3d6 + modificador escolhido na hora, **não salvo**. No 2d12 (o 3d6 usa só o modificador fixo) soma tags/defeitos dos temas, etiquetas dos itens equipados (só com "Somar itens ao total") e etiquetas de status da ficha de
   quem age (`actorSheetId`); cada etiqueta (de status ou de item) vira bônus ou penalidade (clique: + → − → fora; sem nível vale 1), regra
@@ -1211,6 +1222,29 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
 - Comandos `addChallenge`, `updateChallenge` (valor final, por campo), `removeChallenge`; no servidor, esquema em
   `command-schemas.ts` e regra "só o mestre" em `command-rules.ts` (até 20 por cena). A projeção do jogador leva as
   barras da cena dele sem filtro.
+
+### Habilidades da mesa (`TableState.skills`, `core/models/skill.model.ts`, `state/skills.ts` + spec, `SkillList`)
+- **Uma lista por mesa**, só o mestre edita (cria, renomeia, escreve, exclui); os jogadores abrem em só leitura (a
+  projeção leva a lista inteira). Botão `military_tech` (`SKILL_ICON`) na barra de ferramentas, acima do de Desafios →
+  janela `skills` ("Habilidades da mesa", busca, botão "Habilidade" do mestre).
+- `Skill { id, name, level1, level2 }`, cada nível com `SkillText { effect, counter }` (Efeito e Contra Efeito, para
+  Falha ou Falha Crítica). **Nome = uma palavra** (`skillName` tira os espaços; o servidor recusa com `regex(/^\S+$/)`),
+  até `SKILL_NAME_MAX` = 40; textos até `SKILL_TEXT_MAX` = 4000; até `MAX_SKILLS` = 200 por mesa.
+- **Modificadores** escritos no texto com `@` (`@+2`, `@-1`, `@x2`, `@/2`; também `−`, `×`, `*`, `÷`): sempre sobre o
+  **Aspecto** a que a Habilidade está atribuída. `skillTextParts`/`skillModifiers` (`utils/skills.ts` + spec) os
+  destacam em ouro no cartão. **Ainda não entram nas rolagens.**
+- **Espaços nos Aspectos** (só personagem e NPC da mesa; nem guilda nem bestiário): dois "+" abaixo de cada Aspecto,
+  guardados no próprio Aspecto (`ThemeTag.skills`, `[id | null, id | null]`, ausente = vazios). Para o jogador que edita
+  a ficha, o primeiro abre com o Aspecto no **nível 3** e o segundo no **6** (`SKILL_SLOT_LEVELS`, `slotUnlocked`); os
+  dois aceitam qualquer Habilidade. A **mesma nos dois espaços = Nível 2** (`aspectSkills`). Só o mestre troca ou tira
+  uma Habilidade já escolhida e preenche espaços em qualquer nível. Baixar o nível do Aspecto não tira a Habilidade.
+  O servidor confere a ficha do jogador com `skillSlotsChangeAllowed` (em `playerSheetChange`, `realtime/sheet-rules.ts`).
+  Habilidade excluída some das fichas (o id fica, ignorado na leitura).
+- **Lembrete na rolagem:** rolar (2d12, ação ou "Rolar") com um Aspecto que tem Habilidades mostra um cartão pequeno com
+  o ícone e os nomes ("(Nível 2)" quando for o caso): no painel "Rolar" enquanto o Aspecto está ligado, e acima da
+  barra de ações por `SKILL_REMINDER_MS` = 6 s ao usar uma ação (`session.skillReminder`). Só lembra; não muda nada.
+- Comandos `addSkill`, `updateSkill { skillId, patch }`, `removeSkill { skillId }`; no servidor, esquemas em
+  `command-schemas.ts` e "só o mestre" em `command-rules.ts`. Atribuir vai pela ficha (`setAspectSkill` → `updateSheet`).
 
 ### Atalhos da mesa (ignorados ao digitar)
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·

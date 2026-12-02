@@ -20,6 +20,7 @@ import { typingText } from '../../utils/typing';
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
 import { GuildHierarchy } from '../guild-hierarchy/guild-hierarchy';
 import { LevelPips } from '../level-pips/level-pips';
+import { LevelDiamond } from '../level-diamond/level-diamond';
 import { QuickRoll } from '../quick-roll/quick-roll';
 import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory';
 import { SheetNotes } from '../sheet-notes/sheet-notes';
@@ -55,6 +56,7 @@ const TABS: { id: GuildTab; icon: string; label: string }[] = [
     MatTooltipModule,
     TagEditor,
     LevelPips,
+    LevelDiamond,
     QuickRoll,
     SheetInventory,
     SheetNotes,

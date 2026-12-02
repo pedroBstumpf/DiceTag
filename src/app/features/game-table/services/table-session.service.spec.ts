@@ -315,7 +315,7 @@ describe('TableSessionService (fachada)', () => {
     expect(saOf()).toBe(1);
   });
 
-  it('habilidades de NPC do bestiário moram no NPC do mundo (e mudam de lugar ao trocar o dono)', async () => {
+  it('automações de NPC do bestiário moram no NPC do mundo (e mudam de lugar ao trocar o dono)', async () => {
     const worldbuild = TestBed.inject(WorldbuildService);
     await settle();
     const npc = session.createWorldNpc();

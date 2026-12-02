@@ -53,6 +53,7 @@
       (zoomOut)="map.zoomBy(1 / 1.2)"
       (fit)="map.fit()"
       (hide)="session.togglePanel('tools')"
+      (skillsOpened)="open('skills')"
     />
   }
 
@@ -83,6 +84,17 @@
     </div>
   }
 
+  <!-- Lembrete das Habilidades dos Aspectos usados numa Automação (some sozinho) -->
+  @let reminder = session.skillReminder();
+  @if (reminder) {
+    <div
+      class="pointer-events-none absolute bottom-[104px] left-0 z-10 flex justify-center px-3"
+      [style.right.px]="panels.side ? 332 : 0"
+      [style.left.px]="panels.tools ? 64 : 0"
+    >
+      <app-skill-reminder class="w-80 max-w-full animate-fade-in shadow-xl shadow-black/40" [names]="reminder.names" />
+    </div>
+  }
   <!-- Canto inferior esquerdo: quem está na mesa online (some no modo imersivo) -->
   @if (!session.immersive()) {
     <app-online-players class="absolute bottom-3 left-3 z-10" />
@@ -232,6 +244,9 @@
     }
     @case ('streamer') {
       <app-streamer-panel [tableId]="this.id()" [map]="map()" />
+    }
+    @case ('skills') {
+      <app-skill-list />
     }
   }
   <!-- Lore: itens do mundo da mesa, com os mesmos componentes do Worldbuild. Jogador: só leitura -->

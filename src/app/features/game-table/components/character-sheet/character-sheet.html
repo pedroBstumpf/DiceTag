@@ -11,8 +11,8 @@
       >
         <mat-icon class="!size-4 !text-[16px]">{{ t.icon }}</mat-icon>
         {{ t.label }}
-        @if (t.id === 'abilities') {
-          <span class="text-[10px] text-slate-500">{{ abilities().length }}</span>
+        @if (t.id === 'automations') {
+          <span class="text-[10px] text-slate-500">{{ automations().length }}</span>
         } @else if (t.id === 'inventory') {
           <span class="text-[10px] text-slate-500">{{ inventoryCount() }}</span>
         }
@@ -335,7 +335,7 @@
                     (input)="updateTheme(theme.id, { name: themeName.value })"
                   />
                 </div>
-                <!-- Tags (nível 1 a 6) -->
+                <!-- Aspectos (nível 1 a 6) -->
                 <ng-container *ngTemplateOutlet="themeTags; context: { theme: theme, list: 'tags' }" />
 
                 <!-- Defeitos (nível -1 a -6) -->
@@ -496,7 +496,7 @@
                 }
               </fieldset>
               <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
-                Ligue um estudo numa rolagem de 2d12 (botão Rolar ou numa habilidade): sem modificador, 12+ soma 1 SA,
+                Ligue um estudo numa rolagem de 2d12 (botão Rolar ou numa automação): sem modificador, 12+ soma 1 SA,
                 sucesso crítico soma 2 e falha crítica tira 1. O mestre define o SN; ao alcançá-lo, a etiqueta sobe de nível.
               </p>
             </section>
@@ -551,52 +551,52 @@
       }
 
       <!-- ================================================================= -->
-      <!-- Habilidades: ações do personagem ou do NPC                        -->
+      <!-- Automações: ações do personagem ou do NPC                        -->
       <!-- ================================================================= -->
-      @case ('abilities') {
+      @case ('automations') {
         <div class="mb-3 flex items-center justify-between gap-2">
-          <p class="text-xs leading-relaxed text-slate-400">{{ abilitiesHint() }}</p>
+          <p class="text-xs leading-relaxed text-slate-400">{{ automationsHint() }}</p>
           @if (canEdit()) {
-            <button type="button" class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="addAbility()">
+            <button type="button" class="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-astral-300 hover:bg-white/5" (click)="addAutomation()">
               <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
-              Habilidade
+              Automação
             </button>
           }
         </div>
-        @if (worldAbilities()) {
+        @if (worldAutomations()) {
           <!-- Bestiário: nome e rolagem editados aqui (ícone, tags e efeito, na mesa) -->
           <div class="flex flex-col gap-1.5">
-            @for (action of abilities(); track action.id) {
+            @for (action of automations(); track action.id) {
               @let roll = rollOf(action);
               <div class="flex h-11 items-center gap-2 rounded-lg bg-white/5 pl-3 pr-1.5 text-sm text-slate-200">
                 <mat-icon class="!size-5 shrink-0 !text-[20px] text-amber-300">{{ action.icon ?? 'bolt' }}</mat-icon>
                 <input
-                  #abilityName
+                  #automationName
                   class="sheet-input min-w-0 flex-1"
-                  aria-label="Nome da habilidade"
+                  aria-label="Nome da automação"
                   [value]="action.name"
                   [disabled]="!canEdit()"
-                  (change)="abilityName.value.trim() && updateWorldAbility(action.id, { name: abilityName.value.trim() })"
+                  (change)="automationName.value.trim() && updateWorldAutomation(action.id, { name: automationName.value.trim() })"
                 />
                 <select
-                  #abilityDice
+                  #automationDice
                   class="sheet-input w-[4.5rem] shrink-0"
                   aria-label="Dados"
                   [disabled]="!canEdit()"
-                  (change)="setWorldRoll(action, { dice: abilityDice.value })"
+                  (change)="setWorldRoll(action, { dice: automationDice.value })"
                 >
                   <option value="2d12" [selected]="roll.dice === '2d12'">2d12</option>
                   <option value="3d6" [selected]="roll.dice === '3d6'">3d6</option>
                 </select>
                 <input
-                  #abilityMod
+                  #automationMod
                   type="number"
                   class="sheet-input w-14 shrink-0 text-center"
                   aria-label="Modificador"
                   matTooltip="Modificador fixo"
                   [value]="roll.modifier"
                   [disabled]="!canEdit()"
-                  (change)="setWorldRoll(action, { modifier: abilityMod.value })"
+                  (change)="setWorldRoll(action, { modifier: automationMod.value })"
                 />
                 @if (canEdit()) {
                   <button
@@ -604,19 +604,19 @@
                     class="grid size-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300"
                     [attr.aria-label]="'Excluir ' + action.name"
                     matTooltip="Excluir"
-                    (click)="removeWorldAbility(action)"
+                    (click)="removeWorldAutomation(action)"
                   >
                     <mat-icon class="!text-[18px]">delete</mat-icon>
                   </button>
                 }
               </div>
             } @empty {
-              <p class="py-6 text-center text-sm text-slate-500">Nenhuma habilidade ainda. Ex.: mordida, grito de guerra, magia.</p>
+              <p class="py-6 text-center text-sm text-slate-500">Nenhuma automação ainda. Ex.: mordida, grito de guerra, magia.</p>
             }
           </div>
         } @else {
         <div class="flex flex-col gap-1.5">
-          @for (action of abilities(); track action.id) {
+          @for (action of automations(); track action.id) {
             <div class="flex h-11 items-center gap-2.5 rounded-lg bg-white/5 pl-3 pr-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10">
               <mat-icon class="!size-5 shrink-0 !text-[20px] text-amber-300">{{ action.icon ?? 'bolt' }}</mat-icon>
               <button type="button" class="min-w-0 flex-1 truncate text-left" matTooltip="Configurar" (click)="openEntry.emit(action.id)">
@@ -637,7 +637,7 @@
               </button>
             </div>
           } @empty {
-            <p class="py-6 text-center text-sm text-slate-500">Nenhuma habilidade ainda. Ex.: ataque, magia, teste de resistência.</p>
+            <p class="py-6 text-center text-sm text-slate-500">Nenhuma automação ainda. Ex.: ataque, magia, teste de resistência.</p>
           }
         </div>
         }
@@ -651,16 +651,22 @@
   @let flaw = list === 'flaws';
   <div class="flex flex-col gap-2">
     @for (tag of tagsOf(theme, list); track tag.id) {
-      <!-- Tag: texto em cima, nível embaixo -->
+      <!-- Aspecto ou Defeito: texto, nível no losango (cima sobe, baixo desce), magia e remover -->
       <div class="rounded-lg p-1.5 ring-1" [class]="flaw ? 'bg-red-500/[0.04] ring-red-400/10' : 'bg-white/[0.03] ring-white/5'">
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1.5">
           <input
             #tagText
             class="sheet-input min-w-0 flex-1"
-            [placeholder]="flaw ? 'Defeito' : 'Tag'"
-            [attr.aria-label]="flaw ? 'Defeito do tema' : 'Tag do tema'"
+            [placeholder]="flaw ? 'Defeito' : 'Aspecto'"
+            [attr.aria-label]="flaw ? 'Defeito do tema' : 'Aspecto do tema'"
             [value]="tag.text"
             (input)="updateThemeTag(theme, list, tag.id, { text: tagText.value })"
+          />
+          <app-level-diamond
+            [value]="tag.level"
+            [negative]="flaw"
+            [label]="flaw ? 'Nível do defeito' : 'Nível do aspecto'"
+            (picked)="updateThemeTag(theme, list, tag.id, { level: $event })"
           />
           @if (!flaw) {
             <!-- Tag mágica: na rolagem vale o Poder escolhido e gasta essa Mana (Espírito) -->
@@ -679,13 +685,44 @@
             <mat-icon class="!text-[14px]">close</mat-icon>
           </button>
         </div>
-        <app-level-pips
-          class="mt-1"
-          [value]="tag.level"
-          [negative]="flaw"
-          [label]="flaw ? 'Nível do defeito' : 'Nível da tag'"
-          (picked)="updateThemeTag(theme, list, tag.id, { level: $event })"
-        />
+        @if (!flaw && skillsOn()) {
+          <!-- Habilidades do Aspecto: dois espaços (liberados ao jogador nos níveis 3 e 6) -->
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            @for (slot of skillSlots; track slot) {
+              @let skill = slotSkill(tag, slot);
+              @if (skill) {
+                <button
+                  type="button"
+                  class="flex h-7 max-w-full items-center gap-1 rounded-md bg-astral-500/15 px-2 text-xs font-medium text-astral-200 ring-1 ring-astral-400/40 hover:bg-astral-500/25"
+                  [matTooltip]="'Habilidade do espaço do nível ' + slotLevels[slot]"
+                  [matMenuTriggerFor]="skillChip"
+                  [matMenuTriggerData]="{ tag: tag, slot: slot }"
+                >
+                  <mat-icon class="!size-4 shrink-0 !text-[16px]">military_tech</mat-icon>
+                  <span class="truncate">{{ skill.name }}</span>
+                  @if (slotSkillLevel(tag) === 2 && slot === 1) {
+                    <span class="rounded bg-astral-400 px-1 text-[10px] font-bold text-ink-950">Nível 2</span>
+                  }
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 ring-dashed transition-colors disabled:cursor-not-allowed disabled:text-slate-600 disabled:ring-white/10"
+                  [class]="slotOpen(tag, slot) ? 'text-astral-300 ring-astral-400/40 hover:bg-white/5' : 'text-slate-600 ring-white/10'"
+                  [disabled]="!slotOpen(tag, slot)"
+                  [attr.aria-label]="'Escolher habilidade (espaço do nível ' + slotLevels[slot] + ')'"
+                  [matTooltip]="slotOpen(tag, slot) ? 'Escolher uma habilidade da mesa' : 'Liberado com o Aspecto no nível ' + slotLevels[slot]"
+                  [matMenuTriggerFor]="skillPicker"
+                  [matMenuTriggerData]="{ tag: tag, slot: slot }"
+                  (menuOpened)="skillQuery.set('')"
+                >
+                  <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+                  <span class="text-[10px] uppercase tracking-wider">Nível {{ slotLevels[slot] }}</span>
+                </button>
+              }
+            }
+          </div>
+        }
       </div>
     }
   </div>
@@ -696,7 +733,7 @@
     (click)="addThemeTag(theme, list)"
   >
     <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
-    {{ flaw ? 'Defeito' : 'Tag' }}
+    {{ flaw ? 'Defeito' : 'Aspecto' }}
   </button>
 </ng-template>
 
@@ -714,3 +751,59 @@
     {{ part === 'sheet' ? 'Ficha' : 'Inventário' }} {{ on ? 'visível para os jogadores' : 'só do mestre' }}
   </button>
 </ng-template>
+
+<!-- Escolher uma Habilidade da mesa para um espaço do Aspecto -->
+<mat-menu #skillPicker="matMenu" class="!max-w-sm">
+  <ng-template matMenuContent let-tag="tag" let-slot="slot">
+    <div class="px-3 pb-2 pt-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" role="presentation">
+      <p class="sheet-label mb-1.5">Espaço do nível {{ slotLevels[slot] }}</p>
+      <input
+        #skillSearch
+        class="sheet-input w-full"
+        placeholder="Buscar habilidade"
+        aria-label="Buscar habilidade"
+        [value]="skillQuery()"
+        (input)="skillQuery.set(skillSearch.value)"
+      />
+    </div>
+    <div class="max-h-72 overflow-y-auto">
+      @for (option of skillOptions(); track option.id) {
+        <button mat-menu-item (click)="pickSkill(tag, slot, option.id)">
+          <span class="flex min-w-0 flex-col py-1 leading-tight">
+            <span class="truncate font-book text-sm text-star-300">
+              {{ option.name }}
+              @if (sameInOtherSlot(tag, slot, option.id)) {
+                <span class="text-[10px] font-sans font-semibold uppercase tracking-wider text-astral-300"> · vira Nível 2</span>
+              }
+            </span>
+            <span class="truncate text-[11px] text-slate-400">{{ option.level1.effect || 'Sem efeito escrito.' }}</span>
+          </span>
+        </button>
+      } @empty {
+        <p class="px-3 py-3 text-xs text-slate-500">{{ skillQuery() ? 'Nenhuma habilidade com esse nome.' : 'O mestre ainda não criou habilidades nesta mesa.' }}</p>
+      }
+    </div>
+  </ng-template>
+</mat-menu>
+
+<!-- Habilidade escolhida: o card (no nível em que vale) e, para o mestre, trocar ou tirar -->
+<mat-menu #skillChip="matMenu" class="!max-w-sm">
+  <ng-template matMenuContent let-tag="tag" let-slot="slot">
+    @let chosen = slotSkill(tag, slot);
+    @if (chosen) {
+      <div class="w-80 max-w-full px-3 py-2" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()" role="presentation">
+        <app-skill-card [skill]="chosen" [level]="slotSkillLevel(tag)" />
+      </div>
+      @if (isGm()) {
+        <button mat-menu-item [matMenuTriggerFor]="skillPicker" [matMenuTriggerData]="{ tag: tag, slot: slot }" (menuOpened)="skillQuery.set('')">
+          <mat-icon>swap_horiz</mat-icon>
+          Trocar habilidade
+        </button>
+        <button mat-menu-item (click)="pickSkill(tag, slot, null)">
+          <mat-icon>close</mat-icon>
+          Tirar deste espaço
+        </button>
+      }
+    }
+  </ng-template>
+</mat-menu>
