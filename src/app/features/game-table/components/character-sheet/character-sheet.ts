@@ -208,10 +208,10 @@ export class CharacterSheetView {
   /** Jogadores da mesa que podem receber o controle do NPC. */
   readonly players = computed(() => this.session?.players() ?? []);
 
-  /** Jogador autorizado a controlar o NPC ('' = só o mestre). */
+  /** Jogador autorizado a controlar o NPC ('' = só o mestre; `null` no comando, que chega ao servidor). */
   setController(userId: string): void {
     const entry = this.entry();
-    if (entry) this.session?.updateEntry(entry.id, { controllerUserId: userId || undefined });
+    if (entry) this.session?.assignEntry(entry.id, userId || null);
   }
 
   /** Deixa a ficha ou o inventário deste token visível (só leitura) para os jogadores, ou não. */

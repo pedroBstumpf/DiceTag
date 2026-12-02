@@ -183,6 +183,13 @@ describe('permissões no servidor', () => {
     expect(run('setDropOrder', { dropId: 'x', index: 0 }, gm).ok).toBe(true);
   });
 
+  it('atribuir personagem ou NPC a um jogador: só o mestre; null tira', () => {
+    expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }).ok).toBe(false);
+    expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }, gm).ok).toBe(true);
+    expect(run('assignEntry', { entryId: 'pc-ana', userId: null }, gm).ok).toBe(true);
+    expect(run('assignEntry', { entryId: 'act-gm', userId: 'u-bia' }, gm).ok).toBe(false);
+  });
+
   it('token travado não se move, nem pelo mestre', () => {
     const locked = withScene(table(), { tokens: [{ id: 't-ana', entryId: 'pc-ana', x: 100, y: 100, locked: true }] });
     expect(run('moveToken', { placementId: 't-ana', x: 150, y: 100 }, ana, locked).reason).toMatch(/travado/);

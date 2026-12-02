@@ -227,6 +227,11 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if (entry.kind === 'automation' && canEditEntry(ctx.state, entryOf(ctx.state, entry.ownerEntryId), ctx.viewer)) return allow(p);
     return deny(NOT_ALLOWED);
   },
+  assignEntry: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const entry = entryOf(ctx.state, p.entryId);
+    return entry?.kind === 'character' || entry?.kind === 'npc' ? allow(p) : deny('Ficha não encontrada.');
+  },
   updateEntry: (p, ctx) => {
     const current = entryOf(ctx.state, p.entryId);
     if (!current) return deny('Arquivo não encontrado.');

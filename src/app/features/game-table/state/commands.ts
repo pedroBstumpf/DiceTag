@@ -1,7 +1,7 @@
 import { TableState } from '../../../core/models/table-session.model';
 import { addChallenge, removeChallenge, updateChallenge } from './challenges';
 import { addChatMessage, clearChat } from './chat';
-import { addEntry, removeEntry, setSoundMaster, setSoundPlaying, stopAllSounds, updateEntry } from './entries';
+import { addEntry, assignEntry, removeEntry, setSoundMaster, setSoundPlaying, stopAllSounds, updateEntry } from './entries';
 import { addWall, removeWall, setDoorOpen, setExplored, setFog, setFogMemory, setMapSize, updateWall } from './fog';
 import { addStroke, eraseStrokes, restoreStrokes } from './drawings';
 import { addDrop, moveDrop, removeDrop, setDropOrder, setDropQuantity, updateDrop } from './drops';
@@ -65,6 +65,8 @@ export const TABLE_COMMANDS = {
   addEntry,
   updateEntry,
   removeEntry,
+  // Dono do personagem / quem controla o NPC (só o mestre; null = ninguém)
+  assignEntry,
   // Ficha por campo (personagem, NPC da mesa, cópia do token de NPC)
   patchSheet,
   // Ficha de guilda (por campo) e quem faz parte dela (só o mestre)

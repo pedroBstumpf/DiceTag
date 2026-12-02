@@ -120,7 +120,8 @@ import * as rules from '../state/permissions';
 import { SheetAccess, Viewer } from '../state/permissions';
 import { EMPTY_LORE, EMPTY_STATE, normalizeState } from '../state/table-state';
 import { npcAutomationsOf, toStoredAutomation, withAutomation, withoutAutomation } from '../state/npc-automations';
-import { ResolvedToken, TokenPatch, copyPlacement, resolveToken, splitTokenPatch } from '../state/tokens';
+import { ResolvedToken, TokenPatch, copyPlacement, isTokenLocked, resolveToken, splitTokenPatch, transformOf } from '../state/tokens';
+import { Presentation, PresentedPart } from '../state/presentation';
 
 // Tipos e auxiliares que os componentes já importam daqui (moram em state/)
 export type { ResolvedToken, SheetAccess, TokenPatch };
@@ -329,6 +330,11 @@ export class TableSessionService extends SheetStore {
    * e a visão do streamer a exibe). null = nenhuma.
    */
   readonly showcase = signal<{ id: string; sheetId?: string } | null>(null);
+  /**
+   * Janelas que o mestre está mostrando aos jogadores (vem do servidor, a lista inteira): o mestre
+   * vê os botões acesos e o jogador abre cada janela na tela dele.
+   */
+  readonly presented = signal<readonly Presentation[]>([]);
   /** Último efeito recebido de outra pessoa (o Modo Streamer leva a câmera até ele). */
   readonly remoteFx = signal<{ from: Point; to: Point; at: number } | null>(null);
   /** Microfone desta tela ligado: reenviado à sala ao reconectar (a conexão nova começa sem). */
@@ -609,6 +615,8 @@ export class TableSessionService extends SheetStore {
       .filter((t) => ids.has(t.placement.id) && this.canEdit(t.entry))
       .sort((a, b) => (a.placement.id === primary ? -1 : b.placement.id === primary ? 1 : 0));
   });
+  /** Da seleção que a conta pode mexer, os que podem andar (os travados ficam: arrastar, WASD). */
+  readonly movingSelection = computed(() => this.movableSelection().filter((t) => !isTokenLocked(t.placement)));
   /** Modo da ferramenta Névoa: desenhar parede em linha, em círculo ou apagar. */
   readonly wallMode = signal<WallMode>('line');
   /** Mestre: mostrar paredes mesmo fora da ferramenta Névoa. */
@@ -726,7 +734,9 @@ export class TableSessionService extends SheetStore {
     // Visão do streamer: a ficha que o mestre mandou mostrar abre inteira, só leitura
     if (this.spectator() && this.showcase()?.sheetId === sheetId) return { edit: false, sheet: true, inventory: true };
     const placementId = tokenSheetPlacement(sheetId);
-    return rules.sheetAccess(this.viewer(), this.sheetData(sheetId), placementId ? this.findPlacement(placementId) : undefined);
+    const access = rules.sheetAccess(this.viewer(), this.sheetData(sheetId), placementId ? this.findPlacement(placementId) : undefined);
+    // Ficha que o mestre está mostrando aos jogadores: a parte mostrada abre em só leitura
+    return this.spectator() ? access : rules.presentedAccess(access, this.presented(), sheetId);
   }
 
   /** Pode abrir a ficha (ao menos uma parte visível). */
@@ -748,6 +758,21 @@ export class TableSessionService extends SheetStore {
   placementById(placementId: string): TokenPlacement | undefined {
     return this.findPlacement(placementId);
   }
+
+  /**
+   * Jogadores para o "Atribuir a": os de `players` (donos de personagem) e quem está na sala agora
+   * com papel de jogador, sem repetir (assim dá para entregar um personagem a quem ainda não tem um).
+   */
+  readonly assignablePlayers = computed(() => {
+    const out = [...this.players()];
+    const known = new Set(out.map((p) => p.userId));
+    for (const person of this.presence()) {
+      if (person.role !== 'player' || known.has(person.userId)) continue;
+      known.add(person.userId);
+      out.push({ userId: person.userId, label: person.name });
+    }
+    return out;
+  });
 
   /**
    * Jogadores da mesa que podem receber o controle de um NPC: as contas donas de
@@ -1199,6 +1224,19 @@ export class TableSessionService extends SheetStore {
     this.room?.sendEvent({ kind: 'showcase', id, ...(id && sheetId && { sheetId }) });
   }
 
+  /**
+   * Mestre: mostra a janela `id` aos jogadores (ou para). `sheetId` = a ficha da mesa que ela exibe;
+   * `part` = só a aba Ficha ou só o Inventário. O botão acende quando o servidor confirma (`presented`).
+   */
+  setPresented(id: string, active: boolean, sheetId?: string, part?: PresentedPart): void {
+    this.room?.sendEvent({ kind: 'present', id, active, ...(active && sheetId && { sheetId }), ...(active && part && { part }) });
+  }
+
+  /** A janela `id` está sendo mostrada aos jogadores (com a parte, se for só uma). */
+  presentedOf(id: string): Presentation | undefined {
+    return this.presented().find((p) => p.id === id);
+  }
+
   /** Mestre: manda a visão do streamer mostrar esta vista (null = vista geral). */
   sendStreamerView(view: StreamerView | null): void {
     const sceneId = this.activeSceneId();
@@ -1240,6 +1278,7 @@ export class TableSessionService extends SheetStore {
     this.micOn = false;
     this.streamerView.set(null);
     this.showcase.set(null);
+    this.presented.set([]);
     this.remoteFx.set(null);
     this.clearTyping();
     this.serverVision.set(null);
@@ -1306,6 +1345,11 @@ export class TableSessionService extends SheetStore {
       this.showcase.set(event.id ? { id: event.id, ...(event.sheetId && { sheetId: event.sheetId }) } : null);
       return;
     }
+    if (event.kind === 'presented') {
+      this.presented.set(event.items);
+      return;
+    }
+    if (event.kind === 'present') return;
     if (event.sceneId !== this.activeSceneId()) return;
     if (event.kind === 'streamerView') {
       this.streamerView.set({ view: event.view, at: Date.now() });
@@ -2410,6 +2454,62 @@ export class TableSessionService extends SheetStore {
     });
   }
 
+  // --- Ordem, trava e transformação (menu de botão direito) ---------------------
+
+  /** Leva o token para cima de todos (fim da lista da cena). */
+  bringTokenToFront(placementId: string): void {
+    const count = this.sceneTokensOf(placementId);
+    if (count) this.dispatch('setTokenOrder', { placementId, index: count - 1 });
+  }
+
+  /** Leva o token para baixo de todos (início da lista da cena). */
+  sendTokenToBack(placementId: string): void {
+    if (this.sceneTokensOf(placementId)) this.dispatch('setTokenOrder', { placementId, index: 0 });
+  }
+
+  /** Quantos tokens tem a cena do token (0 = token não encontrado). */
+  private sceneTokensOf(placementId: string): number {
+    return this.scenes().find((s) => s.tokens?.some((t) => t.id === placementId))?.tokens?.length ?? 0;
+  }
+
+  bringDropToFront(dropId: string): void {
+    const count = findDrop(this.scenes(), dropId)?.scene.drops?.length ?? 0;
+    if (count) this.dispatch('setDropOrder', { dropId, index: count - 1 });
+  }
+
+  sendDropToBack(dropId: string): void {
+    if (findDrop(this.scenes(), dropId)) this.dispatch('setDropOrder', { dropId, index: 0 });
+  }
+
+  /** Trava (não muda de posição) ou destrava o token. */
+  setTokenLocked(placementId: string, locked: boolean): void {
+    this.dispatch('setTokenLock', { placementId, locked });
+  }
+
+  /** Espelha a imagem do token na horizontal (`x`) ou na vertical (`y`). */
+  flipToken(placementId: string, axis: 'x' | 'y'): void {
+    const placement = this.findPlacement(placementId);
+    if (!placement) return;
+    const t = transformOf(placement);
+    this.dispatch('setTokenTransform', { placementId, ...t, ...(axis === 'x' ? { flipX: !t.flipX } : { flipY: !t.flipY }) });
+  }
+
+  /** Gira a imagem do token até `degrees` (qualquer número: o comando normaliza para 0–359). */
+  rotateTokenTo(placementId: string, degrees: number): void {
+    const placement = this.findPlacement(placementId);
+    if (placement) this.dispatch('setTokenTransform', { placementId, ...transformOf(placement), rotation: Math.round(degrees) });
+  }
+
+  /** Tira espelhos e giro da imagem do token. */
+  resetTokenTransform(placementId: string): void {
+    this.dispatch('setTokenTransform', { placementId, flipX: false, flipY: false, rotation: 0 });
+  }
+
+  /** Mestre: atribui o personagem (dono) ou o NPC (quem controla, todos os tokens dele) a um jogador; null = ninguém. */
+  assignEntry(entryId: string, userId: string | null): void {
+    this.dispatch('assignEntry', { entryId, userId });
+  }
+
   moveToken(placementId: string, p: Point): void {
     if (this.canMoveTokenTo(placementId, p)) this.dispatch('moveToken', { placementId, x: p.x, y: p.y });
   }
@@ -2429,6 +2529,7 @@ export class TableSessionService extends SheetStore {
    */
   canMoveTokenTo(placementId: string, to: Point): boolean {
     const placement = this.findPlacement(placementId);
+    if (placement && isTokenLocked(placement)) return false;
     if (!placement || !rules.wallsBlockMovement(this.viewer())) return true;
     return !movePathBlocked(placement, to, this.segmentsAt(levelOf(placement)));
   }

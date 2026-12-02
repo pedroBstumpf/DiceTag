@@ -373,6 +373,7 @@ export const COMMAND_SCHEMAS = {
   // Arquivos da mesa
   addEntry: z.strictObject({ entry: entrySchema }),
   updateEntry: z.strictObject({ entryId: id, patch: z.strictObject(entryFields).partial() }),
+  assignEntry: z.strictObject({ entryId: id, userId: accountId.nullable() }),
   removeEntry: z.strictObject({ entryId: id }),
   // `bars`: só o servidor define (raça que muda o máximo); a regra ignora o que o jogador mandar
   patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, bars: z.array(barSchema).max(20).optional() }),

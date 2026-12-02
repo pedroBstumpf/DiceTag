@@ -1,6 +1,7 @@
 import { Point } from '../../../core/models/geometry.model';
 import { FxKind, RollConfig, TableRole, TableState } from '../../../core/models/table-session.model';
 import { TableCommandType } from '../state/commands';
+import { Presentation } from '../state/presentation';
 
 /**
  * Uma conta conectada, segundo o servidor (o papel vem da conta: dono = mestre). É o `you` do
@@ -58,7 +59,11 @@ export type RoomEvent =
    * Modo Streamer: janela que o mestre mostra na transmissão (`id` da janela; null = nenhuma) e a
    * ficha da mesa que ela exibe (`sheetId`: a visão do streamer recebe essa ficha inteira).
    */
-  | { kind: 'showcase'; id: string | null; sheetId?: string };
+  | { kind: 'showcase'; id: string | null; sheetId?: string }
+  /** Mostrar aos jogadores: o mestre abre (`active`) ou fecha a janela `id` na tela de todos os jogadores. */
+  | ({ kind: 'present'; active: boolean } & Presentation)
+  /** Do servidor: a lista inteira do que o mestre está mostrando aos jogadores agora. */
+  | { kind: 'presented'; items: Presentation[] };
 
 /** Pedido de rolagem: o servidor sorteia, recalcula as tags com a ficha atual e grava no chat. */
 export interface RoomRoll {

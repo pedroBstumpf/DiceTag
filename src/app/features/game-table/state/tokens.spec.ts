@@ -1,5 +1,5 @@
 import { Scene, TableEntry, TableState, TokenPlacement, TokenSettings, defaultToken } from '../../../core/models/table-session.model';
-import { addEntry, removeEntry, setSoundMaster, updateEntry } from './entries';
+import { addEntry, assignEntry, removeEntry, setSoundMaster, updateEntry } from './entries';
 import { findPlacement } from './helpers';
 import {
   copyPlacement,
@@ -226,5 +226,19 @@ describe('ordem, trava e transformação do token', () => {
     const reset = setTokenTransform(turned, { placementId: 't1', flipX: false, flipY: false, rotation: 0 });
     expect(findPlacement(reset.scenes, 't1')).toEqual({ id: 't1', entryId: 'pc', x: 0, y: 0 });
     expect(setTokenTransform(turned, { placementId: 't1', flipX: true, flipY: false, rotation: 270 })).toBe(turned);
+  });
+});
+
+describe('atribuir a um jogador', () => {
+  it('personagem: dono; NPC: quem controla; null tira; mesmo valor = mesmo estado', () => {
+    const s = table();
+    const pc = assignEntry(s, { entryId: 'pc', userId: 'u1' });
+    expect(pc.entries.find((e) => e.id === 'pc')?.ownerUserId).toBe('u1');
+    const npc = assignEntry(pc, { entryId: 'npc', userId: 'u2' });
+    expect(npc.entries.find((e) => e.id === 'npc')?.controllerUserId).toBe('u2');
+    const cleared = assignEntry(npc, { entryId: 'npc', userId: null });
+    expect('controllerUserId' in cleared.entries.find((e) => e.id === 'npc')!).toBe(false);
+    expect(assignEntry(cleared, { entryId: 'npc', userId: null })).toBe(cleared);
+    expect(assignEntry(s, { entryId: 'act', userId: 'u1' })).toBe(s);
   });
 });
