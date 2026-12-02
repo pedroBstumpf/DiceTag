@@ -1,9 +1,9 @@
-<nav class="glass flex flex-col items-center gap-1 rounded-xl p-1.5 shadow-xl shadow-black/40">
+<nav class="glass flex flex-col items-center gap-0.5 rounded-xl p-1.5 shadow-xl shadow-black/40">
   <!-- Ferramentas -->
   @for (tool of tools(); track tool.id) {
     <button
       type="button"
-      class="grid size-10 place-items-center rounded-lg transition-colors"
+      class="grid size-9 place-items-center rounded-lg transition-colors"
       [class]="
         tool.soon
           ? 'cursor-not-allowed text-slate-600'
@@ -21,12 +21,10 @@
     </button>
   }
 
-  <span class="my-1 h-px w-7 bg-white/10"></span>
-
   <!-- Habilidades da mesa (todos abrem; só o mestre edita) -->
   <button
     type="button"
-    class="grid size-10 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+    class="grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
     matTooltip="Habilidades da mesa"
     matTooltipPosition="right"
     aria-label="Habilidades da mesa"
@@ -38,7 +36,7 @@
   @if (session.role() === 'gm') {
     <button
       type="button"
-      class="grid size-10 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
+      class="grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
       matTooltip="Nova Barra de Desafio"
       matTooltipPosition="right"
       aria-label="Nova Barra de Desafio"
@@ -53,7 +51,7 @@
   @if (session.role() === 'gm' && session.isometric()) {
     <button
       type="button"
-      class="relative grid size-10 place-items-center rounded-lg transition-colors"
+      class="relative grid size-9 place-items-center rounded-lg transition-colors"
       [class]="session.levelsOpen() ? 'bg-astral-400 text-ink-950 ring-1 ring-astral-500' : 'text-slate-300 hover:bg-white/10 hover:text-white'"
       matTooltip="Camadas do mapa (PageUp/PageDown)"
       matTooltipPosition="right"
@@ -70,20 +68,14 @@
     </button>
   }
 
-  <!-- Zoom -->
-  <button type="button" class="grid size-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white" matTooltip="Aproximar (+)" matTooltipPosition="right" (click)="zoomIn.emit()">
-    <mat-icon>zoom_in</mat-icon>
-  </button>
-  <button type="button" class="grid size-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white" matTooltip="Afastar (−)" matTooltipPosition="right" (click)="zoomOut.emit()">
-    <mat-icon>zoom_out</mat-icon>
-  </button>
-  <button type="button" class="grid size-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white" matTooltip="Enquadrar mapa" matTooltipPosition="right" (click)="fit.emit()">
+  <!-- Enquadrar (o zoom fica na roda do mouse e nas teclas + e -) -->
+  <button type="button" class="grid size-9 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white" matTooltip="Enquadrar mapa" matTooltipPosition="right" (click)="fit.emit()">
     <mat-icon>fit_screen</mat-icon>
   </button>
 
-  <span class="my-1 h-px w-7 bg-white/10"></span>
+  <span class="my-1 h-px w-6 bg-white/10"></span>
 
-  <button type="button" class="grid size-10 place-items-center rounded-lg text-slate-500 hover:bg-white/10 hover:text-white" matTooltip="Esconder ferramentas" matTooltipPosition="right" (click)="hide.emit()">
+  <button type="button" class="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-white/10 hover:text-white" matTooltip="Esconder ferramentas" matTooltipPosition="right" (click)="hide.emit()">
     <mat-icon>left_panel_close</mat-icon>
   </button>
 </nav>

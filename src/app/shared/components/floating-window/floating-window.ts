@@ -9,7 +9,7 @@ type PointerAction = 'move' | 'resize-e' | 'resize-s' | 'resize-se';
 
 const MIN_WIDTH = 280;
 const MIN_HEIGHT = 180;
-const HEADER_HEIGHT = 44;
+const HEADER_HEIGHT = 40;
 
 /**
  * Janela flutuante reutilizável.

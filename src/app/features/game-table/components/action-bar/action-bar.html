@@ -12,7 +12,7 @@
   <div class="flex shrink-0 flex-col gap-1 rounded-lg bg-ink-950/60 p-1 text-[11px] font-semibold">
     <button
       type="button"
-      class="rounded-md px-2 py-1 transition-colors"
+      class="rounded-md px-2 py-0.5 transition-colors"
       [class]="session.role() === 'gm' ? 'bg-astral-500/25 text-astral-300' : 'text-slate-500 hover:text-slate-300'"
       matTooltip="Ações do mestre"
       (click)="session.setRole('gm')"
@@ -21,7 +21,7 @@
     </button>
     <button
       type="button"
-      class="rounded-md px-2 py-1 transition-colors"
+      class="rounded-md px-2 py-0.5 transition-colors"
       [class]="session.role() === 'player' ? 'bg-astral-500/25 text-astral-300' : 'text-slate-500 hover:text-slate-300'"
       matTooltip="Ações do jogador"
       (click)="session.setRole('player')"
@@ -73,7 +73,7 @@
     @for (slot of slots(); track slot.key; let i = $index) {
       <button
         type="button"
-        class="relative grid size-14 shrink-0 place-items-center rounded-lg border transition-all"
+        class="relative grid size-12 shrink-0 place-items-center rounded-lg border transition-all"
         [class]="
           slot.entry
             ? 'border-astral-400/30 bg-gradient-to-b from-ink-700 to-ink-850 text-star-300 hover:border-astral-300/70 hover:shadow-[0_0_14px_rgb(232_201_122/0.35)]'
@@ -95,13 +95,13 @@
   </div>
 
   <!-- Ação padrão: rolagem básica (2d12/3d6 + modificador na hora), para mestre e jogador -->
-  <span class="h-10 w-px shrink-0 bg-white/10"></span>
+  <span class="h-9 w-px shrink-0 bg-white/10"></span>
   <button
     #rollButton
     type="button"
     cdkOverlayOrigin
     #rollOrigin="cdkOverlayOrigin"
-    class="flex size-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg ring-1 transition-colors"
+    class="flex size-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg ring-1 transition-colors"
     [class]="rollOpen() ? 'bg-astral-500/35 text-astral-100 ring-astral-300/70' : 'bg-astral-500/15 text-astral-200 ring-astral-400/40 hover:bg-astral-500/25'"
     matTooltip="Rolar dados (2d12 ou 3d6 + modificador)"
     aria-label="Rolar dados"

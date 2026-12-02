@@ -40,7 +40,8 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 
 /**
  * Barra de ferramentas (lateral esquerda da mesa):
- * ferramentas de mapa, Habilidades da mesa, Barra de Desafio (mestre) e controles de zoom (a grade fica nas opções da cena).
+ * ferramentas de mapa, Habilidades da mesa, Barra de Desafio (mestre) e enquadrar o mapa (a grade fica nas opções da
+ * cena; o zoom, na roda do mouse e nas teclas + e -).
  * Ferramentas com opções (ex.: Névoa) abrem um submenu ao lado da barra.
  */
 @Component({
@@ -54,8 +55,7 @@ export class ToolBar {
   /** Ferramentas do papel atual (a Névoa some no papel de jogador). */
   readonly tools = computed(() => TABLE_TOOLS.filter((t) => !t.gmOnly || this.session.role() === 'gm'));
 
-  readonly zoomIn = output();
-  readonly zoomOut = output();
+  /** Enquadrar o mapa (o zoom fica na roda do mouse e nas teclas + e -). */
   readonly fit = output();
   readonly hide = output();
   /** Abrir a lista de Habilidades da mesa (janela da página). */

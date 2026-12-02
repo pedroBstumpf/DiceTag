@@ -45,12 +45,11 @@
     <app-scene-bar class="absolute inset-x-3 top-0 z-10 animate-fade-in" [table]="t" (streamerOpened)="open('streamer')" />
   }
 
-  <!-- Esquerda: ferramentas -->
+  <!-- Esquerda: ferramentas (no topo, alinhada ao painel direito: 12px abaixo da barra de cenas) -->
   @if (panels.tools) {
     <app-tool-bar
-      class="absolute left-3 top-1/2 z-10 -translate-y-1/2 animate-fade-in"
-      (zoomIn)="map.zoomBy(1.2)"
-      (zoomOut)="map.zoomBy(1 / 1.2)"
+      class="absolute left-3 z-10 animate-fade-in"
+      [class]="panels.scenes ? 'top-[56px]' : 'top-3'"
       (fit)="map.fit()"
       (hide)="session.togglePanel('tools')"
       (skillsOpened)="open('skills')"
@@ -60,10 +59,10 @@
   <!-- Direita: fichas, lore, sons, automações -->
   @if (panels.side) {
     <aside
-      class="glass absolute bottom-3 right-3 z-10 flex w-80 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl shadow-xl shadow-black/40 animate-fade-in"
-      [class]="panels.scenes ? 'top-[60px]' : 'top-3'"
+      class="glass absolute bottom-3 right-3 z-10 flex w-76 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl shadow-xl shadow-black/40 animate-fade-in"
+      [class]="panels.scenes ? 'top-[56px]' : 'top-3'"
     >
-      <header class="flex h-10 shrink-0 items-center justify-between border-b border-astral-500/30 pl-4 pr-1">
+      <header class="flex h-9 shrink-0 items-center justify-between border-b border-astral-500/30 pl-4 pr-1">
         <h2 class="inscription text-xs font-semibold text-star-400">Painel da mesa</h2>
         <button mat-icon-button class="!size-8 !p-1" matTooltip="Esconder painel" (click)="session.togglePanel('side')">
           <mat-icon class="!text-[18px]">right_panel_close</mat-icon>
@@ -77,8 +76,8 @@
   @if (panels.actions) {
     <div
       class="pointer-events-none absolute bottom-3 left-0 z-10 flex justify-center px-3 animate-fade-in"
-      [style.right.px]="panels.side ? 332 : 0"
-      [style.left.px]="panels.tools ? 64 : 0"
+      [style.right.px]="panels.side ? 316 : 0"
+      [style.left.px]="panels.tools ? 60 : 0"
     >
       <app-action-bar class="pointer-events-auto max-w-full" (opened)="open($event)" (used)="onActionUsed($event)" />
     </div>
@@ -88,9 +87,9 @@
   @let reminder = session.skillReminder();
   @if (reminder) {
     <div
-      class="pointer-events-none absolute bottom-[104px] left-0 z-10 flex justify-center px-3"
-      [style.right.px]="panels.side ? 332 : 0"
-      [style.left.px]="panels.tools ? 64 : 0"
+      class="pointer-events-none absolute bottom-[92px] left-0 z-10 flex justify-center px-3"
+      [style.right.px]="panels.side ? 316 : 0"
+      [style.left.px]="panels.tools ? 60 : 0"
     >
       <app-skill-reminder class="w-80 max-w-full animate-fade-in shadow-xl shadow-black/40" [names]="reminder.names" />
     </div>

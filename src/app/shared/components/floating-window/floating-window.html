@@ -1,6 +1,6 @@
 <!-- Barra de título: arraste para mover, duplo clique para maximizar -->
 <header
-  class="flex h-11 shrink-0 touch-none items-center gap-1 border-b border-astral-500/30 bg-ink-800/70 pl-3 pr-1"
+  class="flex h-10 shrink-0 touch-none items-center gap-1 border-b border-astral-500/30 bg-ink-800/70 pl-3 pr-1"
   [class]="pinned() || maximized() ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'"
   (pointerdown)="startPointer($event, 'move')"
   (dblclick)="toggleMaximize()"

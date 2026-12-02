@@ -101,7 +101,7 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
 };
 
 /** Espaço ocupado por cada barra (para enquadrar o mapa na área livre). */
-const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
+const PANEL_SPACE = { top: 56, left: 72, right: 328, bottom: 92 };
 
 /**
  * Tela da mesa de jogo — a mais importante do app.
