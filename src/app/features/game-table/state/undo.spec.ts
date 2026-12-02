@@ -31,6 +31,23 @@ describe('desfazer: o comando que volta atrás', () => {
     expect(roundTrip(sized, { type: 'updatePlacement', payload: { placementId: 't', patch: { size: 4 } } })).toEqual(sized);
   });
 
+  it('tokens: ordem, trava e transformação', () => {
+    const two = table(scene({ tokens: [{ id: 't', entryId: 'pc', x: 10, y: 20 }, { id: 'u', entryId: 'pc', x: 0, y: 0 }] }));
+    expect(roundTrip(two, { type: 'setTokenOrder', payload: { placementId: 't', index: 1 } })).toEqual(two);
+    expect(roundTrip(two, { type: 'setTokenLock', payload: { placementId: 't', locked: true } })).toEqual(two);
+    const turned = applyCommand(two, { type: 'setTokenTransform', payload: { placementId: 't', flipX: true, flipY: false, rotation: 45 } });
+    expect(roundTrip(turned, { type: 'setTokenTransform', payload: { placementId: 't', flipX: false, flipY: true, rotation: 90 } })).toEqual(turned);
+    expect(roundTrip(two, { type: 'setTokenTransform', payload: { placementId: 't', flipX: false, flipY: false, rotation: 30 } })).toEqual(two);
+    // Sem mudança: nada para desfazer
+    expect(inverseOf(two, { type: 'setTokenLock', payload: { placementId: 't', locked: false } })).toBeNull();
+    expect(inverseOf(two, { type: 'setTokenOrder', payload: { placementId: 't', index: 0 } })).toBeNull();
+  });
+
+  it('itens no chão: ordem', () => {
+    const drops = table(scene({ drops: ['a', 'b'].map((id) => ({ id, x: 0, y: 0, item: { id: `i-${id}`, itemId: 'x' } })) }));
+    expect(roundTrip(drops, { type: 'setDropOrder', payload: { dropId: 'a', index: 1 } })).toEqual(drops);
+  });
+
   it('o token da ficha (tamanho do personagem) volta inteiro', () => {
     const base = withToken();
     const token = { ...base.entries[0].token!, size: 3 };

@@ -4,6 +4,7 @@ import { TableCommand, applyCommand } from './commands';
 import { strokesToErase } from './drawings';
 import { findDrop } from './drops';
 import { findPlacement } from './helpers';
+import { isTokenLocked, transformOf } from './tokens';
 
 /**
  * Desfazer e refazer na mesa (Ctrl+Z / Ctrl+Y) — funções puras, sem Angular.
@@ -12,7 +13,7 @@ import { findPlacement } from './helpers';
  * enviar esse comando: na mesa online ele passa pelas mesmas regras do servidor que qualquer outro
  * (ninguém desfaz o que não poderia fazer). São usados só comandos que já existem.
  *
- * Cobre o que se faz no mapa: tokens (colocar, mover, tamanho/camada/opções, tirar), paredes e
+ * Cobre o que se faz no mapa: tokens (colocar, mover, tamanho/camada/opções, ordem, trava, giro, tirar), paredes e
  * portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de Desafio. Ficam de fora: rolagens, chat,
  * compras e transferências, fichas, cenas e camadas, e remoções que apagam imagens (um token de
  * NPC ou item no chão com imagem própria): a imagem já foi apagada e não volta.
@@ -103,6 +104,22 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       const value = !!(command.payload.part === 'sheet' ? t.sheetPublic : t.inventoryPublic);
       return value === command.payload.value ? null : one({ type: 'setTokenPublic', payload: { ...command.payload, value } });
     }
+    case 'setTokenOrder': {
+      const scene = state.scenes.find((s) => s.tokens?.some((t) => t.id === command.payload.placementId));
+      const index = scene?.tokens?.findIndex((t) => t.id === command.payload.placementId) ?? -1;
+      if (index < 0 || applyCommand(state, command) === state) return null;
+      return one({ type: 'setTokenOrder', payload: { placementId: command.payload.placementId, index } });
+    }
+    case 'setTokenLock': {
+      const t = findPlacement(state.scenes, command.payload.placementId);
+      if (!t || isTokenLocked(t) === command.payload.locked) return null;
+      return one({ type: 'setTokenLock', payload: { placementId: t.id, locked: isTokenLocked(t) } });
+    }
+    case 'setTokenTransform': {
+      const t = findPlacement(state.scenes, command.payload.placementId);
+      if (!t || applyCommand(state, command) === state) return null;
+      return one({ type: 'setTokenTransform', payload: { placementId: t.id, ...transformOf(t) } });
+    }
 
     // --- Paredes e portas
     case 'addWall':
@@ -175,6 +192,12 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       const drop = findDrop(state.scenes, command.payload.dropId)?.drop;
       if (!drop || (drop.x === command.payload.x && drop.y === command.payload.y)) return null;
       return one({ type: 'moveDrop', payload: { dropId: drop.id, x: drop.x, y: drop.y } });
+    }
+    case 'setDropOrder': {
+      const found = findDrop(state.scenes, command.payload.dropId);
+      const index = found?.scene.drops?.findIndex((d) => d.id === command.payload.dropId) ?? -1;
+      if (index < 0 || applyCommand(state, command) === state) return null;
+      return one({ type: 'setDropOrder', payload: { dropId: command.payload.dropId, index } });
     }
     case 'setDropQuantity': {
       const drop = findDrop(state.scenes, command.payload.dropId)?.drop;

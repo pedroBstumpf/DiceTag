@@ -10,6 +10,7 @@ import {
   inventoryHolder,
   isDown,
   isGuildMember,
+  isTokenLocked,
   normalizeGuild,
   levelOf,
   MAX_SKILLS,
@@ -91,6 +92,7 @@ const NO_EIROS = 'Eiros insuficientes.';
 
 const isGm = (ctx: RuleContext) => ctx.viewer.role === 'gm';
 const gmOnly = <K extends TableCommandType>(): Rule<K> => (payload, ctx) => (isGm(ctx) ? allow(payload) : deny(ONLY_GM));
+const LOCKED = 'Token travado: destrave antes de mover.';
 const sceneOf = (state: TableState, sceneId: string): Scene | undefined => state.scenes.find((s) => s.id === sceneId);
 const entryOf = (state: TableState, entryId: string | undefined): TableEntry | undefined =>
   entryId ? state.entries.find((e) => e.id === entryId) : undefined;
@@ -127,6 +129,18 @@ function canEditPlacement(state: TableState, placementId: string, viewer: Viewer
   const placement = findPlacement(state.scenes, placementId);
   return !!placement && canEditEntry(state, entryOf(state, placement.entryId), viewer);
 }
+
+/** O token existe e está travado (ninguém o move, nem o mestre: destrava antes). */
+function lockedToken(state: TableState, placementId: string): boolean {
+  const placement = findPlacement(state.scenes, placementId);
+  return !!placement && isTokenLocked(placement);
+}
+
+/** Regra de quem edita o token: o mestre ou quem pode editar a ficha de origem. */
+const placementEditor =
+  <K extends 'setTokenOrder' | 'setTokenLock' | 'setTokenTransform'>(): Rule<K> =>
+  (p, ctx) =>
+    isGm(ctx) || canEditPlacement(ctx.state, p.placementId, ctx.viewer) ? allow(p) : deny(NOT_ALLOWED);
 
 /** Cena onde está o token. */
 function sceneOfPlacement(state: TableState, placementId: string): Scene | undefined {
@@ -301,6 +315,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     return allow({ ...p, placement: { id, entryId, x, y, ...(level !== undefined && { level }) } });
   },
   updatePlacement: (p, ctx) => {
+    if ((p.patch.x !== undefined || p.patch.y !== undefined) && lockedToken(ctx.state, p.placementId)) return deny(LOCKED);
     if (isGm(ctx)) return allow(p);
     if (!canEditPlacement(ctx.state, p.placementId, ctx.viewer)) return deny(NOT_ALLOWED);
     if (p.patch.sheetPublic !== undefined || p.patch.inventoryPublic !== undefined) return deny(ONLY_GM);
@@ -320,12 +335,14 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     return allow({ ...p, patch: { ...p.patch, ...change.payload } });
   },
   moveToken: (p, ctx) => {
+    if (lockedToken(ctx.state, p.placementId)) return deny(LOCKED);
     if (isGm(ctx)) return allow(p);
     if (!canEditPlacement(ctx.state, p.placementId, ctx.viewer)) return deny(NOT_ALLOWED);
     const problem = playerMoveProblem(ctx, p.placementId, p.x, p.y);
     return problem ? deny(problem) : allow(p);
   },
   moveTokens: (p, ctx) => {
+    if (p.moves.some((m) => lockedToken(ctx.state, m.placementId))) return deny(LOCKED);
     if (isGm(ctx)) return allow(p);
     for (const m of p.moves) {
       if (!canEditPlacement(ctx.state, m.placementId, ctx.viewer)) return deny(NOT_ALLOWED);
@@ -336,6 +353,10 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   },
   removeToken: (p, ctx) => (isGm(ctx) || canEditPlacement(ctx.state, p.placementId, ctx.viewer) ? allow(p) : deny(NOT_ALLOWED)),
   setTokenPublic: gmOnly(),
+  // Ordem de desenho, trava e giro: quem edita o token (a trava não é só do mestre: o jogador destrava o dele)
+  setTokenOrder: placementEditor(),
+  setTokenLock: placementEditor(),
+  setTokenTransform: placementEditor(),
 
   // Itens no mapa: do mestre (largar/pegar pelo jogador vira um comando atômico do servidor — SPEC §1)
   addDrop: (p, ctx) => {
@@ -347,6 +368,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   moveDrop: gmOnly(),
   setDropQuantity: gmOnly(),
   updateDrop: gmOnly(),
+  setDropOrder: gmOnly(),
   removeDrop: gmOnly(),
 
   // Itens que mudam de lugar: um comando só, com preço e estoque conferidos AQUI (o cliente não escolhe o valor)

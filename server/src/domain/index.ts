@@ -48,7 +48,7 @@ export {
   type GuildSheet,
 } from '../../../src/app/core/models/guild.model';
 export { equippedTagLevels, quantityOf, type ItemSources } from '../../../src/app/features/game-table/utils/inventory';
-export { resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
+export { isTokenLocked, resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
 export {
   isPointVisible,
   sameVisionSources,

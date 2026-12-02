@@ -1,5 +1,5 @@
 import { DroppedItem, MAX_TOKEN_SIZE, MIN_TOKEN_SIZE, Scene, TableState } from '../../../core/models/table-session.model';
-import { mapScene } from './helpers';
+import { mapScene, moveInList } from './helpers';
 
 /**
  * Itens largados no mapa ("drops"): comandos puros para largar, mover, alterar e tirar.
@@ -45,6 +45,15 @@ export function updateDrop(state: TableState, p: { dropId: string; patch: Partia
   const patch = { ...p.patch };
   if (patch.size !== undefined) patch.size = Math.min(MAX_TOKEN_SIZE, Math.max(MIN_TOKEN_SIZE, patch.size));
   return mapDrop(state, p.dropId, (d) => ({ ...d, ...patch }));
+}
+
+/** Posição do item na lista da cena (ordem de desenho: o último fica por cima), com o índice final. */
+export function setDropOrder(state: TableState, p: { dropId: string; index: number }): TableState {
+  const found = findDrop(state.scenes, p.dropId);
+  const list = found?.scene.drops;
+  if (!found || !list) return state;
+  const drops = moveInList(list, p.dropId, p.index);
+  return drops === list ? state : mapScene(state, found.scene.id, (sc) => ({ ...sc, drops }));
 }
 
 /** Tira o item do mapa (pego por alguém ou removido pelo mestre). */
