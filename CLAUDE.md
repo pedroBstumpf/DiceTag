@@ -855,7 +855,7 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
   tokens selecionados, pincel, modo de parede, sons tocando, pilhas de desfazer/refazer, efeitos na tela, tokens copiados (Ctrl+C).
 
 ### Ficha de personagem (`CharacterSheetView`, `TableEntry.sheet`)
-- Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, labels,
+- Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, size?, age?, labels,
   relations, themes, inventory, notes, eiros }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
   gravados por `updateSheet(entryId, patch)`, que manda só os campos alterados (comando `patchSheet`, `state/sheets.ts`;
   quem aplica junta com a ficha atual). NPC-referência grava no bestiário; token de NPC antigo, ainda sem cópia própria,
@@ -868,6 +868,10 @@ Com `prefers-contrast: more`, as texturas somem e os filetes ficam sólidos.
     acompanha, entre 0 e o máximo; máximo ≥ 1). Raça e sub-raça somam; trocar ou limpar um campo desfaz só o que ele
     aplicou (`CharacterSheet.appliedRaces`; `raceRef`/`subraceRef` guardam a escolha). Fichas antigas com texto livre
     mostram o texto até uma raça ser escolhida. Características que já eram rótulos não são duplicadas nem removidas.
+    **Tamanho e Idade** (personagem e NPC, ao lado de Raça e Sub-raça): listas fixas, gravadas como o **número** da
+    opção (`CharacterSheet.size`/`age`, 1 a 6; ausente = nenhum; o servidor só aceita inteiros de 1 a 6). Tamanho
+    (`SHEET_SIZES`): Ínfimo 1 · Pequeno 2 · Médio 3 · Grande 4 · Gigante 5 · Colossal 6. Idade (`SHEET_AGES`): Criança 1 ·
+    Jovem 2 · Adulto 3 · Velho 4 · Ancião 5 · Ancestral 6. Ainda não mudam regras (só ficam na ficha).
   - **Status:** três barras fixas **Corpo** (vermelha), **Mente** (verde), **Espírito** (azul) + **etiquetas** do personagem.
     Barras e etiquetas ficam no **token da ficha** (`TableEntry.token.bars/tags`), então aparecem no mapa.
     `withStatusBars` garante as três barras (ids `status-*`, rótulo e cor fixos) em personagens novos (`defaultToken`),
