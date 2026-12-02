@@ -14,7 +14,7 @@
     "lint:prune": "eslint src --prune-suppressions",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test:ci": "ng test --watch=false --coverage",
-    "audit": "npm audit --audit-level=high",
+    "audit": "node scripts/audit.mjs",
     "format": "prettier --write",
     "prepare": "husky"
   },
