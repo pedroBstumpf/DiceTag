@@ -439,6 +439,10 @@ export interface CharacterSheet {
   subraceRef?: RaceRef;
   /** O que a raça e a sub-raça aplicaram (rótulos e modificadores), para desfazer ao trocar. */
   appliedRaces?: Partial<Record<RaceSlot, AppliedRace>>;
+  /** Tamanho, de 1 (Ínfimo) a 6 (Colossal): o `value` de SHEET_SIZES. Ausente = não escolhido. */
+  size?: number;
+  /** Idade, de 1 (Criança) a 6 (Ancestral): o `value` de SHEET_AGES. Ausente = não escolhida. */
+  age?: number;
   /** Rótulos de personagem (texto livre: "Nobre", "Exilado"…). */
   labels: string[];
   relations: CharacterRelation[];
@@ -453,6 +457,32 @@ export interface CharacterSheet {
   /** Personagem: sempre SHEET_STUDY_COUNT cards de "Estudos e Treinos". */
   studies: CharacterStudy[];
 }
+
+/** Opção de uma lista fixa da ficha (Tamanho, Idade): o número guardado e o nome exibido. */
+export interface SheetScaleOption {
+  value: number;
+  label: string;
+}
+
+/** Tamanhos da ficha, em ordem: o número (1 a 6) é o que fica gravado em `CharacterSheet.size`. */
+export const SHEET_SIZES: readonly SheetScaleOption[] = [
+  { value: 1, label: 'Ínfimo' },
+  { value: 2, label: 'Pequeno' },
+  { value: 3, label: 'Médio' },
+  { value: 4, label: 'Grande' },
+  { value: 5, label: 'Gigante' },
+  { value: 6, label: 'Colossal' },
+];
+
+/** Idades da ficha, em ordem: o número (1 a 6) é o que fica gravado em `CharacterSheet.age`. */
+export const SHEET_AGES: readonly SheetScaleOption[] = [
+  { value: 1, label: 'Criança' },
+  { value: 2, label: 'Jovem' },
+  { value: 3, label: 'Adulto' },
+  { value: 4, label: 'Velho' },
+  { value: 5, label: 'Ancião' },
+  { value: 6, label: 'Ancestral' },
+];
 
 /** Campo da ficha que recebe uma Raça. */
 export type RaceSlot = 'race' | 'subrace';

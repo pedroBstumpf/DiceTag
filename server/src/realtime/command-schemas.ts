@@ -106,12 +106,16 @@ const appliedRace = z.strictObject({ labels: z.array(text(100)).max(50), mods: s
 const raceRef = z.strictObject({ id });
 
 const appliedRaces = z.strictObject({ race: appliedRace.optional(), subrace: appliedRace.optional() });
+/** Tamanho e Idade da ficha: o número da opção, de 1 a 6 (SHEET_SIZES, SHEET_AGES). */
+const sheetScale = z.int().min(1).max(6);
 const sheetFields = {
   race: text(100),
   subrace: text(100),
   raceRef: raceRef.optional(),
   subraceRef: raceRef.optional(),
   appliedRaces: appliedRaces.optional(),
+  size: sheetScale.optional(),
+  age: sheetScale.optional(),
   labels: z.array(text(100)).max(50),
   relations: z.array(relation).max(100),
   themes: z.array(theme).max(SHEET_THEME_COUNT),
@@ -125,9 +129,16 @@ const sheetFields = {
 /** Ficha (personagem, NPC e cópia de token de NPC). Campos ausentes recebem o padrão em `normalizeSheet`. */
 export const sheetSchema = z.strictObject(sheetFields).partial();
 
-/** Campos alterados de uma ficha (`patchSheet`); `null` apaga os campos opcionais (raça escolhida). */
+/** Campos alterados de uma ficha (`patchSheet`); `null` apaga os campos opcionais (raça escolhida, tamanho, idade). */
 export const sheetPatchSchema = z
-  .strictObject({ ...sheetFields, raceRef: raceRef.nullable(), subraceRef: raceRef.nullable(), appliedRaces: appliedRaces.nullable() })
+  .strictObject({
+    ...sheetFields,
+    raceRef: raceRef.nullable(),
+    subraceRef: raceRef.nullable(),
+    appliedRaces: appliedRaces.nullable(),
+    size: sheetScale.nullable(),
+    age: sheetScale.nullable(),
+  })
   .partial();
 
 /** Ficha como chega do cliente (já validada; fichas antigas podem não ter todos os campos). */
