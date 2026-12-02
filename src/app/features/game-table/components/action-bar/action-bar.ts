@@ -44,7 +44,7 @@ export class ActionBar {
     }));
   });
 
-  /** Só o mestre cria ações pela barra; o jogador cria na aba Habilidades da própria ficha. */
+  /** Só o mestre cria ações pela barra; o jogador cria na aba Automações da própria ficha. */
   /** O mestre cria ações nos espaços vazios (a guilda não tem ações: ela só usa o "Rolar"). */
   readonly canCreate = computed(() => this.session.role() === 'gm' && this.session.actor()?.kind !== 'guild');
 
@@ -52,7 +52,7 @@ export class ActionBar {
   readonly emptyHint = computed(() => {
     if (this.canCreate()) return 'Nova ação para ' + this.actorLabel();
     if (this.session.actor()?.kind === 'guild') return 'A guilda não tem ações: use o botão Rolar';
-    return this.session.actor() ? 'Crie ações na aba Habilidades da sua ficha' : 'Crie um personagem para ter ações';
+    return this.session.actor() ? 'Crie ações na aba Automações da sua ficha' : 'Crie um personagem para ter ações';
   });
 
   /** Rótulo de quem está agindo. */

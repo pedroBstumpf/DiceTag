@@ -12,6 +12,8 @@ import {
   SHEET_MAX_LEVEL,
   SHEET_STUDY_COUNT,
   SHEET_THEME_COUNT,
+  SKILL_NAME_MAX,
+  SKILL_TEXT_MAX,
   STATUS_BARS,
   STREAMER_MAX_HOLD,
   STREAMER_MIN_HOLD,
@@ -81,7 +83,8 @@ const inventoryEntry = z.strictObject({
 
 const sheetLevel = z.int().min(1).max(SHEET_MAX_LEVEL);
 const goalSteps = z.int().min(0).max(GOAL_STEPS);
-const themeTag = z.strictObject({ id, text: text(100), level: sheetLevel, magic: z.boolean().optional() });
+// Aspecto: até dois espaços de Habilidade da mesa (null = vazio; a regra do jogador fica em `playerSheetChange`)
+const themeTag = z.strictObject({ id, text: text(100), level: sheetLevel, magic: z.boolean().optional(), skills: z.array(id.nullable()).max(2).optional() });
 const flaw = z.strictObject({ id, text: text(100), level: z.int().min(-SHEET_MAX_LEVEL).max(-1), magic: z.boolean().optional() });
 const theme = z.strictObject({
   id,
@@ -243,6 +246,11 @@ const challengeFields = {
   width: z.number().min(CHALLENGE_MIN_WIDTH).max(1),
 };
 const challenge = z.strictObject({ id, ...challengeFields });
+
+/** Habilidade da mesa: nome de uma palavra (sem espaços) e os textos dos dois níveis. */
+const skillText = z.strictObject({ effect: text(SKILL_TEXT_MAX), counter: text(SKILL_TEXT_MAX) });
+const skillFields = { name: z.string().min(1).max(SKILL_NAME_MAX).regex(/^\S+$/, 'nome com espaço'), level1: skillText, level2: skillText };
+const skill = z.strictObject({ id, ...skillFields });
 
 const mapLevel = z.strictObject({ id, name: text(100), blobId: id.optional() });
 const folder = z.strictObject({ id, name: text(100) });
@@ -419,6 +427,10 @@ export const COMMAND_SCHEMAS = {
       holdSeconds: z.int().min(STREAMER_MIN_HOLD).max(STREAMER_MAX_HOLD),
     }),
   }),
+  // Lista de Habilidades da mesa
+  addSkill: z.strictObject({ skill }),
+  updateSkill: z.strictObject({ skillId: id, patch: z.strictObject(skillFields).partial() }),
+  removeSkill: z.strictObject({ skillId: id }),
 } satisfies Record<TableCommandType, z.ZodType>;
 
 /** Payload do comando `K` já validado. */

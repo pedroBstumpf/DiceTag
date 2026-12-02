@@ -276,6 +276,52 @@ describe('Barras de Desafio', () => {
   });
 });
 
+describe('Habilidades da mesa', () => {
+  const skill = { id: 'golpe', name: 'Golpe', level1: { effect: 'Bate @+2', counter: 'Cai' }, level2: { effect: 'Bate @x2', counter: 'Cai feio' } };
+  const withSkills = (): TableState => ({ ...table(), skills: [skill, { ...skill, id: 'fuga', name: 'Fuga' }] });
+  /** Temas de Ana com os espaços de Habilidade de "Força" (nível 3) e "Fogo" (nível 4). */
+  const themes = (forca: (string | null)[] | undefined, fogo?: (string | null)[]) => [
+    {
+      id: 'theme-1',
+      name: 'Guerreira',
+      tags: [
+        { id: 'forca', text: 'Força', level: 3, ...(forca && { skills: forca }) },
+        { id: 'fogo', text: 'Fogo', level: 4, magic: true, ...(fogo && { skills: fogo }) },
+      ],
+      flaws: [{ id: 'medo', text: 'Medo', level: -2 }],
+      goal: '',
+      goalProgress: 0,
+      goalAbandon: 0,
+    },
+  ];
+  const withAnaSkills = (forca: (string | null)[]): TableState => {
+    const state = withSkills();
+    state.entries = state.entries.map((e) => (e.id === 'pc-ana' ? { ...e, sheet: { ...e.sheet!, themes: themes(forca) as never } } : e));
+    return state;
+  };
+
+  it('só o mestre cria, altera e exclui; o nome é uma palavra só', () => {
+    expect(run('addSkill', { skill }, ana).ok).toBe(false);
+    expect(run('addSkill', { skill }, gm).ok).toBe(true);
+    expect(run('addSkill', { skill: { ...skill, name: 'Golpe Duplo' } }, gm).ok).toBe(false);
+    expect(run('addSkill', { skill }, gm, withSkills()).ok).toBe(false); // id repetido
+    expect(run('updateSkill', { skillId: 'golpe', patch: { name: 'Pancada' } }, ana, withSkills()).ok).toBe(false);
+    expect(run('updateSkill', { skillId: 'golpe', patch: { name: 'Pancada' } }, gm, withSkills()).ok).toBe(true);
+    expect(run('removeSkill', { skillId: 'golpe' }, ana, withSkills()).ok).toBe(false);
+  });
+
+  it('jogador preenche o espaço liberado pelo nível do Aspecto, com Habilidade da lista', () => {
+    const patch = (forca: (string | null)[], fogo?: (string | null)[], state = withSkills()) =>
+      run('patchSheet', { sheetId: 'pc-ana', patch: { themes: themes(forca, fogo) } }, ana, state);
+    expect(patch(['golpe']).ok).toBe(true); // Força no nível 3: primeiro espaço
+    expect(patch(['golpe', 'fuga']).ok).toBe(false); // segundo espaço só no nível 6
+    expect(patch(['sumiu']).ok).toBe(false);
+    expect(patch(['fuga'], undefined, withAnaSkills(['golpe'])).ok).toBe(false); // trocar é do mestre
+    expect(patch([], undefined, withAnaSkills(['golpe'])).ok).toBe(false); // tirar também
+    expect(run('patchSheet', { sheetId: 'pc-ana', patch: { themes: themes(['fuga', 'golpe']) } }, gm, withAnaSkills(['golpe'])).ok).toBe(true);
+  });
+});
+
 // --- Ficha ---------------------------------------------------------------------------------
 
 describe('sons em tempo real', () => {

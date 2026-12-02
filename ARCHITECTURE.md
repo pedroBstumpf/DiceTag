@@ -300,7 +300,8 @@ fica em `state/`:
 | `challenges.ts` | Barras de Desafio da cena (presas à tela; só o mestre): criar, alterar por campo, remover, limites (`clampChallenge`) |
 | `sheets.ts` | ficha por campo (`patchSheet`: só os campos alterados, `null` apaga; quem aplica junta com a ficha atual) |
 | `undo.ts` | desfazer/refazer: o comando que desfaz cada ação do mapa (`inverseOf`), gestos contínuos (`undoKey`) e as pilhas. Não é comando: o `dispatch` guarda o passo e o Ctrl+Z envia comandos comuns |
-| `npc-abilities.ts` | habilidades dos NPCs do bestiário: moram no NPC do mundo (`WorldItem.abilities`) e viram ações do NPC-referência na mesa (não é comando: o `TableSessionService` grava no `WorldbuildService`) |
+| `skills.ts` | Habilidades da mesa (só o mestre: criar, alterar por campo, remover) e `skillSlotsChangeAllowed`, a regra dos espaços de Habilidade nos Aspectos que o servidor aplica à ficha do jogador |
+| `npc-automations.ts` | automações dos NPCs do bestiário: moram no NPC do mundo (`WorldItem.abilities`) e viram ações do NPC-referência na mesa (não é comando: o `TableSessionService` grava no `WorldbuildService`) |
 | `permissions.ts` | regras de acesso puras (`canEdit`, `sheetAccess`, `canSeeLoreItem`…), com quem olha (`Viewer`) como parâmetro |
 | `player-view.ts` | o que o jogador vê sob a névoa (`visibleTokensFor`, `visibleNotesFor`, `visibleDoorsFor`) |
 | `table-state.ts`, `helpers.ts` | estado vazio, `normalizeState` e auxiliares (`mapScene`, `mapPlacement`, `findPlacement`…) |

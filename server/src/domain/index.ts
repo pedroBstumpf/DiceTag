@@ -35,6 +35,8 @@ export { inventoryHolder } from '../../../src/app/features/game-table/state/inve
 export { worldItemRefs } from '../../../src/app/features/game-table/state/lore';
 export { applyFieldPatch, applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
 export { type GuildPatch } from '../../../src/app/features/game-table/state/guilds';
+export { skillSlotsChangeAllowed } from '../../../src/app/features/game-table/state/skills';
+export { MAX_SKILLS, SKILL_NAME_MAX, SKILL_TEXT_MAX, type Skill } from '../../../src/app/core/models/skill.model';
 export {
   GUILD_RANK_MAX_MEMBERS,
   GUILD_RESEARCH_COUNT,

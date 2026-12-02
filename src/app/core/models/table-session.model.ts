@@ -1,6 +1,7 @@
 import { Point } from './geometry.model';
 import { TAG_COLORS, Tag } from './tag.model';
 import type { GuildSheet } from './guild.model';
+import type { Skill } from './skill.model';
 
 /** Papel de quem está usando a mesa. */
 export type TableRole = 'gm' | 'player';
@@ -318,6 +319,11 @@ export interface ThemeTag {
    * gasta essa mesma quantidade de Mana (a barra Espírito). Padrão: false.
    */
   magic?: boolean;
+  /**
+   * Aspecto (não defeito): Habilidades da mesa escolhidas nos dois espaços (índice 0 = liberado no
+   * nível 3, 1 = no nível 6; `null` = vazio). A mesma nos dois = Nível 2. Ausente = nenhuma.
+   */
+  skills?: (string | null)[];
 }
 
 /** Barra de status que serve de Mana para as tags mágicas. */
@@ -781,6 +787,8 @@ export interface TableState {
   statusBase?: number;
   /** Mesa online: configuração do Modo Streamer (só o mestre altera). Padrão: `STREAMER_DEFAULTS`. */
   streamer?: StreamerSettings;
+  /** Lista de Habilidades da mesa (só o mestre edita; os Aspectos as recebem). Padrão: []. */
+  skills?: Skill[];
 }
 
 // --- Modo Streamer -------------------------------------------------------------

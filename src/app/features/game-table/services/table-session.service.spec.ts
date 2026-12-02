@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TableState } from '../../../core/models/table-session.model';
+import { DEFAULT_STATUS_MAX, TableState } from '../../../core/models/table-session.model';
 import { StorageService } from '../../../core/services/storage.service';
 import { WorldbuildService } from '../../worldbuild/services/worldbuild.service';
 import { TableSessionService } from './table-session.service';
@@ -110,7 +110,7 @@ describe('TableSessionService (fachada)', () => {
     expect(session.manaCostOf(action)).toBe(3);
     const use = session.useAction(action, pc.id);
     expect('refused' in use).toBe(false);
-    expect(session.manaOf(pc.id)).toBe(24 - 3);
+    expect(session.manaOf(pc.id)).toBe(DEFAULT_STATUS_MAX - 3);
 
     // Espírito em 2: não rola nem gasta
     const bars = session.sheetData(pc.id)!.bars.map((b) => (b.id === 'status-spirit' ? { ...b, value: 2 } : b));
@@ -315,7 +315,7 @@ describe('TableSessionService (fachada)', () => {
     expect(saOf()).toBe(1);
   });
 
-  it('habilidades de NPC do bestiário moram no NPC do mundo (e mudam de lugar ao trocar o dono)', async () => {
+  it('automações de NPC do bestiário moram no NPC do mundo (e mudam de lugar ao trocar o dono)', async () => {
     const worldbuild = TestBed.inject(WorldbuildService);
     await settle();
     const npc = session.createWorldNpc();

@@ -43,9 +43,12 @@ import { SoundMixerService } from './services/sound-mixer.service';
 import { VoiceService } from './services/voice.service';
 import { STREAMER_COLUMNS, StreamerOverlay } from './components/streamer-overlay/streamer-overlay';
 import { StreamerPanel } from './components/streamer-panel/streamer-panel';
+import { SkillList } from './components/skill-list/skill-list';
+import { SkillReminder } from './components/skill-reminder/skill-reminder';
+import { SKILL_ICON } from './components/skill-card/skill-card';
 import { ScrollMirror } from './directives/scroll-mirror.directive';
 import { ShowcaseMirror } from './services/showcase-mirror.service';
-import { TableSessionService, tokenSheetPlacement } from './services/table-session.service';
+import { SKILL_REMINDER_MS, TableSessionService, tokenSheetPlacement } from './services/table-session.service';
 import { formatModifier, levelUpText } from './utils/dice';
 
 /** O que uma janela da mesa está exibindo. */
@@ -54,13 +57,15 @@ interface WindowContent {
   icon: string;
   color: string;
   /** Tipo de conteúdo, usado para escolher o componente. */
-  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer';
+  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer' | 'skills';
 }
 
 /** Prefixo do id das janelas "Token" (token:<id do token colocado>). */
 const TOKEN_WINDOW = 'token:';
 /** Id da janela do painel do Modo Streamer. */
 const STREAMER_WINDOW = 'streamer';
+/** Id da janela da lista de Habilidades da mesa. */
+export const SKILLS_WINDOW = 'skills';
 /** Janelas que o mestre pode mostrar na transmissão: fichas, itens, documentos, mapas… (não configurações). */
 const SHOWCASE_TYPES: ReadonlySet<WindowContent['type']> = new Set([
   'sheet',
@@ -92,6 +97,7 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
   npc: { width: 880, height: 700 },
   race: { width: 460, height: 680 },
   streamer: { width: 380, height: 640 },
+  skills: { width: 760, height: 640 },
 };
 
 /** Espaço ocupado por cada barra (para enquadrar o mapa na área livre). */
@@ -132,6 +138,8 @@ const PANEL_SPACE = { top: 60, left: 76, right: 344, bottom: 100 };
     ChallengeBars,
     StreamerOverlay,
     StreamerPanel,
+    SkillList,
+    SkillReminder,
     ScrollMirror,
     EntryWindow,
     CharacterSheetView,
@@ -223,6 +231,15 @@ export class GameTablePage {
   });
 
   constructor() {
+    // Lembrete das Habilidades (Automação usada): some sozinho depois de SKILL_REMINDER_MS
+    effect((onCleanup) => {
+      const reminder = this.session.skillReminder();
+      if (!reminder) return;
+      const timer = setTimeout(() => {
+        if (untracked(this.session.skillReminder) === reminder) this.session.skillReminder.set(null);
+      }, SKILL_REMINDER_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
     // Carrega o estado da mesa quando o id muda (untracked: só o id dispara o efeito)
     effect((onCleanup) => {
       const id = this.id();
@@ -329,6 +346,10 @@ export class GameTablePage {
     // Painel do Modo Streamer (mestre, mesa online)
     if (id === STREAMER_WINDOW) {
       return this.online() && this.isGm() && !this.streamer() ? { title: 'Modo Streamer', icon: 'live_tv', color: 'text-astral-300', type: 'streamer' } : null;
+    }
+    // Lista de Habilidades da mesa (todos abrem; só o mestre edita). A visão do streamer não tem janelas
+    if (id === SKILLS_WINDOW) {
+      return this.streamer() ? null : { title: 'Habilidades da mesa', icon: SKILL_ICON, color: 'text-astral-300', type: 'skills' };
     }
     if (id.startsWith(TOKEN_WINDOW)) {
       const token = this.session.resolvedTokenById(id.slice(TOKEN_WINDOW.length));

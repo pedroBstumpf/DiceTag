@@ -241,6 +241,12 @@
     }
   </div>
 
+  <!-- Lembrete: Habilidades dos Aspectos ligados (ainda não entram na conta) -->
+  @let reminded = skillNames();
+  @if (reminded.length) {
+    <app-skill-reminder class="mx-3 mb-2" [names]="reminded" />
+  }
+
   <!-- ===== Rolar ===== -->
   <footer class="flex items-center gap-2 border-t border-white/5 p-3">
     <span class="font-mono text-sm text-slate-300">{{ formula() }}</span>
