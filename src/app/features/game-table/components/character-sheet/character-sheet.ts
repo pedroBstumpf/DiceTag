@@ -16,7 +16,10 @@ import {
   NPC_TOKEN_SHEET,
   RaceRef,
   RaceSlot,
+  SHEET_AGES,
   SHEET_MAX_LEVEL,
+  SHEET_SIZES,
+  SheetScaleOption,
   TableEntry,
   ThemeTag,
   ThemeTagList,
@@ -48,6 +51,9 @@ import { typingText } from '../../utils/typing';
 import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory';
 import { SheetNotes } from '../sheet-notes/sheet-notes';
 
+/** Campos da ficha com lista fixa de 1 a 6 (Tamanho e Idade). */
+type ScaleField = 'size' | 'age';
+
 /** Abas da ficha. */
 type SheetTab = 'sheet' | 'inventory' | 'notes' | 'automations';
 
@@ -60,7 +66,7 @@ const TAB_META: Record<SheetTab, { icon: string; label: string }> = {
 
 /**
  * Ficha de personagem jogador ou de NPC, com abas:
- * - Ficha: cards Básico (imagem, nome, raça, sub-raça, rótulos), Status (barras
+ * - Ficha: cards Básico (imagem, nome, raça, sub-raça, tamanho, idade, rótulos), Status (barras
  *   Corpo/Mente/Espírito e etiquetas — as mesmas do token no mapa), Relações (só
  *   personagem), três Temas (aspectos de nível 1 a 6 e defeitos de -1 a -6, no losango LevelDiamond) e, no
  *   personagem, os itens Equipados (clique abre o cartão numa janela).
@@ -305,6 +311,25 @@ export class CharacterSheetView {
     const result = applyRace(sheet, data.bars, slot, choice);
     this.update(result.sheet);
     this.store.updateStatus(this.sheetId(), { bars: result.bars });
+  }
+
+  // --- Tamanho e idade (listas fixas; a ficha guarda o número, de 1 a 6) --
+
+  readonly scaleFields: { id: ScaleField; label: string; none: string; options: readonly SheetScaleOption[] }[] = [
+    { id: 'size', label: 'Tamanho', none: '— Nenhum —', options: SHEET_SIZES },
+    { id: 'age', label: 'Idade', none: '— Nenhuma —', options: SHEET_AGES },
+  ];
+
+  /** Número escolhido no campo (ausente = nenhum). */
+  scaleOf(field: ScaleField): number | undefined {
+    return this.sheet()?.[field];
+  }
+
+  /** Grava o número da opção escolhida; vazio (ou fora da lista) apaga o campo. */
+  chooseScale(field: ScaleField, raw: string): void {
+    const value = Number(raw);
+    const options = this.scaleFields.find((f) => f.id === field)?.options ?? [];
+    this.update({ [field]: options.some((o) => o.value === value) ? value : undefined });
   }
 
   // --- Eiros (moeda do personagem) -----------------------------------------

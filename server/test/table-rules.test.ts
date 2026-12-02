@@ -532,6 +532,14 @@ describe('ficha: regras do servidor para o jogador', () => {
       expect(run('patchSheet', { sheetId: 'pc-ana', patch: { eiros: 1 }, bars: bars().map((b) => ({ ...b, max: 99 })) }).payload.bars).toBeUndefined();
     });
 
+    it('tamanho e idade: número de 1 a 6, null apaga', () => {
+      expect(patch({ size: 3, age: 6 }).payload.patch).toEqual({ size: 3, age: 6 });
+      expect(patch({ size: null }).payload.patch).toEqual({ size: null });
+      expect(patch({ size: 0 }).ok).toBe(false);
+      expect(patch({ age: 7 }).ok).toBe(false);
+      expect(patch({ age: 2.5 }).ok).toBe(false);
+    });
+
     it('tirar a raça escolhida chega como null (apagar o campo)', () => {
       const elf = { ...table(), entries: table().entries.map((e) => (e.id === 'pc-ana' ? { ...e, sheet: { ...e.sheet!, raceRef: { id: 'elfo' }, race: 'Elfo' } } : e)) };
       const result = run('patchSheet', { sheetId: 'pc-ana', patch: { raceRef: null } }, ana, elf);
