@@ -46,8 +46,9 @@ import type { PlayerScene } from './vision';
  *
  * E, das fichas: personagens (sem as anotações pessoais dos outros), NPCs que controla, cujo
  * token está à vista ou que estão na hierarquia de uma guilda dele (sem a ficha base), as guildas
- * de que é membro e só as ações dele. Sons: só os que estão tocando, sem o
- * nome (o nome da faixa pode entregar o que vem por aí); o resto da aba Sons é do mestre.
+ * de que é membro e só as ações dele. Sons: só os que estão tocando e os das áreas de som ambiente
+ * da camada dele, sem o nome (o nome da faixa pode entregar o que vem por aí); o resto da aba Sons,
+ * inclusive as pastas, é do mestre.
  */
 export function projectState(state: TableState, viewer: Viewer, view: PlayerScene | null): TableState {
   // Mensagens privadas: só a quem enviou e a quem recebe (nem o mestre lê as dos outros)
@@ -55,6 +56,8 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
   if (viewer.role === 'gm') return chat === (state.chat ?? []) ? state : { ...state, chat };
   const scene = view ? projectScene(view, viewer) : null;
   const onMap = new Set(scene?.tokens?.map((t) => t.entryId));
+  // Sons das áreas de som ambiente da cena dele: vão como os que estão tocando (sem o nome)
+  const zoneSounds = new Set(scene?.soundZones?.map((z) => z.entryId));
   // NPCs citados na hierarquia das guildas da conta: vão com nome e imagem (sem a ficha) para o card
   const inGuilds = new Set(
     state.entries
@@ -67,7 +70,7 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
     // A aba Sons é do mestre: as pastas dela não vão (os sons que vão saem sem `folderId`)
     soundFolders: [],
     scenes: scene ? [scene] : [],
-    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
+    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds, zoneSounds)).map((e) => projectEntry(e, viewer)),
     chat,
   };
   // Quickbars: só as da conta, sem as fichas que ela não recebe
@@ -189,6 +192,8 @@ function projectScene({ scene, level, tokens, fog }: PlayerScene, viewer: Viewer
     notes: visibleNotesFor(scene.notes ?? [], 'player', fog),
     drops: visibleDropsFor((scene.drops ?? []).filter((d) => levelOf(d) === level), 'player', fog),
     effects: (scene.effects ?? []).filter((fx) => levelOf(fx) === level && (isPointVisible(fx.from, fog) || isPointVisible(fx.to, fog))),
+    // Som ambiente: as áreas da camada dele (cada máquina calcula o volume pelos próprios tokens)
+    soundZones: (scene.soundZones ?? []).filter((z) => levelOf(z) === level),
   };
 }
 
@@ -203,7 +208,14 @@ function projectPlacement(placement: TokenPlacement, entry: TableEntry, viewer: 
 
 // --- Fichas ------------------------------------------------------------------------
 
-function entryVisible(entry: TableEntry, state: TableState, viewer: Viewer, onMap: ReadonlySet<string>, inGuilds: ReadonlySet<string>): boolean {
+function entryVisible(
+  entry: TableEntry,
+  state: TableState,
+  viewer: Viewer,
+  onMap: ReadonlySet<string>,
+  inGuilds: ReadonlySet<string>,
+  zoneSounds: ReadonlySet<string>,
+): boolean {
   switch (entry.kind) {
     case 'character':
       return true;
@@ -217,7 +229,8 @@ function entryVisible(entry: TableEntry, state: TableState, viewer: Viewer, onMa
       return !!entry.ownerEntryId && canEditEntry(state, entry, viewer);
     case 'sound':
       // A aba Sons é do mestre; o jogador recebe só o que precisa para ouvir o que está tocando
-      return (state.playing ?? []).some((p) => p.entryId === entry.id);
+      // e os sons das áreas de som ambiente da cena dele
+      return zoneSounds.has(entry.id) || (state.playing ?? []).some((p) => p.entryId === entry.id);
     default:
       return false;
   }

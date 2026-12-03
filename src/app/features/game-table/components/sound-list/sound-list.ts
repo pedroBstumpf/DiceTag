@@ -224,9 +224,11 @@ export class SoundList {
     this.renamingId.set(null);
   }
 
-  /** Exclui o som: o mixer para a faixa e a sessão apaga o arquivo. */
+  /** Exclui o som: o mixer para a faixa, a sessão apaga o arquivo e as áreas de som ambiente dele. */
   remove(entry: TableEntry): void {
-    if (confirm(`Excluir "${entry.name}"?`)) this.session.removeEntry(entry.id);
+    const zones = this.session.scenes().reduce((n, s) => n + (s.soundZones ?? []).filter((z) => z.entryId === entry.id).length, 0);
+    const note = zones ? ` ${zones === 1 ? 'A área de som ambiente' : `As ${zones} áreas de som ambiente`} com ele também serão apagadas.` : '';
+    if (confirm(`Excluir "${entry.name}"?${note}`)) this.session.removeEntry(entry.id);
   }
 
   // --- Envio de arquivos ---------------------------------------------------

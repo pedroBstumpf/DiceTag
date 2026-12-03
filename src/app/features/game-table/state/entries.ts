@@ -33,15 +33,22 @@ export function assignEntry(state: TableState, p: { entryId: string; userId: str
   };
 }
 
-/** Exclui o arquivo, as ações dele e os tokens dele em todas as cenas. */
+/** Exclui o arquivo, as ações dele e, em todas as cenas, os tokens e as áreas de som ambiente dele. */
 export function removeEntry(state: TableState, { entryId }: { entryId: string }): TableState {
   return {
     ...state,
     entries: state.entries.filter((e) => e.id !== entryId && e.ownerEntryId !== entryId),
     ...(state.playing?.some((p) => p.entryId === entryId) && { playing: state.playing.filter((p) => p.entryId !== entryId) }),
-    scenes: state.scenes.map((sc) =>
-      sc.tokens?.some((t) => t.entryId === entryId) ? { ...sc, tokens: sc.tokens.filter((t) => t.entryId !== entryId) } : sc,
-    ),
+    scenes: state.scenes.map((sc) => {
+      const tokens = sc.tokens?.some((t) => t.entryId === entryId);
+      const zones = sc.soundZones?.some((z) => z.entryId === entryId);
+      if (!tokens && !zones) return sc;
+      return {
+        ...sc,
+        ...(tokens && { tokens: sc.tokens?.filter((t) => t.entryId !== entryId) }),
+        ...(zones && { soundZones: sc.soundZones?.filter((z) => z.entryId !== entryId) }),
+      };
+    }),
   };
 }
 

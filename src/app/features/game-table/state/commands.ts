@@ -25,6 +25,7 @@ import { setQuickbar } from './quickbar';
 import { patchSheet } from './sheets';
 import { addSkill, removeSkill, updateSkill } from './skills';
 import { addSoundFolder, moveSoundFolder, moveSoundToFolder, removeSoundFolder, renameSoundFolder } from './sound-folders';
+import { addSoundZone, removeSoundZone, updateSoundZone } from './sound-zones';
 import { setStreamer } from './streamer';
 import {
   moveToken,
@@ -114,6 +115,10 @@ export const TABLE_COMMANDS = {
   updateWall,
   setDoorOpen,
   removeWall,
+  // Som ambiente (áreas no mapa, só o mestre)
+  addSoundZone,
+  updateSoundZone,
+  removeSoundZone,
   // Desenhos e anotações
   addStroke,
   eraseStrokes,

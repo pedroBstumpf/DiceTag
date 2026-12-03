@@ -84,6 +84,7 @@ export const LIMITS = {
   tokensPerScene: 500,
   dropsPerScene: 500,
   wallsPerScene: 5000,
+  soundZonesPerScene: 200,
   strokesPerScene: 3000,
   notesPerScene: 500,
   fxPerScene: 100,
@@ -437,6 +438,20 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     return inActiveScene(ctx, p.sceneId) ? allow(p) : deny(NOT_ALLOWED);
   },
   removeWall: gmOnly(),
+
+  // Som ambiente: preparação do mestre; a área aponta para um som que existe
+  addSoundZone: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const zones = sceneOf(ctx.state, p.sceneId)?.soundZones ?? [];
+    if (ctx.full || zones.length >= LIMITS.soundZonesPerScene) return deny(FULL);
+    if (zones.some((z) => z.id === p.zone.id)) return deny('Área já existe.');
+    return entryOf(ctx.state, p.zone.entryId)?.kind === 'sound' ? allow(p) : deny('Som não encontrado.');
+  },
+  updateSoundZone: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    return entryOf(ctx.state, p.zone.entryId)?.kind === 'sound' ? allow(p) : deny('Som não encontrado.');
+  },
+  removeSoundZone: gmOnly(),
 
   // Desenhos: qualquer um, na cena aberta
   addStroke: (p, ctx) => {

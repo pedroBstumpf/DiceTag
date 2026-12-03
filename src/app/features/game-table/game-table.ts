@@ -43,6 +43,7 @@ import { BlobUrlService } from '../../shared/services/blob-url.service';
 import { BlobReader } from '../../core/services/blob-reader';
 import { SheetStore } from '../../core/services/sheet-store';
 import { SoundMixerService } from './services/sound-mixer.service';
+import { AmbientSoundService } from './services/ambient-sound.service';
 import { QuickbarAction } from './utils/quickbar-slots';
 import { VoiceService } from './services/voice.service';
 import { STREAMER_COLUMNS, StreamerOverlay } from './components/streamer-overlay/streamer-overlay';
@@ -183,6 +184,8 @@ const PEEK_SIDE_SPACE = 360;
     // As fichas da mesa leem e gravam pela sessão
     { provide: SheetStore, useExisting: TableSessionService },
     SoundMixerService,
+    // Som ambiente: as áreas de som do mapa, tocadas pela posição dos tokens de quem ouve
+    AmbientSoundService,
     // Voz da mesa online (microfone e vozes dos outros, pelo servidor)
     VoiceService,
     // Modo Streamer: rolagem, aba e itens da janela mostrada, entre a aba do mestre e a do streamer
@@ -273,6 +276,9 @@ export class GameTablePage {
   readonly peekTab = computed(() => sidePanelTabsFor(this.session.role()).find((t) => t.id === this.session.peek().side) ?? null);
 
   constructor() {
+    // Som ambiente: criado com a página (toca mesmo sem a ferramenta aberta)
+    inject(AmbientSoundService);
+
     // Mostrar aos jogadores: a janela que o mestre mostra abre na tela do jogador (uma vez: fechar
     // não a reabre) e fecha quando o mestre para. Tenta de novo quando a ficha chega no estado,
     // que pode vir depois do aviso (`content` lido aqui é rastreado).
