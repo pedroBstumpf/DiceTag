@@ -206,8 +206,9 @@ atualize aqui quando a regra mudar.
 - Visão: `computeVisibilityPolygon` (ray casting com ±ε nos vértices, limitado ao alcance) para cada token
   com visão ligada; recalcula só quando token, parede ou cena mudam.
 - **Jogador:** névoa opaca, removida na união das áreas visíveis (e parcialmente nas exploradas); tokens
-  fora da visão atual ficam ocultos (personagens sempre aparecem); anotações e portas aparecem se visíveis
-  ou já exploradas (as anotações "só mestre" somem).
+  fora da visão atual ficam ocultos (personagens sempre aparecem); o token aparece se **qualquer parte** dele
+  (o círculo do tamanho dele) toca uma área visível, não só o centro (`circleTouchesPolygon`);
+  anotações e portas aparecem se visíveis ou já exploradas (as anotações "só mestre" somem).
 - **Mestre:** névoa a ~45% e contorno das áreas visíveis.
 - Paredes visíveis durante a ferramenta Névoa ou sempre (opção do mestre). Linha: snap aos cantos da grade
   (Shift livre); Enter / duplo clique / clicar no ponto inicial finaliza; Esc cancela.
