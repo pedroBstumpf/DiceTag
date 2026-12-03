@@ -315,6 +315,27 @@ describe('TableSessionService (fachada)', () => {
     expect(saOf()).toBe(1);
   });
 
+  it('estudo ligado: usar o Aspecto treina sozinho, sobe o nível e avisa no chat', () => {
+    const pc = session.addEntry('character');
+    const themes = session.sheetData(pc.id)!.sheet.themes.map((t, i) => (i === 0 ? { ...t, tags: [{ id: 'lamina', text: 'Lâmina', level: 1 }] } : t));
+    const studies = [
+      { id: 's1', text: 'Lâmina', sa: 5, sn: 0, tagId: 'lamina' },
+      { id: 's2', text: '', sa: 0, sn: 0 },
+      { id: 's3', text: '', sa: 0, sn: 0 },
+    ];
+    session.updateSheet(pc.id, { themes, studies });
+    expect(session.studyTagsOf(pc.id)).toEqual([]); // ligado: não aparece para marcar
+    expect(session.trainedTagIdsOf(pc.id)).toEqual(new Set(['lamina']));
+
+    // +30 garante o sucesso crítico (2 SA): 5 + 2 = 7 ≥ 6 → nível 2, sobra 1. O estudo não foi marcado: só o Aspecto
+    const { levelUps } = session.quickRoll('2d12', 30, pc.id, 0, [], false, 0, { dice: '2d12', modifier: 0, attributes: ['lamina'] })!;
+    const sheet = session.sheetData(pc.id)!.sheet;
+    expect(sheet.themes[0].tags[0].level).toBe(2);
+    expect(sheet.studies[0].sa).toBe(1);
+    expect(levelUps).toEqual(['⭐ Lâmina subiu para o nível 2!']);
+    expect(session.chat().at(-1)?.text).toBe('⭐ Lâmina subiu para o nível 2!');
+  });
+
   it('automações de NPC do bestiário moram no NPC do mundo (e mudam de lugar ao trocar o dono)', async () => {
     const worldbuild = TestBed.inject(WorldbuildService);
     await settle();

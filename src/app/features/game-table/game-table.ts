@@ -52,7 +52,7 @@ import { SKILL_ICON } from './components/skill-card/skill-card';
 import { ScrollMirror } from './directives/scroll-mirror.directive';
 import { ShowcaseMirror } from './services/showcase-mirror.service';
 import { SKILL_REMINDER_MS, TableSessionService, tokenSheetPlacement } from './services/table-session.service';
-import { formatModifier, levelUpText } from './utils/dice';
+import { formatModifier } from './utils/dice';
 
 /** O que uma janela da mesa está exibindo. */
 interface WindowContent {
@@ -632,7 +632,7 @@ export class GameTablePage {
     const text = this.rollText(author, roll);
     this.snackBar.open(armed ? `${text} · arraste no mapa para lançar o efeito` : text, undefined, { duration: 3500 });
     // Estudo que alcançou o SN: notificação em destaque (também vai para o chat)
-    if (levelUps.length) this.snackBar.open(levelUpText(levelUps), 'OK', { duration: 8000 });
+    if (levelUps.length) this.snackBar.open(levelUps.join('\n'), 'OK', { duration: 8000 });
   }
 
   /** Resumo de uma rolagem para o aviso na tela (o detalhe fica no chat). */

@@ -78,7 +78,7 @@
                         : 'bg-white/[0.03] text-slate-400 ring-white/10 hover:text-slate-200'
                     "
                     [attr.aria-pressed]="on"
-                    [matTooltip]="tag.flaw ? 'Defeito' : tag.magic ? 'Tag mágica: escolha o Poder abaixo; gasta essa quantidade de Espírito' : 'Tag'"
+                    [matTooltip]="themeTip(tag)"
                     (click)="toggleTheme(tag)"
                   >
                     @if (tag.magic) {
@@ -88,6 +88,10 @@
                     <span class="font-semibold tabular-nums" [class]="tag.flaw ? 'text-red-300' : tag.magic ? 'text-violet-300' : 'text-astral-300'">
                       {{ tag.magic && on ? formatLevel(power(tag)) : formatLevel(tag.level) }}
                     </span>
+                    <!-- Treinado por um estudo: usar já treina -->
+                    @if (trainedTags().has(tag.id)) {
+                      <mat-icon class="!size-3.5 !text-[14px] text-amber-300" aria-label="Treinado por um estudo">school</mat-icon>
+                    }
                   </button>
                 }
               </div>
