@@ -7,7 +7,7 @@ import type { Skill } from './skill.model';
 export type TableRole = 'gm' | 'player';
 
 /** Ferramentas da barra lateral esquerda da mesa. */
-export type TableTool = 'select' | 'pan' | 'ruler' | 'ping' | 'draw' | 'fog' | 'note' | 'fx';
+export type TableTool = 'select' | 'pan' | 'ruler' | 'ping' | 'draw' | 'fog' | 'note' | 'fx' | 'sound';
 
 /** Cena (mapa) da mesa, exibida no centro da tela. */
 export interface Scene {
@@ -53,6 +53,26 @@ export interface Scene {
   effects?: FixedFx[];
   /** Barras de Desafio desta cena (presas à tela, sobre o mapa). Padrão: []. */
   challenges?: ChallengeBar[];
+  /** Áreas de som ambiente (só o mestre vê e edita). Padrão: []. */
+  soundZones?: SoundZone[];
+}
+
+// --- Som ambiente -------------------------------------------------------------
+
+/**
+ * Área de som ambiente: círculo no mapa ligado a um som da mesa. Quem tem um token dentro dele
+ * ouve o som, mais alto quanto mais perto do centro (zero na borda). Cada máquina toca sozinha.
+ */
+export interface SoundZone {
+  id: string;
+  /** Centro e raio, em px do mapa. */
+  cx: number;
+  cy: number;
+  r: number;
+  /** Som da mesa (`TableEntry` do tipo `sound`). */
+  entryId: string;
+  /** Camada do mapa (0 = térreo). Padrão: 0. */
+  level?: number;
 }
 
 // --- Barras de Desafio -------------------------------------------------------
@@ -191,6 +211,14 @@ export interface SceneFolder {
   name: string;
 }
 
+/** Pasta da aba Sons (pode ficar dentro de outra, como no explorador da Lore). */
+export interface SoundFolder {
+  id: string;
+  name: string;
+  /** Pasta de cima (ausente = raiz). */
+  parentId?: string;
+}
+
 // --- Anotações ---------------------------------------------------------------
 
 /** Anotação presa a um ponto do mapa (marcador com título e texto). */
@@ -289,6 +317,8 @@ export interface TableEntry {
   volume?: number;
   /** sound: repetir ao terminar. Padrão: true. */
   loop?: boolean;
+  /** sound: pasta da aba Sons (ausente, ou pasta que não existe mais = raiz). */
+  folderId?: string;
   /** automation (legado): papel antigo da ação. Hoje o papel vem do dono (`ownerEntryId`). */
   role?: TableRole;
   /** automation: ícone exibido na barra de ações. */
@@ -856,6 +886,8 @@ export interface TableState {
   chat?: ChatMessage[];
   /** Pastas da barra de cenas. Padrão: []. */
   sceneFolders?: SceneFolder[];
+  /** Pastas da aba Sons (só o mestre organiza). Padrão: []. */
+  soundFolders?: SoundFolder[];
   /** Itens criados na mesa (ex.: por um jogador no inventário), fora do Worldbuild. Padrão: []. */
   items?: TableItem[];
   /**

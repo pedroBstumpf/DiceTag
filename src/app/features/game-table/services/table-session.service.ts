@@ -24,6 +24,8 @@ import {
   RollConfig,
   MapLevel,
   SceneFolder,
+  SoundFolder,
+  SoundZone,
   RollResult,
   MapNote,
   NOTE_COLORS,
@@ -85,6 +87,7 @@ import { FxDrawing, buildFx, seededRandom } from '../utils/effects';
 import { decodeMask, nextExplored } from '../utils/fog-memory';
 import { Segment, doorSeen, wallsToSegments } from '../utils/visibility';
 import { movePathBlocked } from '../utils/walls';
+import { Listener, sameVolumes, zoneVolumes } from '../utils/sound-zones';
 import {
   FogView,
   sameVisionSources,
@@ -240,6 +243,7 @@ const TYPING_MAX_MS = 3000;
 const NO_TOKENS: TokenPlacement[] = [];
 const NO_PLAYING: SoundPlay[] = [];
 const NO_WALLS: Wall[] = [];
+const NO_SOUND_ZONES: SoundZone[] = [];
 const NO_TABLE_ITEMS: TableItem[] = [];
 const NO_STROKES: Stroke[] = [];
 const NO_NOTES: MapNote[] = [];
@@ -250,6 +254,7 @@ export const SKILL_REMINDER_MS = 6000;
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_RESOLVED: ResolvedToken[] = [];
 const NO_FOLDERS: SceneFolder[] = [];
+const NO_SOUND_FOLDERS: SoundFolder[] = [];
 const NO_DROPS: DroppedItem[] = [];
 const NO_FIXED_FX: FixedFx[] = [];
 
@@ -1746,16 +1751,53 @@ export class TableSessionService extends SheetStore {
     return owner ? this.worldNpcOf(owner) : undefined;
   }
 
-  /** Envia um arquivo de áudio e cria o som correspondente (null = envio recusado; o aviso explica). */
-  async uploadSound(file: File): Promise<TableEntry | null> {
+  /**
+   * Envia um arquivo de áudio e cria o som correspondente, na pasta indicada da aba Sons
+   * (null = envio recusado; o aviso explica).
+   */
+  async uploadSound(file: File, folderId?: string | null): Promise<TableEntry | null> {
     const blobId = await this.uploadFile(file);
     if (!blobId) return null;
+    // A pasta pode ter sido excluída enquanto o arquivo subia
+    const folder = folderId && this.soundFolders().some((f) => f.id === folderId) ? folderId : null;
     return this.addEntry('sound', {
       name: file.name.replace(/\.[^.]+$/, ''),
       blobId,
       volume: DEFAULT_SOUND_VOLUME,
       loop: true,
+      ...(folder && { folderId: folder }),
     });
+  }
+
+  // --- Pastas da aba Sons ----------------------------------------------------
+
+  readonly soundFolders = computed(() => this.state().soundFolders ?? NO_SOUND_FOLDERS);
+
+  /** Cria uma pasta de sons ("Nova pasta", "Nova pasta 2"…) na raiz ou dentro de outra. */
+  addSoundFolder(parentId: string | null = null): SoundFolder {
+    const name = uniqueName('Nova pasta', this.soundFolders().map((f) => f.name));
+    const folder: SoundFolder = { id: newId(), name, ...(parentId && { parentId }) };
+    this.dispatch('addSoundFolder', { folder });
+    return folder;
+  }
+
+  renameSoundFolder(id: string, name: string): void {
+    this.dispatch('renameSoundFolder', { folderId: id, name });
+  }
+
+  /** Põe a pasta dentro de outra (null = raiz); ciclos são ignorados pelo comando. */
+  moveSoundFolder(id: string, parentId: string | null): void {
+    this.dispatch('moveSoundFolder', { folderId: id, parentId });
+  }
+
+  /** Exclui a pasta; subpastas e sons dela sobem para a pasta de cima. */
+  removeSoundFolder(id: string): void {
+    this.dispatch('removeSoundFolder', { folderId: id });
+  }
+
+  /** Põe o som numa pasta (null = raiz). */
+  moveSoundToFolder(entryId: string, folderId: string | null): void {
+    this.dispatch('moveSoundToFolder', { entryId, folderId });
   }
 
   /** Define o volume mestre dos sons da mesa (0–1). */
@@ -2796,6 +2838,68 @@ export class TableSessionService extends SheetStore {
     if (sceneId) this.dispatch('removeWall', { sceneId, wallId });
     if (this.selectedWallId() === wallId) this.selectedWallId.set(null);
   }
+
+  // --- Som ambiente (áreas no mapa) ------------------------------------------
+
+  /** Áreas de som da cena ativa, em todas as camadas (o volume confere a camada do ouvinte). */
+  private readonly sceneSoundZones = computed(() => this.activeScene()?.soundZones ?? NO_SOUND_ZONES, { equal: sameItems });
+  /** Áreas de som da camada em foco (as que o mestre vê e edita). */
+  readonly soundZones = computed(
+    () => {
+      const level = this.currentLevel();
+      return this.sceneSoundZones().filter((z) => levelOf(z) === level);
+    },
+    { equal: sameItems },
+  );
+  /** Área selecionada na ferramenta Som ambiente. */
+  readonly selectedSoundZoneId = signal<string | null>(null);
+  /** Som escolhido no menu da ferramenta para as próximas áreas (null = o primeiro da lista). */
+  readonly soundZoneChoice = signal<string | null>(null);
+  /** Som que a próxima área vai usar: o escolhido, se ainda existir, ou o primeiro som da mesa. */
+  readonly soundZoneEntryId = computed(() => {
+    const sounds = this.entries().filter((e) => e.kind === 'sound');
+    const chosen = this.soundZoneChoice();
+    return (sounds.find((s) => s.id === chosen) ?? sounds.at(0))?.id ?? null;
+  });
+
+  /** Cria uma área de som na cena ativa (camada em foco) com o som escolhido. Null = sem som na mesa. */
+  addSoundZone(center: Point, r: number): SoundZone | null {
+    const sceneId = this.activeSceneId();
+    const entryId = this.soundZoneEntryId();
+    if (!sceneId || !entryId) return null;
+    const level = this.currentLevel();
+    const zone: SoundZone = { id: newId(), cx: center.x, cy: center.y, r, entryId, ...(level > 0 && { level }) };
+    this.dispatch('addSoundZone', { sceneId, zone });
+    return zone;
+  }
+
+  /** Substitui uma área da cena ativa (mover, raio, trocar o som). */
+  updateSoundZone(zone: SoundZone): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId) this.dispatch('updateSoundZone', { sceneId, zone });
+  }
+
+  removeSoundZone(zoneId: string): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId) this.dispatch('removeSoundZone', { sceneId, zoneId });
+    if (this.selectedSoundZoneId() === zoneId) this.selectedSoundZoneId.set(null);
+  }
+
+  /**
+   * Quem ouve o som ambiente nesta máquina: o jogador, pelos tokens que controla (personagem dele,
+   * NPC liberado); o mestre (e a mesa local), pelos tokens selecionados — sem seleção, não ouve.
+   */
+  private readonly ambientListeners = computed<Listener[]>(() => {
+    const tokens = this.resolvedTokens();
+    const heard =
+      this.role() === 'player'
+        ? tokens.filter((t) => this.canEdit(t.entry))
+        : tokens.filter((t) => this.selectedTokenIds().has(t.placement.id));
+    return heard.map((t) => ({ x: t.placement.x, y: t.placement.y, level: levelOf(t.placement) }));
+  });
+
+  /** Volume de cada som das áreas (id → 0 a 1) para esta máquina; muda só quando o valor muda. */
+  readonly ambientVolumes = computed(() => zoneVolumes(this.sceneSoundZones(), this.ambientListeners()), { equal: sameVolumes });
 
   // --- Desenhos (pincel) ---------------------------------------------------
 

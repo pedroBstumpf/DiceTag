@@ -7,6 +7,7 @@ import { DrawMenu } from '../draw-menu/draw-menu';
 import { FogMenu } from '../fog-menu/fog-menu';
 import { FxMenu } from '../fx-menu/fx-menu';
 import { LevelsMenu } from '../levels-menu/levels-menu';
+import { SoundZoneMenu } from '../sound-zone-menu/sound-zone-menu';
 
 /** Definição de uma ferramenta exibida na barra. */
 export interface ToolDef {
@@ -31,6 +32,7 @@ export const TABLE_TOOLS: ToolDef[] = [
   { id: 'fog', icon: 'cloud', label: 'Névoa de guerra', key: 'F', gmOnly: true },
   { id: 'note', icon: 'sticky_note_2', label: 'Anotação no mapa', key: 'N' },
   { id: 'fx', icon: 'auto_awesome', label: 'Efeitos especiais', key: 'E' },
+  { id: 'sound', icon: 'spatial_audio', label: 'Som ambiente', key: 'O', gmOnly: true },
 ];
 
 /** A ferramenta está disponível no papel atual? (jogador não usa as do mestre, ex.: Névoa) */
@@ -48,7 +50,7 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-tool-bar',
-  imports: [MatIconModule, MatTooltipModule, DrawMenu, FogMenu, FxMenu, LevelsMenu],
+  imports: [MatIconModule, MatTooltipModule, DrawMenu, FogMenu, FxMenu, LevelsMenu, SoundZoneMenu],
   templateUrl: './tool-bar.html',
 })
 export class ToolBar {

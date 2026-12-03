@@ -14,7 +14,7 @@ import { isTokenLocked, transformOf } from './tokens';
  * (ninguém desfaz o que não poderia fazer). São usados só comandos que já existem.
  *
  * Cobre o que se faz no mapa: tokens (colocar, mover, tamanho/camada/opções, ordem, trava, giro, tirar), paredes e
- * portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de Desafio. Ficam de fora: rolagens, chat,
+ * portas, áreas de som ambiente, desenhos, anotações, itens no chão, efeitos fixos e Barras de Desafio. Ficam de fora: rolagens, chat,
  * compras e transferências, fichas, cenas e camadas, e remoções que apagam imagens (um token de
  * NPC ou item no chão com imagem própria): a imagem já foi apagada e não volta.
  */
@@ -136,6 +136,18 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       const door = sceneById(state, command.payload.sceneId)?.walls?.find((w) => w.id === command.payload.doorId);
       if (door?.kind !== 'door' || !!door.open === command.payload.open) return null;
       return one({ type: 'setDoorOpen', payload: { ...command.payload, open: !!door.open } });
+    }
+
+    // --- Som ambiente
+    case 'addSoundZone':
+      return one({ type: 'removeSoundZone', payload: { sceneId: command.payload.sceneId, zoneId: command.payload.zone.id } });
+    case 'removeSoundZone': {
+      const zone = sceneById(state, command.payload.sceneId)?.soundZones?.find((z) => z.id === command.payload.zoneId);
+      return zone ? one({ type: 'addSoundZone', payload: { sceneId: command.payload.sceneId, zone } }) : null;
+    }
+    case 'updateSoundZone': {
+      const zone = sceneById(state, command.payload.sceneId)?.soundZones?.find((z) => z.id === command.payload.zone.id);
+      return zone ? one({ type: 'updateSoundZone', payload: { sceneId: command.payload.sceneId, zone } }) : null;
     }
 
     // --- Desenhos

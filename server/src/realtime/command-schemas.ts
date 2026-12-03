@@ -234,6 +234,9 @@ const wall = z.discriminatedUnion('kind', [
   z.strictObject({ id, level: level.optional(), kind: z.literal('door'), points: z.array(point).length(2), open: z.boolean() }),
 ]);
 
+/** Área de som ambiente: círculo (px do mapa) ligado a um som da mesa. */
+const soundZone = z.strictObject({ id, cx: coord, cy: coord, r: z.number().positive().max(1e6), entryId: id, level: level.optional() });
+
 const stroke = z.strictObject({
   id,
   points: z.array(point).min(1).max(5000),
@@ -278,6 +281,7 @@ const skill = z.strictObject({ id, ...skillFields });
 
 const mapLevel = z.strictObject({ id, name: text(100), blobId: id.optional() });
 const folder = z.strictObject({ id, name: text(100) });
+const soundFolder = z.strictObject({ id, name: text(100), parentId: id.optional() });
 
 export const rollConfig = z.strictObject({
   // 4d12: só a guilda (conferido em `performRoll`)
@@ -298,6 +302,7 @@ const entryFields = {
   blobId: id.optional(),
   volume: z.number().min(0).max(1).optional(),
   loop: z.boolean().optional(),
+  folderId: id.optional(),
   role: z.enum(['gm', 'player']).optional(),
   icon: text(60).optional(),
   ownerEntryId: id.optional(),
@@ -354,6 +359,7 @@ const scene = z.strictObject({
   drops: z.array(drop).max(500).optional(),
   effects: z.array(fixedFx).max(100).optional(),
   challenges: z.array(challenge).max(20).optional(),
+  soundZones: z.array(soundZone).max(200).optional(),
 });
 
 const move = z.strictObject({ placementId: id, x: coord, y: coord });
@@ -404,6 +410,12 @@ export const COMMAND_SCHEMAS = {
   // offset: ponto da faixa (ms) ao avançar ou voltar; até 24 h
   setSoundPlaying: z.strictObject({ entryId: id, playing: z.boolean(), startedAt: timestamp, offset: z.int().min(0).max(86_400_000).optional() }),
   stopAllSounds: z.strictObject({}),
+  // Pastas da aba Sons
+  addSoundFolder: z.strictObject({ folder: soundFolder }),
+  renameSoundFolder: z.strictObject({ folderId: id, name: text(100) }),
+  moveSoundFolder: z.strictObject({ folderId: id, parentId: id.nullable() }),
+  removeSoundFolder: z.strictObject({ folderId: id }),
+  moveSoundToFolder: z.strictObject({ entryId: id, folderId: id.nullable() }),
   // Tokens
   placeToken: z.strictObject({ sceneId: id, placement }),
   updatePlacement: z.strictObject({ placementId: id, patch: z.strictObject(placementFields).partial() }),
@@ -434,6 +446,10 @@ export const COMMAND_SCHEMAS = {
   updateWall: z.strictObject({ sceneId: id, wall }),
   setDoorOpen: z.strictObject({ sceneId: id, doorId: id, open: z.boolean() }),
   removeWall: z.strictObject({ sceneId: id, wallId: id }),
+  // Som ambiente
+  addSoundZone: z.strictObject({ sceneId: id, zone: soundZone }),
+  updateSoundZone: z.strictObject({ sceneId: id, zone: soundZone }),
+  removeSoundZone: z.strictObject({ sceneId: id, zoneId: id }),
   // Desenhos e anotações
   addStroke: z.strictObject({ sceneId: id, stroke }),
   eraseStrokes: z.strictObject({ sceneId: id, strokeIds: z.array(id).max(5000) }),

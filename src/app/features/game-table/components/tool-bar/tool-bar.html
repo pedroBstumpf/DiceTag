@@ -107,6 +107,11 @@
         <app-fx-menu class="animate-fade-in" />
       }
     }
+    @case ('sound') {
+      @if (session.role() === 'gm') {
+        <app-sound-zone-menu class="animate-fade-in" />
+      }
+    }
   }
   @if (session.levelsOpen() && session.role() === 'gm' && session.isometric()) {
     <app-levels-menu class="animate-fade-in" />

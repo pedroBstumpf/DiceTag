@@ -168,6 +168,17 @@
           />
         }
 
+        <!-- 7. Som ambiente (só o mestre, com a ferramenta ligada) -->
+        @if (showSoundZones()) {
+          <app-sound-zones-layer
+            [zones]="shownSoundZones()"
+            [draft]="zoneDraft()"
+            [selectedId]="session.selectedSoundZoneId()"
+            [scale]="scale()"
+            [names]="soundNames()"
+          />
+        }
+
         <!-- 8. Efeitos especiais (e a mira em andamento) -->
         @if (session.effects().length || session.fixedEffects().length || fxDraft()) {
           <app-fx-layer

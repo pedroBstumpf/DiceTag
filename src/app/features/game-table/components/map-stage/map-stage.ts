@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Point, Rect } from '../../../../core/models/geometry.model';
-import { DROP_SIZE, DroppedItem, ITEM_DRAG_TYPE, ItemDragData, METERS_PER_SQUARE, Wall } from '../../../../core/models/table-session.model';
+import { DROP_SIZE, DroppedItem, ITEM_DRAG_TYPE, ItemDragData, METERS_PER_SQUARE, SoundZone, Wall } from '../../../../core/models/table-session.model';
 import { newId } from '../../../../core/utils/id';
 import { Viewport, fitRect, zoomAt } from '../../../../shared/utils/viewport';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
@@ -23,6 +23,7 @@ import { NotePointerDown, NotesLayer } from '../map-layers/notes-layer/notes-lay
 import { NotePopover } from '../note-popover/note-popover';
 import { RotatePreview, TOKEN_DRAG_TYPE, TokenMenuRequest, TokenPointerDown, TokensLayer } from '../map-layers/tokens-layer/tokens-layer';
 import { WallDraft, WallsLayer } from '../map-layers/walls-layer/walls-layer';
+import { SoundZoneDraft, SoundZonesLayer } from '../map-layers/sound-zones-layer/sound-zones-layer';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 6;
@@ -74,7 +75,11 @@ type Gesture =
   /** Item no chão: o mestre arrasta para mover (`size` = lado em quadrados, para o alinhamento). */
   | { kind: 'drop'; id: string; size: number; sx: number; sy: number; nx: number; ny: number; moved: boolean }
   /** Alça do item no chão selecionado (mestre): muda o tamanho. */
-  | { kind: 'dropResize'; id: string; cx: number; cy: number };
+  | { kind: 'dropResize'; id: string; cx: number; cy: number }
+  /** Som ambiente: desenhando uma área nova (do centro até o raio). */
+  | { kind: 'zoneDraw'; cx: number; cy: number }
+  /** Som ambiente: arrastando a área pelo centro (`resize` = pela alça do raio). */
+  | { kind: 'zoneEdit'; sx: number; sy: number; original: SoundZone; resize: boolean };
 
 /** Largura do popover de anotação (para mantê-lo dentro da tela). */
 const POPOVER_WIDTH = 288;
@@ -131,7 +136,7 @@ interface Plane {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-map-stage',
-  imports: [MatIconModule, MatTooltipModule, DrawingsLayer, NotesLayer, DropsLayer, FogLayer, TokensLayer, DoorsLayer, WallsLayer, FxLayer, NotePopover],
+  imports: [MatIconModule, MatTooltipModule, DrawingsLayer, NotesLayer, DropsLayer, FogLayer, TokensLayer, DoorsLayer, WallsLayer, SoundZonesLayer, FxLayer, NotePopover],
   templateUrl: './map-stage.html',
   host: { class: 'block' },
 })
@@ -245,6 +250,24 @@ export class MapStage {
   /** Forma e cor que o próximo lançamento vai usar (a da ação armada ou a da ferramenta). */
   readonly fxCurrent = computed(() => this.session.armedFx() ?? this.session.fxStyle());
 
+  // --- Som ambiente --------------------------------------------------------
+  /** Áreas de som visíveis: só o mestre, com a ferramenta Som ambiente ligada. */
+  readonly showSoundZones = computed(() => this.session.tool() === 'sound' && this.session.role() === 'gm');
+  /** Área nova sendo desenhada. */
+  readonly zoneDraft = signal<SoundZoneDraft | null>(null);
+  /** Área sendo movida ou com o raio mudando (só nesta tela; o comando vai ao soltar). */
+  readonly zonePreview = signal<SoundZone | null>(null);
+  /** Áreas da camada em foco, com a prévia do arraste no lugar da original. */
+  readonly shownSoundZones = computed(() => {
+    const preview = this.zonePreview();
+    const zones = this.session.soundZones();
+    return preview ? zones.map((z) => (z.id === preview.id ? preview : z)) : zones;
+  });
+  /** Nome de cada som da mesa (para os rótulos das áreas). */
+  readonly soundNames = computed(
+    () => new Map(this.session.entries().filter((e) => e.kind === 'sound').map((e) => [e.id, e.name] as [string, string])),
+  );
+
   readonly scene = this.session.activeScene;
   readonly gridSize = computed(() => this.scene()?.gridSize ?? 70);
   /** Com a grade escondida, tokens e paredes se movem livres (sem alinhar à grade). */
@@ -298,7 +321,7 @@ export class MapStage {
     }
     if (tool === 'draw') return this.session.brush().eraser ? 'cell' : 'crosshair';
     if (tool === 'select') return 'default';
-    return tool === 'ruler' || tool === 'ping' || tool === 'note' || tool === 'fx' ? 'crosshair' : 'grab';
+    return tool === 'ruler' || tool === 'ping' || tool === 'note' || tool === 'fx' || tool === 'sound' ? 'crosshair' : 'grab';
   });
 
   private gesture: Gesture | null = null;
@@ -350,6 +373,9 @@ export class MapStage {
       this.sceneId();
       this.wallDraft.set(null);
       this.fxDraft.set(null);
+      this.zoneDraft.set(null);
+      this.zonePreview.set(null);
+      this.session.selectedSoundZoneId.set(null);
     });
 
     // Na mesma cena: trocar de camada anima a pilha; trocar 2D ↔ isométrica anima e reenquadra
@@ -500,6 +526,68 @@ export class MapStage {
       // Clicar no mapa cria uma anotação e já abre a edição
       const note = this.session.addNote(p);
       if (note) this.openNoteId.set(note.id);
+    } else if (tool === 'sound' && this.session.role() === 'gm') {
+      this.onSoundZoneDown(event, p);
+    }
+  }
+
+  // --- Ferramenta Som ambiente ---------------------------------------------
+
+  /**
+   * Alça do raio da área selecionada → muda o raio; centro ou borda de uma área → seleciona e
+   * arrasta; qualquer outro lugar (inclusive dentro de uma área grande) → desenha uma área nova.
+   * Assim dá para pôr uma fogueira dentro da área da chuva.
+   */
+  private onSoundZoneDown(event: PointerEvent, p: Point): void {
+    const tolerance = HIT_TOLERANCE / this.scale();
+    const zones = this.session.soundZones();
+    const selected = zones.find((z) => z.id === this.session.selectedSoundZoneId());
+    if (selected && Math.hypot(p.x - (selected.cx + selected.r), p.y - selected.cy) < tolerance) {
+      this.gesture = { kind: 'zoneEdit', sx: event.clientX, sy: event.clientY, original: selected, resize: true };
+      this.capture(event);
+      return;
+    }
+    const hit = [...zones].reverse().find((z) => {
+      const d = Math.hypot(p.x - z.cx, p.y - z.cy);
+      return d < tolerance * 1.6 || Math.abs(d - z.r) < tolerance;
+    });
+    if (hit) {
+      this.session.selectedSoundZoneId.set(hit.id);
+      this.gesture = { kind: 'zoneEdit', sx: event.clientX, sy: event.clientY, original: hit, resize: false };
+    } else {
+      this.session.selectedSoundZoneId.set(null);
+      this.zoneDraft.set({ cx: p.x, cy: p.y, r: 0 });
+      this.gesture = { kind: 'zoneDraw', cx: p.x, cy: p.y };
+    }
+    this.capture(event);
+  }
+
+  /** Área resultante do arraste: alça → novo raio (mínimo de meio quadrado); centro → move. */
+  private editedZone(g: Extract<Gesture, { kind: 'zoneEdit' }>, event: PointerEvent): SoundZone {
+    const z = g.original;
+    if (g.resize) {
+      const p = this.toWorld(event);
+      return { ...z, r: Math.max(this.gridSize() / 2, Math.hypot(p.x - z.cx, p.y - z.cy)) };
+    }
+    const d = this.screenDelta(event.clientX - g.sx, event.clientY - g.sy);
+    return { ...z, cx: z.cx + d.x, cy: z.cy + d.y };
+  }
+
+  /** Soltou: cria a área desenhada ou grava a movida/redimensionada (um passo de Ctrl+Z). */
+  private finishSoundZone(g: Extract<Gesture, { kind: 'zoneDraw' | 'zoneEdit' }>): void {
+    if (g.kind === 'zoneDraw') {
+      const draft = this.zoneDraft();
+      this.zoneDraft.set(null);
+      // Clique sem arrastar não cria
+      if (!draft || draft.r * this.scale() <= 6) return;
+      const zone = this.session.addSoundZone({ x: draft.cx, y: draft.cy }, Math.max(this.gridSize() / 2, draft.r));
+      if (zone) this.session.selectedSoundZoneId.set(zone.id);
+      return;
+    }
+    const preview = this.zonePreview();
+    this.zonePreview.set(null);
+    if (preview && (preview.cx !== g.original.cx || preview.cy !== g.original.cy || preview.r !== g.original.r)) {
+      this.session.updateSoundZone(preview);
     }
   }
 
@@ -842,6 +930,11 @@ export class MapStage {
     } else if (g.kind === 'dropResize') {
       const size = sizeFromHandle({ x: g.cx, y: g.cy }, this.toWorld(event), this.gridSize());
       if (this.session.dropById(g.id)?.drop.size !== size) this.session.updateDrop(g.id, { size });
+    } else if (g.kind === 'zoneDraw') {
+      const p = this.toWorld(event);
+      this.zoneDraft.set({ cx: g.cx, cy: g.cy, r: Math.hypot(p.x - g.cx, p.y - g.cy) });
+    } else if (g.kind === 'zoneEdit') {
+      this.zonePreview.set(this.editedZone(g, event));
     }
   }
 
@@ -864,6 +957,7 @@ export class MapStage {
     }
     if (g?.kind === 'draw') this.finishStroke();
     if (g?.kind === 'fx') this.finishFx();
+    if (g?.kind === 'zoneDraw' || g?.kind === 'zoneEdit') this.finishSoundZone(g);
     if (g?.kind === 'erase') {
       this.session.eraseStrokes([...this.erasing()]);
       this.erasing.set(new Set());
@@ -952,6 +1046,19 @@ export class MapStage {
     if (wallId && event.key === 'Escape') {
       this.session.selectedWallId.set(null);
       return true;
+    }
+
+    // Som ambiente: Delete exclui a área selecionada, Esc desmarca
+    const zoneId = this.showSoundZones() ? this.session.selectedSoundZoneId() : null;
+    if (zoneId && this.session.soundZones().some((z) => z.id === zoneId)) {
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        this.session.removeSoundZone(zoneId);
+        return true;
+      }
+      if (event.key === 'Escape') {
+        this.session.selectedSoundZoneId.set(null);
+        return true;
+      }
     }
 
     // Item no chão selecionado: Delete o tira do mapa (mestre), Esc desmarca
