@@ -26,7 +26,7 @@ import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rule
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
 import { eventVisibleTo, playerVision, projectState, withPresented, withShowcase } from './projection';
-import type { PresentEvent, SceneEvent, ServerMessage, ShowcaseEvent, StreamerViewEvent, TypingEvent, VoiceSpeaker } from './protocol';
+import { CLOSE, type PresentEvent, type SceneEvent, type ServerMessage, type ShowcaseEvent, type StreamerViewEvent, type TypingEvent, type VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -384,6 +384,27 @@ export class Room {
     if (entry?.kind === 'guild' && !placement) return { sheet: { entry, bars: normalizeGuild(entry.guild).bars } };
     if (entry?.kind !== 'character' && entry?.kind !== 'npc') return null;
     return { sheet: { entry, bars: placement?.bars ?? this.world.tokenOf(entry).bars }, placement };
+  }
+
+  // --- Expulsar da sessão ------------------------------------------------------------
+
+  /** Contas que o mestre tirou desta sessão: não entram de novo até a sala fechar (todos saírem). */
+  private readonly kicked = new Set<string>();
+
+  isKicked(userId: string): boolean {
+    return this.kicked.has(userId);
+  }
+
+  /**
+   * O mestre tira um jogador desta sessão: as conexões dele fecham na hora e ele fica de fora
+   * até a sala fechar. Só um jogador que está na sala; o mestre não se tira. false = recusado.
+   */
+  kick(userId: string): boolean {
+    const targets = [...this.clients].filter((c) => c.userId === userId && !c.streamer);
+    if (!targets.length || targets.some((c) => c.role === 'gm')) return false;
+    this.kicked.add(userId);
+    for (const c of targets) c.ws.close(CLOSE.kicked, 'O mestre tirou você desta sessão.');
+    return true;
   }
 
   /** Última lista de presença enviada (serializada), para só reenviar quando mudar. */

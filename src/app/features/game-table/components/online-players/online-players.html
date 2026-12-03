@@ -49,6 +49,20 @@
                 </button>
               }
             }
+            @if (canManage(p)) {
+              <!-- Opções do jogador (só o mestre, mesa online) -->
+              <button
+                type="button"
+                class="grid size-6 shrink-0 place-items-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                [matTooltip]="'Opções de ' + p.name"
+                [attr.aria-label]="'Opções de ' + p.name"
+                [matMenuTriggerFor]="playerMenu"
+                [matMenuTriggerData]="{ person: p }"
+                data-player="options"
+              >
+                <mat-icon class="!size-4 !text-[16px]">more_vert</mat-icon>
+              </button>
+            }
           </li>
         }
       </ul>
@@ -99,6 +113,16 @@
       </button>
     </div>
   </section>
+
+  <!-- Opções de um jogador (mestre): por enquanto, tirar da sessão; outras entram aqui -->
+  <mat-menu #playerMenu="matMenu" xPosition="after">
+    <ng-template matMenuContent let-person="person">
+      <button mat-menu-item data-player="kick" (click)="kick(person)">
+        <mat-icon class="text-lacre-claro">person_remove</mat-icon>
+        <span>Expulsar da sessão</span>
+      </button>
+    </ng-template>
+  </mat-menu>
 
   <mat-menu #voiceMenu="matMenu" yPosition="above">
     <!-- Volume das vozes nesta máquina (o clique aqui não fecha o menu) -->

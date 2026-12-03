@@ -15,6 +15,8 @@ import type { PresencePerson } from './presence';
  * - `event` { event }  evento efêmero (ping, efeito, "digitando"): repassado, não salvo;
  * - `sync`  {}  pede o estado completo de novo;
  * - `mic`   { on }  liga/desliga o microfone desta conexão (voz da mesa);
+ * - `kick`  { userId }  só o mestre: tira o jogador desta sessão (as conexões dele fecham com
+ *   4410 e ele não entra de novo enquanto a sala estiver aberta; continua membro da mesa);
  * - quadro BINÁRIO de voz: `[1][seq u16][opus]` (formato em `utils/voice-frame.ts`), só com o
  *   microfone ligado; qualquer outro binário conta como mensagem inválida.
  *
@@ -94,6 +96,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('event'), event: eventSchema }),
   z.strictObject({ t: z.literal('sync') }),
   z.strictObject({ t: z.literal('mic'), on: z.boolean() }),
+  z.strictObject({ t: z.literal('kick'), userId: id }),
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessage>;
@@ -145,6 +148,8 @@ export const CLOSE = {
   unauthorized: 4401,
   forbidden: 4403,
   tableDeleted: 4404,
+  /** O mestre tirou a conta desta sessão (vale até a sala fechar). */
+  kicked: 4410,
   policy: 1008,
   tooBig: 1009,
   goingAway: 1001,

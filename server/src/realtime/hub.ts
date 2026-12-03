@@ -110,6 +110,11 @@ export class RealtimeHub {
     if ((this.rooms.get(tableId)?.clients.size ?? 0) >= MAX_SOCKETS_PER_ROOM) return reject(503, 'Service Unavailable');
 
     this.wss.handleUpgrade(req, socket, head, (ws) => {
+      // Tirado desta sessão pelo mestre: abre e fecha na hora, com o motivo (a tela não fica tentando de novo)
+      if (this.rooms.get(tableId)?.isKicked(session.user.id)) {
+        ws.close(CLOSE.kicked, 'O mestre tirou você desta sessão.');
+        return;
+      }
       const client: Client = {
         ws,
         userId: session.user.id,
@@ -237,7 +242,16 @@ export class RealtimeHub {
         return room.sendState(client, 'state');
       case 'mic':
         return room.setMic(client, msg.on);
+      case 'kick':
+        return this.kickFromSession(room, client, msg.userId);
     }
+  }
+
+  /** O mestre tira um jogador desta sessão (ele continua membro da mesa para a próxima). */
+  private kickFromSession(room: Room, client: Client, userId: string): void {
+    if (client.role !== 'gm') return room.send(client, { t: 'error', code: 'forbidden', message: 'Só o mestre tira alguém da sessão.' });
+    if (userId === client.userId || !room.kick(userId)) return room.send(client, { t: 'error', code: 'kick', message: 'Essa pessoa não está na sessão.' });
+    audit(this.log, 'ws.expulso_da_sessao', { userId: client.userId, tableId: room.tableId, alvo: userId });
   }
 
   /**

@@ -1352,6 +1352,16 @@ export class TableSessionService extends SheetStore {
     if (this.room && sceneId) this.room.sendEvent({ kind: 'streamerView', sceneId, view });
   }
 
+  // --- Pessoas na mesa (mesa online) ------------------------------------------------
+
+  /**
+   * Só o mestre: tira o jogador desta sessão. Ele cai na hora e só volta quando a sala fechar
+   * (todos saírem); continua membro da mesa. A lista de quem está na mesa atualiza sozinha.
+   */
+  kickFromSession(userId: string): void {
+    if (this.role() === 'gm') this.room?.kick(userId);
+  }
+
   // --- Voz (mesa online) ---------------------------------------------------------
 
   /** Liga/desliga o microfone desta tela na sala (só então a voz enviada é repassada). */

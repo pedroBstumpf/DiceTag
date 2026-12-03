@@ -397,6 +397,38 @@ describe('LGPD: exportar e excluir a conta', () => {
   });
 });
 
+describe('expulsar da sessão', () => {
+  const kick = (userId: string) => JSON.stringify({ t: 'kick', userId });
+
+  it('o mestre tira o jogador: cai com 4410 e só volta quando a sala fechar', async () => {
+    const a = await openSocket(port, tableId, gm.cookie);
+    const b = await openSocket(port, tableId, player.cookie);
+    await a.next('welcome');
+    await b.next('welcome');
+
+    // Jogador não tira ninguém; o mestre não se tira
+    b.ws.send(kick(gm.id));
+    expect((await b.next('error')).code).toBe('forbidden');
+    a.ws.send(kick(gm.id));
+    expect((await a.next('error')).code).toBe('kick');
+
+    a.ws.send(kick(player.id));
+    expect((await b.closed).code).toBe(4410);
+    // Tentar entrar de novo: fecha na hora, com o mesmo motivo
+    const again = await openSocket(port, tableId, player.cookie);
+    expect(await again.closed).toMatchObject({ code: 4410 });
+    expect(again.inbox).toEqual([]);
+
+    // A sala fechou (todos saíram): a próxima sessão aceita o jogador de novo
+    a.ws.close();
+    await a.closed;
+    await new Promise((r) => setTimeout(r, 50));
+    const back = await openSocket(port, tableId, player.cookie);
+    expect((await back.next('welcome')).you.role).toBe('player');
+    back.ws.close();
+  });
+});
+
 describe('mensagens inválidas e expulsão', () => {
   it('JSON malformado, chave de protótipo, tipo desconhecido e binário fora do formato de voz = erro', async () => {
     const a = await openSocket(port, tableId, gm.cookie);

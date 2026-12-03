@@ -30,6 +30,9 @@ const PING_DOT: Record<PingLevel | 'local', string> = {
  *
  * **Ping (mesa online):** o ponto no canto do círculo fica verde, amarelo ou vermelho pelo ping
  * que o servidor mede (`utils/ping.ts`); a dica mostra o valor em ms.
+ *
+ * **Opções do jogador (mestre, mesa online):** os três pontos em cada jogador abrem o menu; hoje,
+ * "Expulsar da sessão" (cai na hora e só volta quando a sala fechar). Opções novas entram nele.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +70,19 @@ export class OnlinePlayers {
 
   isMuted(userId: string): boolean {
     return this.voice.mutedForMe().has(userId);
+  }
+
+  // --- Opções do jogador (mestre) -----------------------------------------------------
+
+  /** O mestre (mesa online, fora da visão do streamer) tem as opções de cada jogador. */
+  canManage(person: RoomIdentity): boolean {
+    return !!this.session.online() && !this.session.spectator() && this.session.role() === 'gm' && person.role !== 'gm' && person.userId !== this.myId();
+  }
+
+  /** Tira o jogador desta sessão, depois de confirmar (ele só volta quando a sala fechar). */
+  kick(person: RoomIdentity): void {
+    const text = `Expulsar ${person.name} desta sessão? A conexão cai na hora e só volta quando todos saírem da mesa. ${person.name} continua na mesa para a próxima sessão.`;
+    if (confirm(text)) this.session.kickFromSession(person.userId);
   }
 
   // --- Ping ---------------------------------------------------------------------------
