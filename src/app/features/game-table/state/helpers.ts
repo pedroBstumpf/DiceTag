@@ -55,6 +55,19 @@ export function mapPlacement(
   };
 }
 
+/**
+ * Leva o item `id` para a posição `index` da lista (limitada às pontas). Sem o item, ou já
+ * na posição, devolve a mesma lista (comando sem efeito = mesmo estado).
+ */
+export function moveInList<T extends { id: string }>(list: T[], id: string, index: number): T[] {
+  const from = list.findIndex((item) => item.id === id);
+  const to = Math.min(list.length - 1, Math.max(0, Math.round(index)));
+  if (from < 0 || from === to) return list;
+  const out = list.filter((item) => item.id !== id);
+  out.splice(to, 0, list[from]);
+  return out;
+}
+
 /** "Nova pasta", "Nova pasta 2"… sem repetir nomes existentes. */
 export function uniqueName(base: string, existing: Iterable<string>): string {
   const names = new Set(existing);

@@ -1,4 +1,5 @@
 import { FixedFx, TableEntry, TableItem, TableRole, TokenBar, TokenPlacement, isDown } from '../../../core/models/table-session.model';
+import { Presentation, presentedPart } from './presentation';
 
 /**
  * Regras de permissão da mesa em funções puras: quem vê e quem edita o quê.
@@ -77,6 +78,16 @@ export function sheetAccess(
   if (sheet.entry.kind === 'character') return { edit: false, sheet: true, inventory: true };
   if (!placement) return NO_ACCESS;
   return { edit: false, sheet: !!placement.sheetPublic, inventory: !!placement.inventoryPublic || isDown(sheet.bars) };
+}
+
+/**
+ * Ficha que o mestre está mostrando aos jogadores (`state/presentation.ts`): soma a leitura da
+ * parte mostrada ao que a conta já pode; nunca libera a edição nem tira acesso. Não mostrada = igual.
+ */
+export function presentedAccess(access: SheetAccess, list: readonly Presentation[], sheetId: string): SheetAccess {
+  const part = presentedPart(list, sheetId);
+  if (!part) return access;
+  return { edit: access.edit, sheet: access.sheet || part.sheet, inventory: access.inventory || part.inventory };
 }
 
 /**

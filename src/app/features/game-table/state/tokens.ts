@@ -9,7 +9,7 @@ import {
   TokenTag,
   TokenVision,
 } from '../../../core/models/table-session.model';
-import { findPlacement, mapPlacement, mapScene } from './helpers';
+import { findPlacement, mapPlacement, mapScene, moveInList } from './helpers';
 
 /**
  * Tokens no mapa: comandos (colocar, mover, alterar, remover) e a regra de vínculo
@@ -104,11 +104,14 @@ export function updatePlacement(state: TableState, p: { placementId: string; pat
   return mapPlacement(state, p.placementId, (t) => ({ ...t, ...p.patch }));
 }
 
+/** Move o token (travado: fica onde está, mesmo estado). */
 export function moveToken(state: TableState, p: { placementId: string; x: number; y: number }): TableState {
+  const token = findPlacement(state.scenes, p.placementId);
+  if (!token || isTokenLocked(token)) return state;
   return mapPlacement(state, p.placementId, (t) => ({ ...t, x: p.x, y: p.y }));
 }
 
-/** Move vários tokens de uma vez (grupo selecionado): um comando só, com a posição final de cada um. */
+/** Move vários tokens de uma vez (grupo selecionado): um comando só, com a posição final de cada um; os travados ficam. */
 export function moveTokens(state: TableState, { moves }: { moves: { placementId: string; x: number; y: number }[] }): TableState {
   return moves.reduce((s, m) => moveToken(s, m), state);
 }
@@ -135,4 +138,65 @@ export function setTokenPublic(
   const field = p.part === 'sheet' ? 'sheetPublic' : 'inventoryPublic';
   if (!token || !!token[field] === p.value) return state;
   return mapPlacement(state, p.placementId, (t) => ({ ...t, [field]: p.value || undefined }));
+}
+
+// --- Ordem, trava e transformação ----------------------------------------------
+
+/**
+ * Posição do token na lista da cena (a ordem em que são desenhados: o último fica por cima).
+ * Leva o índice final (0 = atrás de todos), não "um passo": dois cliques juntos não se somam.
+ */
+export function setTokenOrder(state: TableState, p: { placementId: string; index: number }): TableState {
+  const scene = state.scenes.find((sc) => sc.tokens?.some((t) => t.id === p.placementId));
+  if (!scene?.tokens) return state;
+  const tokens = moveInList(scene.tokens, p.placementId, p.index);
+  return tokens === scene.tokens ? state : mapScene(state, scene.id, (sc) => ({ ...sc, tokens }));
+}
+
+/** O token está travado no lugar (não muda de posição). */
+export function isTokenLocked(placement: TokenPlacement): boolean {
+  return !!placement.locked;
+}
+
+/** Trava ou destrava o token (valor final; destravado = campo ausente; já assim = mesmo estado). */
+export function setTokenLock(state: TableState, p: { placementId: string; locked: boolean }): TableState {
+  const token = findPlacement(state.scenes, p.placementId);
+  if (!token || isTokenLocked(token) === p.locked) return state;
+  return mapPlacement(state, p.placementId, ({ locked: _old, ...t }) => (p.locked ? { ...t, locked: true } : t));
+}
+
+/** Transformação da imagem do token (espelhos e giro), com os valores padrão preenchidos. */
+export interface TokenTransform {
+  flipX: boolean;
+  flipY: boolean;
+  /** Graus inteiros, de 0 a 359. */
+  rotation: number;
+}
+
+/** Giro em graus inteiros de 0 a 359 (qualquer número: -90 → 270, 370 → 10). */
+export function normalizeRotation(degrees: number): number {
+  const deg = Math.round(Number.isFinite(degrees) ? degrees : 0) % 360;
+  return deg < 0 ? deg + 360 : deg;
+}
+
+export function transformOf(placement: TokenPlacement): TokenTransform {
+  return { flipX: !!placement.flipX, flipY: !!placement.flipY, rotation: normalizeRotation(placement.rotation ?? 0) };
+}
+
+/**
+ * Espelhos e giro da imagem do token (valores finais). Valores neutros (sem espelho, giro 0)
+ * ficam ausentes; sem mudança = mesmo estado.
+ */
+export function setTokenTransform(state: TableState, p: { placementId: string } & TokenTransform): TableState {
+  const token = findPlacement(state.scenes, p.placementId);
+  if (!token) return state;
+  const next: TokenTransform = { flipX: p.flipX, flipY: p.flipY, rotation: normalizeRotation(p.rotation) };
+  const now = transformOf(token);
+  if (now.flipX === next.flipX && now.flipY === next.flipY && now.rotation === next.rotation) return state;
+  return mapPlacement(state, p.placementId, ({ flipX: _x, flipY: _y, rotation: _r, ...t }) => ({
+    ...t,
+    ...(next.flipX && { flipX: true }),
+    ...(next.flipY && { flipY: true }),
+    ...(next.rotation && { rotation: next.rotation }),
+  }));
 }

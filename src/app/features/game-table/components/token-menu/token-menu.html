@@ -1,0 +1,130 @@
+<!-- Âncora invisível no ponto do clique: o menu abre colado nela -->
+@let at = target();
+<div
+  class="pointer-events-none fixed size-0"
+  [style.left.px]="at?.x ?? 0"
+  [style.top.px]="at?.y ?? 0"
+  [matMenuTriggerFor]="menu"
+  (menuClosed)="closed.emit()"
+></div>
+
+<mat-menu #menu="matMenu">
+  @if (token(); as t) {
+    @if (canEdit()) {
+      <button mat-menu-item (click)="session.bringTokenToFront(t.placement.id)">
+        <mat-icon>flip_to_front</mat-icon>
+        <span>Trazer para a frente</span>
+      </button>
+      <button mat-menu-item (click)="session.sendTokenToBack(t.placement.id)">
+        <mat-icon>flip_to_back</mat-icon>
+        <span>Enviar para trás</span>
+      </button>
+      <button mat-menu-item (click)="session.setTokenLocked(t.placement.id, !locked())">
+        <mat-icon>{{ locked() ? 'lock_open' : 'lock' }}</mat-icon>
+        <span>{{ locked() ? 'Destravar posição' : 'Travar posição' }}</span>
+      </button>
+      <button mat-menu-item [matMenuTriggerFor]="transformMenu">
+        <mat-icon>transform</mat-icon>
+        <span>Transformação</span>
+      </button>
+    }
+
+    @if (gmOnline()) {
+      @if (canEdit()) {
+        <mat-divider />
+      }
+      <button mat-menu-item [matMenuTriggerFor]="assignMenu">
+        <mat-icon>person_add</mat-icon>
+        <span>Atribuir a</span>
+      </button>
+      <button mat-menu-item (click)="present.emit({ sheetId: sheetId(), part: 'sheet' })">
+        <mat-icon
+          [class.icon-filled]="isPresented('sheet')"
+          [class.text-astral-300]="isPresented('sheet')"
+          >badge</mat-icon
+        >
+        <span>{{ isPresented('sheet') ? 'Parar de mostrar a ficha' : 'Mostrar ficha' }}</span>
+      </button>
+      <button mat-menu-item [matMenuTriggerFor]="inventoryMenu">
+        <mat-icon
+          [class.icon-filled]="isPresented('inventory')"
+          [class.text-astral-300]="isPresented('inventory')"
+          >backpack</mat-icon
+        >
+        <span>Mostrar inventário</span>
+      </button>
+    }
+  }
+
+  @if (dropId(); as id) {
+    <button mat-menu-item (click)="session.bringDropToFront(id)">
+      <mat-icon>flip_to_front</mat-icon>
+      <span>Trazer para a frente</span>
+    </button>
+    <button mat-menu-item (click)="session.sendDropToBack(id)">
+      <mat-icon>flip_to_back</mat-icon>
+      <span>Enviar para trás</span>
+    </button>
+  }
+</mat-menu>
+
+<!-- Transformação: espelhos e giro da imagem (o giro livre é pela alça ↻ do token) -->
+<mat-menu #transformMenu="matMenu">
+  @if (token(); as t) {
+    <button mat-menu-item (click)="session.flipToken(t.placement.id, 'x')">
+      <mat-icon>flip</mat-icon>
+      <span>Espelhar na horizontal</span>
+    </button>
+    <button mat-menu-item (click)="session.flipToken(t.placement.id, 'y')">
+      <mat-icon class="rotate-90">flip</mat-icon>
+      <span>Espelhar na vertical</span>
+    </button>
+    <button mat-menu-item (click)="rotate90()">
+      <mat-icon>rotate_90_degrees_cw</mat-icon>
+      <span>Girar 90°</span>
+    </button>
+    @if (transformed()) {
+      <button mat-menu-item (click)="session.resetTokenTransform(t.placement.id)">
+        <mat-icon>restart_alt</mat-icon>
+        <span>Redefinir</span>
+      </button>
+    }
+    <p class="max-w-56 px-4 pb-2 pt-1 text-[11px] leading-snug text-slate-500">
+      Para girar livremente, arraste a alça ↻ do token selecionado.
+    </p>
+  }
+</mat-menu>
+
+<!-- Atribuir a: personagem = dono; NPC = quem controla (todos os tokens dele) -->
+<mat-menu #assignMenu="matMenu">
+  @let current = assignedTo();
+  <button mat-menu-item (click)="assign(null)">
+    <mat-icon [class.invisible]="current !== null">check</mat-icon>
+    <span>{{ isNpc() ? 'Somente o mestre' : 'Ninguém' }}</span>
+  </button>
+  @for (p of session.assignablePlayers(); track p.userId) {
+    <button mat-menu-item (click)="assign(p.userId)">
+      <mat-icon [class.invisible]="current !== p.userId">check</mat-icon>
+      <span>{{ p.label }}</span>
+    </button>
+  }
+  @if (isNpc()) {
+    <p class="max-w-56 px-4 pb-2 pt-1 text-[11px] leading-snug text-slate-500">
+      Vale para todos os tokens deste NPC.
+    </p>
+  }
+</mat-menu>
+
+<!-- Mostrar inventário: aos jogadores e, no NPC, abrir a loja (os jogadores compram os itens com preço) -->
+<mat-menu #inventoryMenu="matMenu">
+  <button mat-menu-item (click)="present.emit({ sheetId: sheetId(), part: 'inventory' })">
+    <mat-icon [class.invisible]="!isPresented('inventory')">check</mat-icon>
+    <span>Mostrar aos jogadores</span>
+  </button>
+  @if (isNpc() && token(); as t) {
+    <button mat-menu-item (click)="session.toggleTokenPublic(t.placement.id, 'inventory')">
+      <mat-icon>{{ shopOpen() ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>
+      <span>Loja aberta</span>
+    </button>
+  }
+</mat-menu>

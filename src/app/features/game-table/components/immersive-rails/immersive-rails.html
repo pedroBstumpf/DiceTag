@@ -1,0 +1,74 @@
+@let peek = session.peek();
+<!-- Faixas: lisas e translúcidas até o mouse ou o foco chegarem (não atrapalham a visão do mapa) -->
+@let rail = 'glass-sm absolute z-10 flex items-center gap-0.5 rounded-xl p-1 shadow-xl shadow-black/40 opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 animate-fade-in';
+@let icon = 'relative grid size-8 place-items-center rounded-lg transition-colors';
+
+<!-- ===== Topo: cenas (abre a barra de cenas inteira) e sair do modo imersivo ===== -->
+@if (!peek.scenes) {
+  <nav [class]="rail + ' left-1/2 top-2 -translate-x-1/2'" aria-label="Modo imersivo: barra de cenas">
+    <button
+      type="button"
+      [class]="icon + ' ' + buttonClass(false)"
+      matTooltip="Cenas e controles da tela"
+      aria-label="Mostrar a barra de cenas"
+      (click)="session.togglePanel('scenes')"
+    >
+      <mat-icon class="!size-[18px] !text-[18px]">map</mat-icon>
+    </button>
+    <button
+      type="button"
+      [class]="icon + ' ' + buttonClass(false)"
+      matTooltip="Sair do modo imersivo (tecla \)"
+      aria-label="Sair do modo imersivo"
+      (click)="session.toggleImmersive()"
+    >
+      <mat-icon class="!size-[18px] !text-[18px]">fullscreen_exit</mat-icon>
+    </button>
+  </nav>
+}
+
+<!-- ===== Direita: uma aba do painel da mesa por vez ===== -->
+<nav [class]="rail + ' right-2 top-1/2 -translate-y-1/2 flex-col'" aria-label="Modo imersivo: painel da mesa">
+  @for (t of tabs(); track t.id) {
+    <button
+      type="button"
+      [class]="icon + ' ' + buttonClass(tabOpen(t.id))"
+      [matTooltip]="(tabOpen(t.id) ? 'Fechar ' : 'Abrir ') + t.label"
+      matTooltipPosition="left"
+      [attr.aria-label]="t.label"
+      [attr.aria-pressed]="tabOpen(t.id)"
+      (click)="session.togglePeekTab(t.id)"
+    >
+      <mat-icon class="!size-[18px] !text-[18px]">{{ t.icon }}</mat-icon>
+      @if (t.id === 'chat' && chatUnread()) {
+        <span class="absolute right-1 top-1 size-2 rounded-full bg-astral-400 shadow-[0_0_6px_rgb(232_201_122)]"></span>
+      }
+    </button>
+  }
+</nav>
+
+<!-- ===== Baixo: barra de ações e quem está na mesa (com o microfone) ===== -->
+<nav [class]="rail + ' bottom-2 left-1/2 -translate-x-1/2'" aria-label="Modo imersivo: ações e pessoas">
+  <button
+    type="button"
+    [class]="icon + ' ' + buttonClass(peek.actions)"
+    [matTooltip]="peek.actions ? 'Fechar a barra de ações' : 'Barra de ações e Rolar'"
+    matTooltipPosition="above"
+    aria-label="Barra de ações"
+    [attr.aria-pressed]="peek.actions"
+    (click)="session.togglePanel('actions')"
+  >
+    <mat-icon class="!size-[18px] !text-[18px]">bolt</mat-icon>
+  </button>
+  <button
+    type="button"
+    [class]="icon + ' ' + buttonClass(peek.people)"
+    [matTooltip]="peek.people ? 'Fechar quem está na mesa' : 'Quem está na mesa e microfone'"
+    matTooltipPosition="above"
+    aria-label="Quem está na mesa"
+    [attr.aria-pressed]="peek.people"
+    (click)="session.togglePeekPeople()"
+  >
+    <mat-icon class="!size-[18px] !text-[18px]">groups</mat-icon>
+  </button>
+</nav>

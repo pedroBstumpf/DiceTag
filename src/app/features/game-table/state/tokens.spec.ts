@@ -1,5 +1,5 @@
 import { Scene, TableEntry, TableState, TokenPlacement, TokenSettings, defaultToken } from '../../../core/models/table-session.model';
-import { addEntry, removeEntry, setSoundMaster, updateEntry } from './entries';
+import { addEntry, assignEntry, removeEntry, setSoundMaster, updateEntry } from './entries';
 import { findPlacement } from './helpers';
 import {
   copyPlacement,
@@ -8,7 +8,12 @@ import {
   placeToken,
   removeToken,
   resolveToken,
+  isTokenLocked,
+  setTokenLock,
+  setTokenOrder,
   setTokenPublic,
+  setTokenTransform,
+  transformOf,
   splitTokenPatch,
   updatePlacement,
 } from './tokens';
@@ -164,5 +169,76 @@ describe('comandos: arquivos da mesa', () => {
     expect(s.entries.find((e) => e.id === 'som')?.volume).toBe(0.3);
     expect(setSoundMaster(s, { volume: 3 }).soundMaster).toBe(1);
     expect(setSoundMaster(s, { volume: -1 }).soundMaster).toBe(0);
+  });
+});
+
+describe('ordem, trava e transformação do token', () => {
+  const three = (): TableState => ({
+    scenes: [scene('a', { tokens: ['t1', 't2', 't3'].map((id) => ({ id, entryId: 'pc', x: 0, y: 0 })) }), scene('b')],
+    activeSceneId: 'a',
+    entries: [entry('pc', 'character')],
+  });
+  const order = (s: TableState) => s.scenes[0].tokens?.map((t) => t.id);
+
+  it('leva o token para a frente (fim da lista) ou para trás (início), dentro dos limites', () => {
+    const s = three();
+    expect(order(setTokenOrder(s, { placementId: 't1', index: 2 }))).toEqual(['t2', 't3', 't1']);
+    expect(order(setTokenOrder(s, { placementId: 't3', index: 0 }))).toEqual(['t3', 't1', 't2']);
+    expect(order(setTokenOrder(s, { placementId: 't1', index: 99 }))).toEqual(['t2', 't3', 't1']);
+    const moved = setTokenOrder(s, { placementId: 't1', index: 2 });
+    expect(moved.scenes[1]).toBe(s.scenes[1]);
+  });
+
+  it('ordem igual ou token inexistente devolve o mesmo estado', () => {
+    const s = three();
+    expect(setTokenOrder(s, { placementId: 't2', index: 1 })).toBe(s);
+    expect(setTokenOrder(s, { placementId: 'x', index: 0 })).toBe(s);
+  });
+
+  it('trava e destrava (destravado = campo ausente); mesmo valor = mesmo estado', () => {
+    const s = three();
+    const locked = setTokenLock(s, { placementId: 't1', locked: true });
+    expect(findPlacement(locked.scenes, 't1')?.locked).toBe(true);
+    expect(isTokenLocked(findPlacement(locked.scenes, 't1')!)).toBe(true);
+    expect(setTokenLock(locked, { placementId: 't1', locked: true })).toBe(locked);
+    const free = setTokenLock(locked, { placementId: 't1', locked: false });
+    expect('locked' in findPlacement(free.scenes, 't1')!).toBe(false);
+  });
+
+  it('token travado não se move; no grupo, só os destravados andam', () => {
+    const s = setTokenLock(three(), { placementId: 't1', locked: true });
+    expect(moveToken(s, { placementId: 't1', x: 50, y: 50 })).toBe(s);
+    const group = moveTokens(s, { moves: [{ placementId: 't1', x: 9, y: 9 }, { placementId: 't2', x: 9, y: 9 }] });
+    expect(findPlacement(group.scenes, 't1')).toMatchObject({ x: 0, y: 0 });
+    expect(findPlacement(group.scenes, 't2')).toMatchObject({ x: 9, y: 9 });
+  });
+
+  it('transformação normaliza o giro e tira os campos neutros', () => {
+    const s = three();
+    const turned = setTokenTransform(s, { placementId: 't1', flipX: true, flipY: false, rotation: -90 });
+    expect(findPlacement(turned.scenes, 't1')).toMatchObject({ flipX: true, rotation: 270 });
+    expect('flipY' in findPlacement(turned.scenes, 't1')!).toBe(false);
+    expect(transformOf(findPlacement(setTokenTransform(s, { placementId: 't1', flipX: false, flipY: true, rotation: 370.4 }).scenes, 't1')!)).toEqual({
+      flipX: false,
+      flipY: true,
+      rotation: 10,
+    });
+    const reset = setTokenTransform(turned, { placementId: 't1', flipX: false, flipY: false, rotation: 0 });
+    expect(findPlacement(reset.scenes, 't1')).toEqual({ id: 't1', entryId: 'pc', x: 0, y: 0 });
+    expect(setTokenTransform(turned, { placementId: 't1', flipX: true, flipY: false, rotation: 270 })).toBe(turned);
+  });
+});
+
+describe('atribuir a um jogador', () => {
+  it('personagem: dono; NPC: quem controla; null tira; mesmo valor = mesmo estado', () => {
+    const s = table();
+    const pc = assignEntry(s, { entryId: 'pc', userId: 'u1' });
+    expect(pc.entries.find((e) => e.id === 'pc')?.ownerUserId).toBe('u1');
+    const npc = assignEntry(pc, { entryId: 'npc', userId: 'u2' });
+    expect(npc.entries.find((e) => e.id === 'npc')?.controllerUserId).toBe('u2');
+    const cleared = assignEntry(npc, { entryId: 'npc', userId: null });
+    expect('controllerUserId' in cleared.entries.find((e) => e.id === 'npc')!).toBe(false);
+    expect(assignEntry(cleared, { entryId: 'npc', userId: null })).toBe(cleared);
+    expect(assignEntry(s, { entryId: 'act', userId: 'u1' })).toBe(s);
   });
 });

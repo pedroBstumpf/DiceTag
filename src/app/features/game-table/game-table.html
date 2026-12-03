@@ -32,38 +32,76 @@
     (tokenOpened)="openToken($event)"
     (dropOpened)="openDrop($event)"
     (dropNotice)="notify($event)"
+    (tokenMenu)="onTokenMenu($event)"
+    (dropMenu)="onDropMenu($event)"
   />
+
+  <!-- Menu de botão direito do mapa (token ou item no chão), no ponto do clique -->
+  <app-token-menu [target]="menuTarget()" (closed)="menuTarget.set(null)" (present)="presentSheet($event)" />
 
   <!-- ===== Camada 0b: Barras de Desafio (presas à tela, à frente do mapa e abaixo das barras) ===== -->
   <app-challenge-bars class="z-[5]" />
 
   <!-- ===== Camada 1: barras sobrepostas (todas escondíveis) ===== -->
+  <!-- Modo imersivo: as barras viram faixas finas de ícones, e cada ícone abre só a peça dele (`peek`) -->
   @let panels = session.panels();
+  @let immersive = session.immersive();
+  @let peek = session.peek();
+  @let area = actionsArea();
 
   <!-- Topo: cenas e mapas -->
-  @if (panels.scenes) {
+  @if (immersive ? peek.scenes : panels.scenes) {
     <app-scene-bar class="absolute inset-x-3 top-0 z-10 animate-fade-in" [table]="t" (streamerOpened)="open('streamer')" />
   }
 
-  <!-- Esquerda: ferramentas -->
-  @if (panels.tools) {
+  <!-- Esquerda: ferramentas (no topo, alinhada ao painel direito: 12px abaixo da barra de cenas) -->
+  @if (immersive) {
+    <!-- Modo imersivo: a mesma barra, fina, no meio da borda -->
     <app-tool-bar
-      class="absolute left-3 top-1/2 z-10 -translate-y-1/2 animate-fade-in"
-      (zoomIn)="map.zoomBy(1.2)"
-      (zoomOut)="map.zoomBy(1 / 1.2)"
+      compact
+      class="absolute left-2 top-1/2 z-10 -translate-y-1/2 animate-fade-in"
+      (fit)="map.fit()"
+      (skillsOpened)="open('skills')"
+    />
+  } @else if (panels.tools) {
+    <app-tool-bar
+      class="absolute left-3 z-10 animate-fade-in"
+      [class]="panels.scenes ? 'top-[56px]' : 'top-3'"
       (fit)="map.fit()"
       (hide)="session.togglePanel('tools')"
       (skillsOpened)="open('skills')"
     />
   }
 
-  <!-- Direita: fichas, lore, sons, automações -->
-  @if (panels.side) {
+  <!-- Modo imersivo: faixas de ícones no topo, à direita e embaixo -->
+  @if (immersive) {
+    <app-immersive-rails />
+  }
+
+  <!-- Modo imersivo: só a aba escolhida do painel da mesa, ao lado da faixa direita -->
+  @if (immersive && peekTab(); as tab) {
     <aside
-      class="glass absolute bottom-3 right-3 z-10 flex w-80 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl shadow-xl shadow-black/40 animate-fade-in"
-      [class]="panels.scenes ? 'top-[60px]' : 'top-3'"
+      class="glass absolute bottom-3 right-14 z-10 flex w-76 max-w-[calc(100vw-80px)] flex-col overflow-hidden rounded-xl shadow-xl shadow-black/40 animate-fade-in"
+      [class]="peek.scenes ? 'top-[56px]' : 'top-3'"
     >
-      <header class="flex h-10 shrink-0 items-center justify-between border-b border-astral-500/30 pl-4 pr-1">
+      <header class="flex h-9 shrink-0 items-center gap-2 border-b border-astral-500/30 pl-3 pr-1">
+        <mat-icon class="!size-[18px] !text-[18px] text-astral-300">{{ tab.icon }}</mat-icon>
+        <h2 class="inscription flex-1 text-xs font-semibold text-star-400">{{ tab.label }}</h2>
+        <button mat-icon-button class="!size-8 !p-1" matTooltip="Fechar" aria-label="Fechar" (click)="session.togglePeekTab(tab.id)">
+          <mat-icon class="!text-[18px]">close</mat-icon>
+        </button>
+      </header>
+      <app-side-panel class="min-h-0 flex-1" [only]="tab.id" (opened)="open($event)" (removed)="windows.closeMany($event)" />
+    </aside>
+  }
+
+  <!-- Direita: fichas, lore, sons, automações -->
+  @if (!immersive && panels.side) {
+    <aside
+      class="glass absolute bottom-3 right-3 z-10 flex w-76 max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl shadow-xl shadow-black/40 animate-fade-in"
+      [class]="panels.scenes ? 'top-[56px]' : 'top-3'"
+    >
+      <header class="flex h-9 shrink-0 items-center justify-between border-b border-astral-500/30 pl-4 pr-1">
         <h2 class="inscription text-xs font-semibold text-star-400">Painel da mesa</h2>
         <button mat-icon-button class="!size-8 !p-1" matTooltip="Esconder painel" (click)="session.togglePanel('side')">
           <mat-icon class="!text-[18px]">right_panel_close</mat-icon>
@@ -73,12 +111,13 @@
     </aside>
   }
 
-  <!-- Baixo: barra de ações (centralizada na área livre) -->
-  @if (panels.actions) {
+  <!-- Baixo: barra de ações (centralizada na área livre; no modo imersivo, acima da faixa de ícones) -->
+  @if (immersive ? peek.actions : panels.actions) {
     <div
-      class="pointer-events-none absolute bottom-3 left-0 z-10 flex justify-center px-3 animate-fade-in"
-      [style.right.px]="panels.side ? 332 : 0"
-      [style.left.px]="panels.tools ? 64 : 0"
+      class="pointer-events-none absolute z-10 flex justify-center px-3 animate-fade-in"
+      [style.bottom.px]="area.bottom"
+      [style.right.px]="area.right"
+      [style.left.px]="area.left"
     >
       <app-action-bar class="pointer-events-auto max-w-full" (opened)="open($event)" (used)="onActionUsed($event)" />
     </div>
@@ -88,16 +127,17 @@
   @let reminder = session.skillReminder();
   @if (reminder) {
     <div
-      class="pointer-events-none absolute bottom-[104px] left-0 z-10 flex justify-center px-3"
-      [style.right.px]="panels.side ? 332 : 0"
-      [style.left.px]="panels.tools ? 64 : 0"
+      class="pointer-events-none absolute z-10 flex justify-center px-3"
+      [style.bottom.px]="area.bottom + 80"
+      [style.right.px]="area.right"
+      [style.left.px]="area.left"
     >
       <app-skill-reminder class="w-80 max-w-full animate-fade-in shadow-xl shadow-black/40" [names]="reminder.names" />
     </div>
   }
-  <!-- Canto inferior esquerdo: quem está na mesa online (some no modo imersivo) -->
-  @if (!session.immersive()) {
-    <app-online-players class="absolute bottom-3 left-3 z-10" />
+  <!-- Canto inferior esquerdo: quem está na mesa online (no modo imersivo, só pelo ícone da faixa de baixo) -->
+  @if (immersive ? peek.people : true) {
+    <app-online-players class="absolute bottom-3 left-3 z-10" [class.animate-fade-in]="immersive" />
   }
 
   <!-- ===== Camada 2: janelas (podem ficar em qualquer lugar da tela) ===== -->
@@ -121,20 +161,33 @@
           (focused)="windows.focus(win.id)"
           (closed)="closeWindow(win.id)"
         >
-          <!-- Mestre com o Modo Streamer: mostrar esta janela na transmissão (aceso = no ar) -->
+          <!-- Mestre na mesa online: mostrar esta janela na transmissão e/ou aos jogadores (aceso = no ar) -->
           @if (canShowcase(c.type)) {
-            <button
-              windowActions
-              mat-icon-button
-              class="!size-8 !p-1"
-              [class.!text-astral-300]="isShowcased(win.id)"
-              [matTooltip]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão (Modo Streamer)'"
-              [attr.aria-label]="isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Mostrar na transmissão'"
-              [attr.aria-pressed]="isShowcased(win.id)"
-              (click)="toggleShowcase(win.id)"
-            >
-              <mat-icon class="!text-[18px]" [class.icon-filled]="isShowcased(win.id)">live_tv</mat-icon>
-            </button>
+            <div windowActions class="contents">
+              <button
+                mat-icon-button
+                class="!size-8 !p-1"
+                [class.!text-astral-300]="isShown(win.id)"
+                matTooltip="Mostrar esta janela"
+                aria-label="Mostrar esta janela"
+                [attr.aria-pressed]="isShown(win.id)"
+                [matMenuTriggerFor]="showMenu"
+              >
+                <mat-icon class="!text-[18px]" [class.icon-filled]="isShown(win.id)">live_tv</mat-icon>
+              </button>
+              <mat-menu #showMenu="matMenu">
+                <button mat-menu-item (click)="toggleShowcase(win.id)">
+                  <mat-icon [class.text-astral-300]="isShowcased(win.id)">{{ isShowcased(win.id) ? 'check' : 'live_tv' }}</mat-icon>
+                  <span>{{ isShowcased(win.id) ? 'Parar de mostrar na transmissão' : 'Na transmissão (Modo Streamer)' }}</span>
+                </button>
+                @if (canPresent(c.type)) {
+                  <button mat-menu-item (click)="togglePresented(win.id)">
+                    <mat-icon [class.text-astral-300]="isPresented(win.id)">{{ isPresented(win.id) ? 'check' : 'groups' }}</mat-icon>
+                    <span>{{ isPresented(win.id) ? 'Parar de mostrar aos jogadores' : 'Para os jogadores' }}</span>
+                  </button>
+                }
+              </mat-menu>
+            </div>
           }
           <!-- `contents`: não muda o layout; só ouve a rolagem (espelhada na transmissão quando a janela é mostrada) -->
           <div class="contents" [appScrollMirror]="win.id">
@@ -145,21 +198,8 @@
     }
   </div>
 
-  <!-- ===== Camada 3: abas para reabrir barras escondidas ===== -->
-  @if (session.immersive()) {
-    <!-- Modo imersivo: reabre todas as barras de uma vez (o mesmo que a tecla "\") -->
-    <button
-      type="button"
-      class="glass-sm absolute right-3 top-3 z-30 flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs text-slate-300 opacity-60 transition-opacity hover:text-white hover:opacity-100"
-      matTooltip="Mostrar todas as barras (tecla \)"
-      matTooltipPosition="left"
-      (click)="session.toggleImmersive()"
-    >
-      <mat-icon class="!size-4 !text-[16px]">fullscreen_exit</mat-icon>
-      Sair do modo imersivo
-    </button>
-  }
-  @if (!panels.scenes) {
+  <!-- ===== Camada 3: abas para reabrir barras escondidas (fora do modo imersivo, que tem as faixas de ícones) ===== -->
+  @if (!immersive && !panels.scenes) {
     <button
       type="button"
       class="glass-sm absolute left-1/2 top-0 z-30 flex h-6 w-16 -translate-x-1/2 items-center justify-center rounded-b-lg border-t-0 text-slate-400 opacity-50 transition-opacity hover:text-white hover:opacity-100"
@@ -169,7 +209,7 @@
       <mat-icon class="!text-[18px]">keyboard_arrow_down</mat-icon>
     </button>
   }
-  @if (!panels.tools) {
+  @if (!immersive && !panels.tools) {
     <button
       type="button"
       class="glass-sm absolute left-0 top-1/2 z-30 flex h-16 w-6 -translate-y-1/2 items-center justify-center rounded-r-lg border-l-0 text-slate-400 opacity-50 transition-opacity hover:text-white hover:opacity-100"
@@ -180,7 +220,7 @@
       <mat-icon class="!text-[18px]">keyboard_arrow_right</mat-icon>
     </button>
   }
-  @if (!panels.side) {
+  @if (!immersive && !panels.side) {
     <button
       type="button"
       class="glass-sm absolute right-0 top-1/2 z-30 flex h-16 w-6 -translate-y-1/2 items-center justify-center rounded-l-lg border-r-0 text-slate-400 opacity-50 transition-opacity hover:text-white hover:opacity-100"
@@ -191,7 +231,7 @@
       <mat-icon class="!text-[18px]">keyboard_arrow_left</mat-icon>
     </button>
   }
-  @if (!panels.actions) {
+  @if (!immersive && !panels.actions) {
     <button
       type="button"
       class="glass-sm absolute bottom-0 left-1/2 z-30 flex h-6 w-16 -translate-x-1/2 items-center justify-center rounded-t-lg border-b-0 text-slate-400 opacity-50 transition-opacity hover:text-white hover:opacity-100"

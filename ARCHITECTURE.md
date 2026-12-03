@@ -456,7 +456,7 @@ Também têm specs:
 ## 10. Interface e estilo
 
 - **Tailwind 4** nas classes dos templates; tokens de design (`ink-*` = couro, `astral-*` = ouro, `star-*` = pergaminho;
-  visual "grimório do cartógrafo", ver CLAUDE.md §6) em `src/styles/tailwind.css`. Sem `.scss` por componente.
+  visual "grimório do cartógrafo", ver `docs/regras/design-system.md`) em `src/styles/tailwind.css`. Sem `.scss` por componente.
 - **Angular Material** (M3, escuro) para botões, menus, diálogos, tooltips e snackbars; overrides em `styles.scss`.
 - **CDK** para reordenar as páginas das anotações (`cdkDropList`) e para o overlay do `QuickRoll`.
 - **Arrastar nativo do HTML5** (`draggable` + `dragstart`/`drop`) para levar fichas do painel ao mapa,

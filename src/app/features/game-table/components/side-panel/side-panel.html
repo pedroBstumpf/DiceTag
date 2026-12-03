@@ -1,5 +1,6 @@
-<!-- ===== Abas ===== -->
+<!-- ===== Abas (no modo imersivo, só a aba escolhida pelo ícone: sem a fileira) ===== -->
 <!-- Aba ativa = filete dourado embaixo (abas do kit) -->
+@if (!only()) {
 <nav class="grid shrink-0 auto-cols-fr grid-flow-col gap-1 border-b border-astral-500/30 px-1.5 pt-1.5">
   @for (t of tabs(); track t.id) {
     <button
@@ -17,6 +18,7 @@
     </button>
   }
 </nav>
+}
 
 <!-- ===== Chat (ocupa a altura toda; tem rolagem e campo próprios) ===== -->
 @if (tab() === 'chat') {

@@ -31,6 +31,7 @@ export {
 export { findPlacement, levelOf, tokenSheetPlacement } from '../../../src/app/features/game-table/state/helpers';
 export { clampLevelIn } from '../../../src/app/features/game-table/state/levels';
 export { findDrop } from '../../../src/app/features/game-table/state/drops';
+export { updatePresented, type Presentation, type PresentationChange } from '../../../src/app/features/game-table/state/presentation';
 export { inventoryHolder } from '../../../src/app/features/game-table/state/inventory';
 export { worldItemRefs } from '../../../src/app/features/game-table/state/lore';
 export { applyFieldPatch, applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
@@ -48,7 +49,7 @@ export {
   type GuildSheet,
 } from '../../../src/app/core/models/guild.model';
 export { equippedTagLevels, quantityOf, type ItemSources } from '../../../src/app/features/game-table/utils/inventory';
-export { resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
+export { isTokenLocked, resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
 export {
   isPointVisible,
   sameVisionSources,

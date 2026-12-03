@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Point, TableRole, TableState } from '../domain';
+import type { Point, Presentation, TableRole, TableState } from '../domain';
 import { idSchema as id } from '../lib/ids';
 import { COMMAND_TYPES, fxKindSchema, rollConfig } from './command-schemas';
 import type { PresencePerson } from './presence';
@@ -68,6 +68,15 @@ const eventSchema = z.discriminatedUnion('kind', [
   // Modo Streamer: o mestre mostra na transmissão a janela `id` (null = para de mostrar);
   // `sheetId` = a ficha da mesa que ela exibe (a visão do streamer passa a recebê-la inteira)
   z.strictObject({ kind: z.literal('showcase'), id: z.string().min(1).max(200).nullable(), sheetId: z.string().max(80).optional() }),
+  // Mostrar aos jogadores: o mestre abre a janela `id` na tela de todos os jogadores (active) ou para;
+  // `sheetId` = a ficha da mesa que ela exibe, `part` = só a aba Ficha ou só o Inventário
+  z.strictObject({
+    kind: z.literal('present'),
+    id: z.string().min(1).max(200),
+    active: z.boolean(),
+    sheetId: z.string().max(80).optional(),
+    part: z.enum(['sheet', 'inventory']).optional(),
+  }),
 ]);
 
 export const clientMessage = z.discriminatedUnion('t', [
@@ -89,11 +98,18 @@ export const clientMessage = z.discriminatedUnion('t', [
 export type ClientMessage = z.infer<typeof clientMessage>;
 export type TableEvent = z.infer<typeof eventSchema>;
 /** Evento do mapa (ping, efeito): sempre de uma cena. */
-export type SceneEvent = Exclude<TableEvent, { kind: 'typing' | 'streamerView' | 'showcase' }>;
+export type SceneEvent = Exclude<TableEvent, { kind: 'typing' | 'streamerView' | 'showcase' | 'present' }>;
 /** Vista que o mestre manda a visão do streamer mostrar: só para as conexões streamer. */
 export type StreamerViewEvent = Extract<TableEvent, { kind: 'streamerView' }>;
 /** Janela que o mestre mostra na transmissão: às conexões streamer e às do mestre (o botão aceso). */
 export type ShowcaseEvent = Extract<TableEvent, { kind: 'showcase' }>;
+/** Pedido do mestre para mostrar (ou parar de mostrar) uma janela aos jogadores. */
+export type PresentEvent = Extract<TableEvent, { kind: 'present' }>;
+/** Do servidor ao mestre e aos jogadores: a lista inteira do que está sendo mostrado agora. */
+export interface PresentedEvent {
+  kind: 'presented';
+  items: Presentation[];
+}
 /** Aviso de digitação (chat ou ficha): sem cena, repassado por `Room.broadcastTyping`. */
 export type TypingEvent = Extract<TableEvent, { kind: 'typing' }>;
 
@@ -111,7 +127,7 @@ export type ServerMessage =
   | { t: 'nack'; seq: number; reason: string }
   | { t: 'cmd'; version: number; type: string; payload: unknown; by: string }
   | { t: 'state'; version: number; state: TableState; vision: Point[][] | null }
-  | { t: 'event'; event: TableEvent; by: string }
+  | { t: 'event'; event: TableEvent | PresentedEvent; by: string }
   | { t: 'world' }
   | { t: 'presence'; people: PresencePerson[] }
   | { t: 'voices'; speakers: VoiceSpeaker[] }

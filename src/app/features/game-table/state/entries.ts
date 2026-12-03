@@ -14,6 +14,25 @@ export function updateEntry(
   return { ...state, entries: state.entries.map((e) => (e.id === p.entryId ? { ...e, ...p.patch } : e)) };
 }
 
+/**
+ * Mestre: atribui a ficha a um jogador (valor final; `null` = ninguém). Personagem: o dono
+ * (`ownerUserId`); NPC: quem controla (`controllerUserId`, vale para todos os tokens dele). Outros
+ * tipos e valor igual ao atual devolvem o mesmo estado.
+ */
+export function assignEntry(state: TableState, p: { entryId: string; userId: string | null }): TableState {
+  const entry = state.entries.find((e) => e.id === p.entryId);
+  const field = entry?.kind === 'character' ? 'ownerUserId' : entry?.kind === 'npc' ? 'controllerUserId' : null;
+  if (!entry || !field || (entry[field] ?? null) === p.userId) return state;
+  return {
+    ...state,
+    entries: state.entries.map((e) => {
+      if (e.id !== p.entryId) return e;
+      const { [field]: _old, ...rest } = e;
+      return p.userId ? { ...rest, [field]: p.userId } : rest;
+    }),
+  };
+}
+
 /** Exclui o arquivo, as ações dele e os tokens dele em todas as cenas. */
 export function removeEntry(state: TableState, { entryId }: { entryId: string }): TableState {
   return {

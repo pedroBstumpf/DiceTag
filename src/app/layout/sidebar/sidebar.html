@@ -3,12 +3,12 @@
   [class]="
     layout.isMobile()
       ? 'fixed inset-y-0 left-0 z-50 w-72 shadow-2xl ' + (layout.mobileOpen() ? 'translate-x-0' : '-translate-x-full')
-      : expanded() ? 'w-64' : 'w-[72px]'
+      : expanded() ? 'w-60' : 'w-[68px]'
   "
 >
   <!-- ===== Marca ===== -->
-  <a routerLink="/" class="flex h-16 shrink-0 items-center gap-3 px-4" (click)="layout.closeMobile()">
-    <img src="images/gmd-emblem.png" alt="Game Master's Dream" class="size-10 shrink-0 rounded-xl object-cover ring-1 ring-astral-500/60" />
+  <a routerLink="/" class="flex h-14 shrink-0 items-center gap-3 px-4" (click)="layout.closeMobile()">
+    <img src="images/gmd-emblem.png" alt="Game Master's Dream" class="size-9 shrink-0 rounded-xl object-cover ring-1 ring-astral-500/60" />
     @if (expanded()) {
       <span class="flex flex-col leading-none">
         <span class="inscription text-[10px] font-semibold tracking-[0.2em] text-slate-400">Game Master's</span>
@@ -28,7 +28,7 @@
             [routerLinkActiveOptions]="{ exact: link.route === '/' }"
             [matTooltip]="expanded() ? '' : link.label"
             matTooltipPosition="right"
-            class="flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+            class="flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
             (click)="layout.closeMobile()"
           >
             <mat-icon class="shrink-0">{{ link.icon }}</mat-icon>
@@ -43,7 +43,7 @@
     <!-- ===== Grupos: cabeçalho (abre e fecha) + lista + criar ===== -->
     <!-- Cabeçalho comum: ícone, nome, contagem, "+" (opcional) e a seta. Barra recolhida: só o ícone. -->
     <ng-template #groupHeader let-id="id" let-icon="icon" let-label="label" let-count="count" let-add="add" let-addLabel="addLabel" let-addDisabled="addDisabled">
-      <div class="group/head flex h-10 items-center rounded-xl text-slate-300 transition-colors hover:bg-white/5">
+      <div class="group/head flex h-9 items-center rounded-xl text-slate-300 transition-colors hover:bg-white/5">
         <button
           type="button"
           class="flex h-full min-w-0 flex-1 items-center gap-3 px-3 text-left"
@@ -64,7 +64,7 @@
         @if (expanded() && add) {
           <button
             type="button"
-            class="mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-astral-300 transition-colors hover:bg-astral-400 hover:text-ink-950 disabled:pointer-events-none disabled:opacity-40"
+            class="mr-1 grid size-7 shrink-0 place-items-center rounded-lg text-astral-300 transition-colors hover:bg-astral-400 hover:text-ink-950 disabled:pointer-events-none disabled:opacity-40"
             [matTooltip]="addLabel"
             [attr.aria-label]="addLabel"
             [disabled]="addDisabled"

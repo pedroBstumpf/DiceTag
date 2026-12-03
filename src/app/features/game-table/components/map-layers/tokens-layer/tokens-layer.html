@@ -10,6 +10,7 @@
     [style.height.px]="px"
     [style.transform]="upright() || null"
     (pointerdown)="onDown($event, t, 'move')"
+    (contextmenu)="onMenu($event, t)"
   >
     <!-- Barras (acima do token): só as afetadas, abaixo do máximo -->
     @let bars = affectedBars(t.bars);
@@ -38,6 +39,7 @@
       class="size-full overflow-hidden rounded-full border-white/80 shadow-[0_2px_10px_rgb(0_0_0/0.6)]"
       [style.border-width.px]="ui(2)"
       [style.background]="initialBg(t)"
+      [style.transform]="imageTransform(t)"
     >
       @if (blobs.url(t.blobId); as src) {
         <img [src]="src" alt="" draggable="false" class="pointer-events-none size-full select-none object-cover object-top" />
@@ -63,6 +65,20 @@
         [style.inset.px]="ui(-4)"
         [style.border-width.px]="ui(2.5)"
       ></span>
+    }
+
+    <!-- Token travado: cadeado no canto (legível em qualquer zoom) -->
+    @if (isLocked(t)) {
+      <span
+        class="pointer-events-none absolute grid place-items-center rounded-full bg-ink-950/90 text-astral-300 ring-1 ring-astral-400/60"
+        [style.width.px]="ui(18)"
+        [style.height.px]="ui(18)"
+        [style.right.px]="ui(-4)"
+        [style.top.px]="ui(-4)"
+        aria-label="Token travado"
+      >
+        <mat-icon class="icon-filled !h-auto !w-auto" [style.font-size.px]="ui(12)">lock</mat-icon>
+      </span>
     }
 
     <!-- Etiquetas (abaixo do token) -->
@@ -102,6 +118,19 @@
         [style.border-width.px]="ui(1.5)"
         (pointerdown)="onDown($event, t, 'resize')"
       ></span>
+      <!-- Alça de girar (canto oposto): arrastar gira a imagem; Shift encaixa de 15 em 15 graus -->
+      <span
+        class="absolute grid cursor-grab place-items-center rounded-full border-white bg-astral-500 text-ink-950"
+        [style.width.px]="ui(16)"
+        [style.height.px]="ui(16)"
+        [style.left.px]="ui(-8)"
+        [style.top.px]="ui(-8)"
+        [style.border-width.px]="ui(1.5)"
+        matTooltip="Arraste para girar (Shift: de 15 em 15°)"
+        (pointerdown)="onDown($event, t, 'rotate')"
+      >
+        <mat-icon class="!h-auto !w-auto" [style.font-size.px]="ui(12)">rotate_right</mat-icon>
+      </span>
     }
   </div>
 }

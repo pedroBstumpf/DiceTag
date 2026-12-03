@@ -60,6 +60,13 @@ html {
       tonal-container-shape: 6px,
     )
   );
+  /* Botões de ícone mais compactos (36px, ícone de 20px): as barras ocupam menos da tela */
+  @include mat.icon-button-overrides(
+    (
+      icon-size: 20px,
+      state-layer-size: 36px,
+    )
+  );
   @include mat.fab-overrides(
     (
       container-shape: 8px,
@@ -131,6 +138,13 @@ fieldset:disabled {
 }
 .icon-filled {
   font-variation-settings: "FILL" 1, "wght" 300, "GRAD" 0, "opsz" 24;
+}
+/* Tamanho padrão dos ícones: 20px (o Material usa 24px). Ícones com tamanho próprio
+   (`!size-*` / `!text-[..]`) continuam como estão: as classes com ! vencem esta regra. */
+.mat-icon.material-symbols-rounded {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
 }
 
 /* --- 4. Conteúdo do editor (documentos do worldbuild e anotações) ------- */

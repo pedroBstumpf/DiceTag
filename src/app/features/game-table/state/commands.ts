@@ -1,10 +1,10 @@
 import { TableState } from '../../../core/models/table-session.model';
 import { addChallenge, removeChallenge, updateChallenge } from './challenges';
 import { addChatMessage, clearChat } from './chat';
-import { addEntry, removeEntry, setSoundMaster, setSoundPlaying, stopAllSounds, updateEntry } from './entries';
+import { addEntry, assignEntry, removeEntry, setSoundMaster, setSoundPlaying, stopAllSounds, updateEntry } from './entries';
 import { addWall, removeWall, setDoorOpen, setExplored, setFog, setFogMemory, setMapSize, updateWall } from './fog';
 import { addStroke, eraseStrokes, restoreStrokes } from './drawings';
-import { addDrop, moveDrop, removeDrop, setDropQuantity, updateDrop } from './drops';
+import { addDrop, moveDrop, removeDrop, setDropOrder, setDropQuantity, updateDrop } from './drops';
 import { addFixedFx, clearFixedFx, removeFixedFx } from './fixed-fx';
 import { patchGuild, setGuildMembers } from './guilds';
 import { dropFromInventory, pickUpDrop, transferItem } from './inventory';
@@ -24,7 +24,17 @@ import {
 import { patchSheet } from './sheets';
 import { addSkill, removeSkill, updateSkill } from './skills';
 import { setStreamer } from './streamer';
-import { moveToken, moveTokens, placeToken, removeToken, setTokenPublic, updatePlacement } from './tokens';
+import {
+  moveToken,
+  moveTokens,
+  placeToken,
+  removeToken,
+  setTokenLock,
+  setTokenOrder,
+  setTokenPublic,
+  setTokenTransform,
+  updatePlacement,
+} from './tokens';
 
 /**
  * Catálogo de comandos da mesa: toda alteração do `TableState` é um destes nomes + um payload.
@@ -55,6 +65,8 @@ export const TABLE_COMMANDS = {
   addEntry,
   updateEntry,
   removeEntry,
+  // Dono do personagem / quem controla o NPC (só o mestre; null = ninguém)
+  assignEntry,
   // Ficha por campo (personagem, NPC da mesa, cópia do token de NPC)
   patchSheet,
   // Ficha de guilda (por campo) e quem faz parte dela (só o mestre)
@@ -70,11 +82,16 @@ export const TABLE_COMMANDS = {
   moveTokens,
   removeToken,
   setTokenPublic,
+  // Ordem de desenho, trava e transformação (espelhos e giro)
+  setTokenOrder,
+  setTokenLock,
+  setTokenTransform,
   // Itens largados no mapa
   addDrop,
   moveDrop,
   setDropQuantity,
   updateDrop,
+  setDropOrder,
   removeDrop,
   // Itens que mudam de lugar (um comando só: nunca valem pela metade)
   transferItem,

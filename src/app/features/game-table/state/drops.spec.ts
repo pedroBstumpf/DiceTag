@@ -64,3 +64,14 @@ describe('itens largados no mapa', () => {
     expect(canManageDrops({ role: 'player', userId: 'u' })).toBe(false);
   });
 });
+
+describe('ordem dos itens no chão', () => {
+  it('leva o item para a frente ou para trás; igual = mesmo estado', () => {
+    const s = state(scene('a', [drop('d1', 0), drop('d2', 0), drop('d3', 0)]));
+    const ids = (t: TableState) => t.scenes[0].drops?.map((d) => d.id);
+    expect(ids(applyCommand(s, { type: 'setDropOrder', payload: { dropId: 'd1', index: 2 } }))).toEqual(['d2', 'd3', 'd1']);
+    expect(ids(applyCommand(s, { type: 'setDropOrder', payload: { dropId: 'd3', index: 0 } }))).toEqual(['d3', 'd1', 'd2']);
+    expect(applyCommand(s, { type: 'setDropOrder', payload: { dropId: 'd2', index: 1 } })).toBe(s);
+    expect(applyCommand(s, { type: 'setDropOrder', payload: { dropId: 'x', index: 0 } })).toBe(s);
+  });
+});

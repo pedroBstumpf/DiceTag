@@ -188,6 +188,11 @@ export const guildPatchSchema = z.strictObject({ ...guildFields, blobId: id.null
 /** Só compila se o esquema tiver exatamente os campos de `GuildSheet`. */
 export const GUILD_SCHEMA_IS_COMPLETE: SameKeys<z.infer<typeof guildSchema>, GuildSheet> = true;
 
+/** Giro da imagem do token: graus inteiros de 0 a 359. */
+const rotation = z.int().min(0).max(359);
+/** Posição numa lista da cena (ordem de desenho). */
+const listIndex = z.int().min(0).max(10_000);
+
 const placementFields = {
   x: coord,
   y: coord,
@@ -200,6 +205,10 @@ const placementFields = {
   name: text(100).optional(),
   sheetPublic: z.boolean().optional(),
   inventoryPublic: z.boolean().optional(),
+  locked: z.boolean().optional(),
+  flipX: z.boolean().optional(),
+  flipY: z.boolean().optional(),
+  rotation: rotation.optional(),
 };
 const placement = z.strictObject({ id, entryId: id, ...placementFields });
 
@@ -364,6 +373,7 @@ export const COMMAND_SCHEMAS = {
   // Arquivos da mesa
   addEntry: z.strictObject({ entry: entrySchema }),
   updateEntry: z.strictObject({ entryId: id, patch: z.strictObject(entryFields).partial() }),
+  assignEntry: z.strictObject({ entryId: id, userId: accountId.nullable() }),
   removeEntry: z.strictObject({ entryId: id }),
   // `bars`: só o servidor define (raça que muda o máximo); a regra ignora o que o jogador mandar
   patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, bars: z.array(barSchema).max(20).optional() }),
@@ -380,11 +390,15 @@ export const COMMAND_SCHEMAS = {
   moveTokens: z.strictObject({ moves: z.array(move).min(1).max(200) }),
   removeToken: z.strictObject({ placementId: id }),
   setTokenPublic: z.strictObject({ placementId: id, part: z.enum(['sheet', 'inventory']), value: z.boolean() }),
+  setTokenOrder: z.strictObject({ placementId: id, index: listIndex }),
+  setTokenLock: z.strictObject({ placementId: id, locked: z.boolean() }),
+  setTokenTransform: z.strictObject({ placementId: id, flipX: z.boolean(), flipY: z.boolean(), rotation }),
   // Itens no mapa
   addDrop: z.strictObject({ sceneId: id, drop }),
   moveDrop: z.strictObject({ dropId: id, x: coord, y: coord }),
   setDropQuantity: z.strictObject({ dropId: id, quantity: z.int().min(1).max(1e6) }),
   updateDrop: z.strictObject({ dropId: id, patch: z.strictObject({ size, color }).partial() }),
+  setDropOrder: z.strictObject({ dropId: id, index: listIndex }),
   removeDrop: z.strictObject({ dropId: id }),
   // Itens que mudam de lugar
   transferItem: z.strictObject({ fromId: sheetRef, inventoryId: id, toId: sheetRef, newEntryId: id, cost: z.number().min(0).max(1e9).optional(), blobId: id.optional() }),

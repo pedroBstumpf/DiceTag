@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Point, Rect } from '../../../../core/models/geometry.model';
-import { DROP_SIZE, ITEM_DRAG_TYPE, ItemDragData, METERS_PER_SQUARE, Wall } from '../../../../core/models/table-session.model';
+import { DROP_SIZE, DroppedItem, ITEM_DRAG_TYPE, ItemDragData, METERS_PER_SQUARE, Wall } from '../../../../core/models/table-session.model';
 import { newId } from '../../../../core/utils/id';
 import { Viewport, fitRect, zoomAt } from '../../../../shared/utils/viewport';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
 import { ResolvedToken, TableSessionService } from '../../services/table-session.service';
+import { isTokenLocked, normalizeRotation, transformOf } from '../../state/tokens';
 import { distanceToPolyline, sizeFromHandle, snapToCorner, snapTokenCenter } from '../../utils/geometry';
 import { isRadialFx } from '../../utils/effects';
 import { IDENTITY, Mat2, apply, invert, isoMatrix, matrixCss, project, projectedBounds, unproject, uprightMatrix, viewCss } from '../../utils/projection';
@@ -20,7 +21,7 @@ import { FogLayer } from '../map-layers/fog-layer/fog-layer';
 import { FxDraft, FxLayer } from '../map-layers/fx-layer/fx-layer';
 import { NotePointerDown, NotesLayer } from '../map-layers/notes-layer/notes-layer';
 import { NotePopover } from '../note-popover/note-popover';
-import { TOKEN_DRAG_TYPE, TokenPointerDown, TokensLayer } from '../map-layers/tokens-layer/tokens-layer';
+import { RotatePreview, TOKEN_DRAG_TYPE, TokenMenuRequest, TokenPointerDown, TokensLayer } from '../map-layers/tokens-layer/tokens-layer';
 import { WallDraft, WallsLayer } from '../map-layers/walls-layer/walls-layer';
 
 const MIN_SCALE = 0.1;
@@ -29,6 +30,9 @@ const MAX_SCALE = 6;
 const EMPTY_WORLD = { w: 2100, h: 1400 };
 /** Intervalo máximo entre dois cliques para contar como duplo clique (ms). */
 const DOUBLE_TAP_MS = 350;
+
+/** Passo do giro com Shift na alça de girar (graus). */
+const ROTATE_SNAP = 15;
 
 /** Distância (px na tela) para clicar numa parede ou no ponto inicial da linha. */
 const HIT_TOLERANCE = 10;
@@ -57,6 +61,8 @@ type Gesture =
   /** Caixa de seleção (Selecionar, arrastar no fundo): canto inicial em px da área; Shift soma à seleção. */
   | { kind: 'marquee'; sx: number; sy: number; additive: boolean }
   | { kind: 'resize'; id: string; cx: number; cy: number }
+  /** Alça de girar: centro do token, ângulo do ponteiro ao começar e giro da imagem naquele momento. */
+  | { kind: 'rotate'; id: string; cx: number; cy: number; start: number; base: number }
   | { kind: 'circle'; cx: number; cy: number }
   | { kind: 'door'; a: Point }
   /** Editar parede: `handle` = índice da alça arrastada, ou -1 para mover a parede inteira. */
@@ -141,6 +147,10 @@ export class MapStage {
   readonly dropOpened = output<string>();
   /** Aviso ao largar um item (sucesso ou motivo de não ter largado). */
   readonly dropNotice = output<string>();
+  /** Botão direito num token: a página abre o menu de contexto no ponto do clique (px da janela). */
+  readonly tokenMenu = output<{ placementId: string; x: number; y: number }>();
+  /** Botão direito num item no chão (só quem gerencia os itens: o mestre). */
+  readonly dropMenu = output<{ dropId: string; x: number; y: number }>();
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
@@ -219,6 +229,8 @@ export class MapStage {
   // --- Interações ----------------------------------------------------------
   readonly panning = signal(false);
   readonly ruler = signal<{ from: Point; to: Point } | null>(null);
+  /** Giro em andamento pela alça (só nesta tela; o comando vai ao soltar). */
+  readonly rotatePreview = signal<RotatePreview | null>(null);
   /** Caixa de seleção em andamento, em px da área do mapa (fora do mundo: sempre reta). */
   readonly marquee = signal<Rect | null>(null);
   readonly pings = signal<(Point & { id: string })[]>([]);
@@ -703,20 +715,52 @@ export class MapStage {
     }
     if (mode === 'resize') {
       this.gesture = { kind: 'resize', id, cx, cy };
+    } else if (mode === 'rotate') {
+      const base = transformOf(token.placement).rotation;
+      this.gesture = { kind: 'rotate', id, cx, cy, start: this.angleFrom({ x: cx, y: cy }, event), base };
+      this.rotatePreview.set({ id, deg: base });
     } else {
       if (this.isDoubleTap(id, event)) {
         this.session.selectToken(id);
         this.tokenOpened.emit(id);
         return;
       }
-      // Os outros selecionados (que a conta pode mover) acompanham o arraste
+      // Token travado: só seleciona (não começa arraste)
+      if (isTokenLocked(token.placement)) {
+        if (onClick === 'only') this.session.selectToken(id);
+        if (onClick === 'deselect') this.session.toggleTokenSelection(id);
+        return;
+      }
+      // Os outros selecionados (que a conta pode mover, menos os travados) acompanham o arraste
       const group = this.session
-        .movableSelection()
+        .movingSelection()
         .filter((t) => t.placement.id !== id)
         .map((t) => ({ id: t.placement.id, x: t.placement.x, y: t.placement.y }));
       this.gesture = { kind: 'token', id, size: token.size, sx: event.clientX, sy: event.clientY, cx, cy, group, moved: false, onClick };
     }
     this.capture(event);
+  }
+
+  /** Ângulo (graus) do ponteiro em volta de `center`, no mapa. */
+  private angleFrom(center: Point, event: PointerEvent): number {
+    const p = this.toWorld(event);
+    return (Math.atan2(p.y - center.y, p.x - center.x) * 180) / Math.PI;
+  }
+
+  // --- Botão direito: menu de contexto -------------------------------------
+
+  /** Botão direito num token: seleciona (como um clique) e pede o menu à página. */
+  onTokenMenu({ event, token }: TokenMenuRequest): void {
+    this.openNoteId.set(null);
+    if (!this.session.selectedTokenIds().has(token.placement.id)) this.session.selectToken(token.placement.id);
+    this.tokenMenu.emit({ placementId: token.placement.id, x: event.clientX, y: event.clientY });
+  }
+
+  /** Botão direito num item no chão: só o mestre ganha menu (ordem dos itens). */
+  onDropMenu({ event, drop }: { event: MouseEvent; drop: DroppedItem }): void {
+    if (!this.session.canManageDrops()) return;
+    this.session.selectDrop(drop.id);
+    this.dropMenu.emit({ dropId: drop.id, x: event.clientX, y: event.clientY });
   }
 
   // --- Ponteiro: movimento e fim -------------------------------------------
@@ -752,6 +796,11 @@ export class MapStage {
       }
     } else if (g.kind === 'marquee') {
       this.marquee.set(rectFromCorners({ x: g.sx, y: g.sy }, this.toScreen(event)));
+    } else if (g.kind === 'rotate') {
+      let deg = g.base + this.angleFrom({ x: g.cx, y: g.cy }, event) - g.start;
+      // Shift: encaixa de 15 em 15 graus
+      if (event.shiftKey) deg = Math.round(deg / ROTATE_SNAP) * ROTATE_SNAP;
+      this.rotatePreview.set({ id: g.id, deg: normalizeRotation(deg) });
     } else if (g.kind === 'resize') {
       const size = sizeFromHandle({ x: g.cx, y: g.cy }, this.toWorld(event), this.gridSize());
       if (this.session.resolvedTokenById(g.id)?.size !== size) this.session.updateToken(g.id, { size });
@@ -808,6 +857,11 @@ export class MapStage {
       if (g.onClick === 'deselect') this.session.toggleTokenSelection(g.id);
     }
     if (g?.kind === 'marquee') this.finishMarquee(g.additive);
+    if (g?.kind === 'rotate') {
+      const preview = this.rotatePreview();
+      this.rotatePreview.set(null);
+      if (preview && preview.deg !== g.base) this.session.rotateTokenTo(g.id, preview.deg);
+    }
     if (g?.kind === 'draw') this.finishStroke();
     if (g?.kind === 'fx') this.finishFx();
     if (g?.kind === 'erase') {
@@ -917,9 +971,9 @@ export class MapStage {
     const selected = this.session.selectedTokenId();
     const group = this.session.movableSelection();
 
-    // WASD/setas: desliza o grupo selecionado enquanto a tecla estiver pressionada
+    // WASD/setas: desliza o grupo selecionado enquanto a tecla estiver pressionada (travados ficam)
     const key = event.key.toLowerCase();
-    if (group.length && this.selecting() && MOVE_KEYS[key]) {
+    if (this.session.movingSelection().length && this.selecting() && MOVE_KEYS[key]) {
       this.keyFast = event.shiftKey;
       if (!this.heldKeys.has(key)) {
         this.heldKeys.add(key);
@@ -954,7 +1008,7 @@ export class MapStage {
     if (!wasMoving) return;
 
     // Alinha o token principal à grade; os outros seguem o mesmo ajuste (mantém a formação)
-    const group = this.session.movableSelection();
+    const group = this.session.movingSelection();
     const lead = group[0];
     if (!lead || !this.snapping()) return;
     const p = snapTokenCenter(lead.placement, lead.size, this.gridSize());
@@ -969,7 +1023,7 @@ export class MapStage {
   /** Um quadro do movimento por teclado: velocidade constante, independente da taxa de quadros. */
   private glide(now: number, last: number): void {
     // O grupo anda junto, na velocidade do token principal (mantém a formação)
-    const group = this.session.movableSelection();
+    const group = this.session.movingSelection();
     const token = group[0];
     if (!token || !this.heldKeys.size) {
       this.keyFrame = 0;

@@ -1,21 +1,44 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorldItem } from '../../../../core/models/world-item.model';
-import { ITEM_DRAG_TYPE, ItemDragData, TABLE_ENTRY_META, TableEntry, TableEntryKind, hasSheet } from '../../../../core/models/table-session.model';
+import { ITEM_DRAG_TYPE, ItemDragData, TABLE_ENTRY_META, TableEntry, TableEntryKind, TableRole, hasSheet } from '../../../../core/models/table-session.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { Explorer } from '../../../worldbuild/components/explorer/explorer';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
-import { TableSessionService } from '../../services/table-session.service';
+import { TablePanelTab, TableSessionService } from '../../services/table-session.service';
 import { TOKEN_DRAG_TYPE } from '../map-layers/tokens-layer/tokens-layer';
 import { ChatPanel } from '../chat-panel/chat-panel';
 import { SoundList } from '../sound-list/sound-list';
 
-/** Abas do painel lateral direito. */
-type PanelTab = 'chat' | 'sheets' | 'lore' | 'sounds' | 'automations';
+type PanelTab = TablePanelTab;
+
+/** Uma aba do painel lateral direito. */
+export interface SidePanelTabDef {
+  id: TablePanelTab;
+  icon: string;
+  label: string;
+  /** Só o mestre vê. */
+  gmOnly?: boolean;
+}
+
+/** Abas do painel lateral direito, na ordem (também os ícones da barra direita no modo imersivo). */
+export const SIDE_PANEL_TABS: SidePanelTabDef[] = [
+  { id: 'chat', icon: 'forum', label: 'Chat' },
+  { id: 'sheets', icon: 'group', label: 'Fichas' },
+  { id: 'lore', icon: 'menu_book', label: 'Lore' },
+  { id: 'sounds', icon: 'graphic_eq', label: 'Sons', gmOnly: true },
+  // O jogador cria e usa as ações dele na aba Automações da ficha e na barra de ações
+  { id: 'automations', icon: 'bolt', label: 'Ações', gmOnly: true },
+];
+
+/** Abas do painel que o papel vê (Sons e Ações são só do mestre). */
+export function sidePanelTabsFor(role: TableRole): SidePanelTabDef[] {
+  return SIDE_PANEL_TABS.filter((t) => !t.gmOnly || role === 'gm');
+}
 
 /**
  * Painel lateral direito da mesa, com abas:
@@ -45,35 +68,31 @@ export class SidePanel {
   readonly removed = output<string[]>();
 
   // --- Abas ----------------------------------------------------------------
-  private readonly allTabs: { id: PanelTab; icon: string; label: string; gmOnly?: boolean }[] = [
-    { id: 'chat', icon: 'forum', label: 'Chat' },
-    { id: 'sheets', icon: 'group', label: 'Fichas' },
-    { id: 'lore', icon: 'menu_book', label: 'Lore' },
-    { id: 'sounds', icon: 'graphic_eq', label: 'Sons', gmOnly: true },
-    // O jogador cria e usa as ações dele na aba Automações da ficha e na barra de ações
-    { id: 'automations', icon: 'bolt', label: 'Ações', gmOnly: true },
-  ];
+
+  /** Só esta aba, sem a fileira de abas (modo imersivo: o ícone da barra direita escolhe). */
+  readonly only = input<PanelTab | null>(null);
   /** Abas do papel atual (Sons e Ações são só do mestre). */
-  readonly tabs = computed(() => this.allTabs.filter((t) => !t.gmOnly || this.session.role() === 'gm'));
+  readonly tabs = computed(() => sidePanelTabsFor(this.session.role()));
   private readonly chosenTab = signal<PanelTab>('chat');
   /** Aba aberta (volta ao Chat se a escolhida não existir no papel atual). */
-  readonly tab = computed<PanelTab>(() => (this.tabs().some((t) => t.id === this.chosenTab()) ? this.chosenTab() : 'chat'));
+  readonly tab = computed<PanelTab>(() => {
+    const wanted = this.only() ?? this.chosenTab();
+    return this.tabs().some((t) => t.id === wanted) ? wanted : 'chat';
+  });
 
   selectTab(tab: PanelTab): void {
     this.chosenTab.set(tab);
   }
   readonly renamingId = signal<string | null>(null);
 
-  /** Quantas mensagens do chat já foram vistas (para o aviso de novidade na aba). */
-  private readonly seenChat = signal(0);
   /** Há mensagens novas enquanto outra aba está aberta. */
-  readonly chatUnread = computed(() => this.tab() !== 'chat' && this.session.chat().length > this.seenChat());
+  readonly chatUnread = computed(() => this.tab() !== 'chat' && this.session.chatUnseen());
 
   constructor() {
-    // Com a aba Chat aberta, tudo o que chega já conta como visto
+    // Com a aba Chat à mostra, tudo o que chega já conta como visto
     effect(() => {
       const count = this.session.chat().length;
-      if (this.tab() === 'chat') this.seenChat.set(count);
+      if (this.tab() === 'chat') this.session.chatSeen.set(count);
     });
   }
 

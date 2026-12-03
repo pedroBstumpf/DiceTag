@@ -168,6 +168,38 @@ describe('permissões no servidor', () => {
     expect(run('moveTokens', { moves: [{ placementId: 't-ana', x: 1, y: 1 }, { placementId: 't-orc', x: 2, y: 2 }] }).ok).toBe(false);
   });
 
+  it('ordem, trava e giro: quem edita o token; itens no chão, só o mestre', () => {
+    const locked = withScene(table(), { tokens: [{ id: 't-ana', entryId: 'pc-ana', x: 100, y: 100, locked: true }] });
+    expect(run('setTokenLock', { placementId: 't-ana', locked: true }).ok).toBe(true);
+    expect(run('setTokenLock', { placementId: 't-ana', locked: false }, ana, locked).ok).toBe(true);
+    expect(run('setTokenLock', { placementId: 't-orc', locked: true }).ok).toBe(false);
+    expect(run('setTokenOrder', { placementId: 't-ana', index: 0 }).ok).toBe(true);
+    expect(run('setTokenOrder', { placementId: 't-orc', index: 0 }).ok).toBe(false);
+    expect(run('setTokenTransform', { placementId: 't-ana', flipX: true, flipY: false, rotation: 90 }).ok).toBe(true);
+    expect(run('setTokenTransform', { placementId: 't-orc', flipX: true, flipY: false, rotation: 90 }).ok).toBe(false);
+    expect(run('setTokenTransform', { placementId: 't-orc', flipX: true, flipY: false, rotation: 360 }, gm).ok).toBe(false);
+    expect(run('setTokenTransform', { placementId: 't-orc', flipX: true, flipY: false, rotation: 359 }, gm).ok).toBe(true);
+    expect(run('setDropOrder', { dropId: 'x', index: 0 }).ok).toBe(false);
+    expect(run('setDropOrder', { dropId: 'x', index: 0 }, gm).ok).toBe(true);
+  });
+
+  it('atribuir personagem ou NPC a um jogador: só o mestre; null tira', () => {
+    expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }).ok).toBe(false);
+    expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }, gm).ok).toBe(true);
+    expect(run('assignEntry', { entryId: 'pc-ana', userId: null }, gm).ok).toBe(true);
+    expect(run('assignEntry', { entryId: 'act-gm', userId: 'u-bia' }, gm).ok).toBe(false);
+  });
+
+  it('token travado não se move, nem pelo mestre', () => {
+    const locked = withScene(table(), { tokens: [{ id: 't-ana', entryId: 'pc-ana', x: 100, y: 100, locked: true }] });
+    expect(run('moveToken', { placementId: 't-ana', x: 150, y: 100 }, ana, locked).reason).toMatch(/travado/);
+    expect(run('moveToken', { placementId: 't-ana', x: 150, y: 100 }, gm, locked).reason).toMatch(/travado/);
+    expect(run('moveTokens', { moves: [{ placementId: 't-ana', x: 150, y: 100 }] }, gm, locked).ok).toBe(false);
+    expect(run('updatePlacement', { placementId: 't-ana', patch: { x: 150 } }, gm, locked).ok).toBe(false);
+    // Tamanho continua valendo: a trava é só da posição
+    expect(run('updatePlacement', { placementId: 't-ana', patch: { size: 2 } }, gm, locked).ok).toBe(true);
+  });
+
   it('paredes e portas fechadas bloqueiam o jogador; o mestre move livre', () => {
     expect(run('moveToken', { placementId: 't-ana', x: 400, y: 100 }).reason).toMatch(/parede/);
     expect(run('moveToken', { placementId: 't-ana', x: 400, y: 450 }).ok).toBe(false);

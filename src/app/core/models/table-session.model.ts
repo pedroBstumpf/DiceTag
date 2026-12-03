@@ -961,6 +961,14 @@ export interface TokenPlacement {
    * Padrão: false; token derrotado (barra de status em 0) mostra o inventário sempre.
    */
   inventoryPublic?: boolean;
+  /** Travado: não muda de posição (arrastar, WASD, grupo) até alguém destravar. Padrão: false. */
+  locked?: boolean;
+  /** Imagem espelhada na horizontal. Padrão: false. */
+  flipX?: boolean;
+  /** Imagem espelhada na vertical. Padrão: false. */
+  flipY?: boolean;
+  /** Giro da imagem, em graus inteiros de 0 a 359 (sentido horário). Padrão: 0. */
+  rotation?: number;
 }
 
 /** Prefixo do id da ficha de um token de NPC ("npc:<id do token>"). */

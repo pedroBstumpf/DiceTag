@@ -33,6 +33,27 @@ export function clampChallenge(bar: ChallengeBar): ChallengeBar {
 }
 
 /**
+ * É uma Barra de Desafio inteira? (id, título, personagens e os números finitos). Uma barra
+ * gravada sem esses campos aparecia como uma faixa vazia, sem losangos e sem controles.
+ */
+function isChallengeBar(value: unknown): value is ChallengeBar {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Partial<Record<keyof ChallengeBar, unknown>>;
+  return (
+    typeof c.id === 'string' &&
+    c.id !== '' &&
+    typeof c.title === 'string' &&
+    Array.isArray(c.characterIds) &&
+    [c.level, c.progress, c.x, c.y, c.width].every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
+/** Barras de uma cena gravada: descarta as estragadas e põe as outras nos limites (ao abrir a mesa). */
+export function validChallenges(list: readonly ChallengeBar[] | undefined): ChallengeBar[] {
+  return Array.isArray(list) ? list.filter(isChallengeBar).map(clampChallenge) : [];
+}
+
+/**
  * Avanço depois de clicar no losango `index` (0-based): marca até ele; clicar no último
  * aceso desmarca só ele (como o objetivo da ficha).
  */
