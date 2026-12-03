@@ -14,7 +14,12 @@ atualize aqui quando a regra mudar.
   só vê as mesas dele; as mesas locais são do dono, em "Neste navegador".
 - **A mesa online é a mesma `GameTablePage`** (input `online` = dado da rota): busca a mesa (`OnlineTablesService.get`,
   com o motivo na tela se não abrir) e chama `session.connect(id)`. A conexão é a `TableRoom`
-  (`services/table-room.ts`: WebSocket, `seq`, reconexão até 5 vezes; fechamentos 4401/4403/4404 são definitivos).
+  (`services/table-room.ts` + spec com WebSocket falso: WebSocket, `seq`, `ready` = conectada e com o `welcome`).
+  **Reconexão** sem limite de tentativas: espera dobrando de 1 s até `MAX_RETRY_MS` = 15 s, e na hora com os eventos
+  `online` (rede de volta) e `visibilitychange` (aba visível). Fechamentos 4401/4403/4404/4410 são definitivos; depois
+  de uma tentativa que falhou, `GET /api/tables/:id` diz se ainda adianta (401 = sessão terminou, 404 = não participa
+  mais: para, com o motivo; sem resposta ou outra, continua). A partir da segunda falha seguida, a tela avisa uma vez
+  ("Sem conexão com o servidor. Tentando de novo…").
 - **Na sessão** (`TableSessionService`): com sala, `dispatch` aplica pela reconciliação pura de `state/sync.ts`
   (confirmado + pendentes = tela; `ack` confirma com o payload final, `nack` desfaz e avisa, `cmd` de outra pessoa entra
   no confirmado, `state` do jogador substitui) e envia; `flush` não grava nada (o estado online nunca vai para o
@@ -23,7 +28,11 @@ atualize aqui quando a regra mudar.
   (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, sem barras) também é rajada, por ficha e
   campos, mas vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
   sem parar (`scheduleTyping`). Quem digita vê na hora; os outros, ao parar (não há mais "ver o outro digitando").
-  Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. Por isso, na tela
+  Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. **Sem conexão**
+  (`!room.ready`), as rajadas ficam guardadas e na tela; no `welcome` da reconexão, `restartSync` pega dos pendentes
+  as rajadas (enviadas sem resposta ou ainda guardadas: `replayAfterReconnect`, uma por chave, o último valor, sem a
+  memória da névoa, que online o servidor marca), reaplica sobre o estado novo e reenvia. Os demais comandos sem
+  conexão são desfeitos com aviso (reenviar criar/apagar/mensagem poderia duplicar). Por isso, na tela
   de quem assiste, o token **desliza** entre as posições recebidas (`TokensLayer.glide`: transição de 100 ms em
   `left/top`, igual a `BURST_MS`); os tokens que a própria tela está movendo (`pendingMoveIds` em `state/sync.ts` →
   `session.localMoves`, atualizado junto com o estado) não deslizam. A névoa faz o mesmo: na mesa online
@@ -226,4 +235,4 @@ atualize aqui quando a regra mudar.
   `realtime/entry-access.ts` (as regras usam a projeção sem import circular).
 - **Fichas dos outros:** com `Viewer.shared` (mesa online), o personagem de outro jogador abre em só leitura.
 - **Limites:** a ficha é gravada por campo, mas cada campo vai inteiro (duas pessoas mexendo no inventário ao mesmo
-  tempo: vale a última lista); depois de 5 tentativas de reconexão (cerca de 30 s), é preciso recarregar a página.
+  tempo: vale a última lista); o que não é rajada, feito durante uma queda, não é feito (aviso na tela).
