@@ -279,6 +279,20 @@ atualize aqui quando a regra mudar.
   `command-schemas.ts` e regra "só o mestre" em `command-rules.ts` (até 20 por cena). A projeção do jogador leva as
   barras da cena dele sem filtro.
 
+## Rótulos de Cena (`Scene.sceneTags`, `state/scene-tags.ts` + spec, `SceneTagList`)
+- Condições da **cena** ("Escuridão", "Chuva forte"): `SceneTag { id, name, level }`, nível de 1 a 12
+  (`SCENE_TAG_MIN_LEVEL`/`SCENE_TAG_MAX_LEVEL`), nome até `SCENE_TAG_NAME_MAX`, até `MAX_SCENE_TAGS` = 50 por cena.
+  `clampSceneTag` mantém o nível inteiro nos limites e apara o nome.
+- Botão `label` (`SCENE_TAG_ICON`) na barra de ferramentas, abaixo do de Habilidades, com o número de rótulos da cena
+  aberta → janela `scene-tags` ("Rótulos de Cena", `FloatingWindow`: arrasta e redimensiona). Lista simples da cena
+  aberta: o **mestre** cria (nome + losango de nível, Enter), renomeia (no `change`), muda o nível no losango e exclui;
+  o **jogador** vê a lista só para leitura.
+- **Na rolagem** ("Rolar", `QuickRoll`): coluna "Rótulos de Cena" com os mesmos rótulos para todos os personagens
+  (não na guilda). Cada um vale o nível e alterna como as Etiquetas: soma → subtrai → fora. Ver `fichas.md`.
+- Comandos `addSceneTag`, `updateSceneTag` (valor final, por campo), `removeSceneTag`; no servidor, esquema em
+  `command-schemas.ts` (também no esquema da cena) e regra "só o mestre" em `command-rules.ts`. A projeção do jogador
+  leva os rótulos da cena dele sem filtro. Sem Ctrl+Z.
+
 ## Quickbars (barra de baixo, `ActionBar`; desenho em `docs/superpowers/specs/2026-12-03-quickbars-design.md`)
 - **Por conta, montadas à mão:** `TableState.quickbars` = id da conta (mesa local sem conta: `local`) →
   `QUICKBAR_COUNT` (5) barras de `QUICKBAR_SLOTS` (10) espaços `QuickbarRef | null`. A referência aponta para o objeto,
