@@ -552,7 +552,12 @@ export interface CharacterSheet {
   eiros: number;
   /** Personagem: sempre SHEET_STUDY_COUNT cards de "Estudos e Treinos". */
   studies: CharacterStudy[];
+  /** Personagem: Pontos de Estória preenchidos, de 0 a SHEET_STORY_POINTS. Ausente = 0. */
+  storyPoints?: number;
 }
+
+/** Quantos Pontos de Estória (losangos) a ficha de personagem tem. */
+export const SHEET_STORY_POINTS = 2;
 
 /** Opção de uma lista fixa da ficha (Tamanho, Idade): o número guardado e o nome exibido. */
 export interface SheetScaleOption {
