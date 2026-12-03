@@ -209,7 +209,7 @@ experimental no Node. Os scripts já o escondem.
 | `GET /tables/:id/lore` | Itens do mundo da mesa (jogador: os revelados + o mínimo do que a mesa mostra a ele) |
 | `PATCH /tables/:id/npcs/:itemId` | Quem controla um NPC do bestiário grava ficha, barras, etiquetas e ações |
 | `GET/POST /worlds` · `PATCH/DELETE /worlds/:id` | Mundos (até 2) |
-| `GET /worlds/:id/items` · `PUT/DELETE /worlds/:id/items/:itemId` · `POST /worlds/:id/items/delete` | Worldbuild |
+| `GET /worlds/:id/items` · `GET/PUT/DELETE /worlds/:id/items/:itemId` · `POST /worlds/:id/items/delete` | Worldbuild; a lista e o item trazem a versão, e o `PUT` com `?version=` responde 409 (com o item atual) se ele mudou desde a leitura |
 | `POST /files?tableId=…` ou `?worldId=…` · `GET/DELETE /files/:id` | Imagens e áudios |
 | `GET /health` | Servidor no ar |
 
@@ -221,7 +221,8 @@ Mensagens JSON com o campo `t`; o protocolo completo está em `src/realtime/prot
   (ping/efeito, não salvo) e `sync`. Cada tipo tem o próprio limite de tamanho (`realtime/budgets.ts`).
 - Servidor responde `welcome` (estado inicial), `ack`/`nack` (aceito/recusado), `cmd` (para o mestre),
   `state` (para jogadores: o estado já filtrado, só quando muda para eles), `event` (ping, efeito e o aviso passageiro
-  "digitando" do chat ou de uma ficha, este só a quem pode abrir a ficha), `world` (o mundo mudou),
+  "digitando" do chat ou de uma ficha, este só a quem pode abrir a ficha), `world` (o mundo mudou: o mestre recebe
+  os ids e as versões; o jogador, só o aviso, e só quando a mudança pode alterar o que ele vê),
   `presence` (quem está na sala: conta, nome, papel e ping em ms, a todos, quando alguém entra ou sai e quando o ping
   muda), `voices` (quem está com o microfone ligado) e `error`.
 - **Ping:** o servidor manda um ping do WebSocket com o horário a cada 5 s (e ao entrar); o pong que o devolve dá o

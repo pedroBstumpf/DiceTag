@@ -489,7 +489,9 @@ regras de segurança em [`BACKEND_SECURITY.md`](BACKEND_SECURITY.md) e operaçã
   `state/player-view.ts` (`visionSourcesOf`, `visionPolygonsOf`), uma vez por versão para todos os
   jogadores. Com névoa, o jogador recebe os polígonos (`vision`) e só o que está à vista, sem as paredes.
 - **Mundo da mesa na sala:** `realtime/world.ts` (`WorldView`) lê do banco, com cache, o token padrão
-  dos NPCs do bestiário e as Raças/itens usados pelas regras; as rotas do Worldbuild avisam o hub.
+  dos NPCs do bestiário e as Raças/itens usados pelas regras; as rotas do Worldbuild avisam o hub com o que mudou
+  (`realtime/world-change.ts`): o mestre recebe ids e versões, e os jogadores só o aviso, quando os afeta. Cada item
+  do mundo tem versão; gravar uma versão desatualizada dá 409, e o front junta as edições (`worldbuild/utils/merge-item.ts`).
 - **Papel vem da conta:** dono da mesa = mestre; quem entra por convite = jogador (`table_members`).
 - **Ligação com o front:** em desenvolvimento, `proxy.conf.json` repassa `/api` e `/ws` do `ng serve` para
   `localhost:3000`, então o front usa URLs relativas e o cookie de sessão na mesma origem. A parte ligada é a

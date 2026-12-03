@@ -77,6 +77,7 @@ src/
         │   ├── services/world-npc.store.ts      # SheetStore das fichas base do bestiário (NPCs do Worldbuild)
         │   ├── directives/world-npc-sheet.directive.ts  # appWorldNpcSheet: a ficha usa o WorldNpcStore
         │   ├── utils/timeline-layout.ts         # layouts, setas e hit test do mapa mental + spec
+        │   ├── utils/merge-item.ts              # junta duas edições do mesmo item (conflito no mundo online) + spec
         │   ├── utils/references.ts              # referências dos eventos da linha do tempo a itens do mundo + spec
         │   └── components/ explorer (abas Arquivos/Itens/NPCs/Raças/Linhas do tempo/Documentos/Mapas), race-card,
         │                   document-editor, timeline-editor, image-viewer,
