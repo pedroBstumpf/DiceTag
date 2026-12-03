@@ -87,6 +87,7 @@ src/
             │   ├── table-session.service.ts  # FACHADA da mesa: signals, Blobs, sessão; toda mutação via dispatch + spec
             │   ├── table-room.ts             # conexão WebSocket com a sala da mesa online (seq, reconexão)
             │   ├── sound-mixer.service.ts    # um HTMLAudioElement por som
+            │   ├── ambient-sound.service.ts  # som ambiente: áreas do mapa, pela posição dos tokens
             │   └── voice.service.ts          # voz da mesa online: microfone → Opus → sala; vozes recebidas → worklet
             ├── state/                  # puro + specs: comandos (estado, payload) → estado, permissões, visão
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
@@ -121,7 +122,7 @@ src/
             │   └── effects.ts          # buildFx: os 20 efeitos descritos como dados (partes SVG + animações)
             └── components/
                 ├── map-stage/          # ORQUESTRADOR do mapa: zoom, pan, tela↔mundo, roteamento por ferramenta, WASD
-                ├── map-layers/         # camadas dentro do "mundo": drawings, notes, drops, fog, tokens, doors, walls, fx
+                ├── map-layers/         # camadas dentro do "mundo": drawings, notes, drops, fog, tokens, doors, walls, sound-zones, fx
                 ├── scene-bar/          # barra superior: pastas e abas de cenas, vista isométrica (mestre)
                 ├── levels-menu/        # painel de camadas do mapa (mestre, isométrica)
                 ├── tool-bar/           # barra esquerda: ferramentas (TABLE_TOOLS) + submenus
@@ -132,7 +133,8 @@ src/
                 ├── roll-card/          # cartão de uma rolagem (chat e, grande, a visão do streamer)
                 ├── streamer-overlay/   # visão do Modo Streamer: fila de acontecimentos, câmera e cartões
                 ├── streamer-panel/     # painel do Modo Streamer (janela do mestre): abrir a aba, câmera, acontecimentos
-                ├── sound-list/         # aba Sons: mixer
+                ├── sound-list/         # aba Sons: mixer em árvore de pastas
+                ├── sound-zone-menu/    # submenu da ferramenta Som ambiente
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
                 ├── immersive-rails/    # modo imersivo: faixas finas de ícones (topo, direita, baixo) que abrem uma peça por vez

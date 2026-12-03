@@ -132,6 +132,32 @@ atualize aqui quando a regra mudar.
   soltar (ou as setas do teclado) chama `seek`, limitado por `clampSeek` (`utils/sound.ts` + spec). Mesa local: pula
   só nesta máquina, tocando ou pausada. Mesa online: a barra aparece enquanto a faixa toca, e soltar envia
   `setSoundPlaying` com `offset` (ms); o servidor carimba `startedAt` = agora − `offset` e todas as máquinas pulam.
+- **Pastas** (`TableState.soundFolders`: `{ id, name, parentId? }`; `TableEntry.folderId`; só o mestre): a aba vira uma
+  árvore como o explorador da Lore (`soundTreeRows`, `utils/sound-tree.ts` + spec): pastas primeiro, depois sons, por
+  nome; aberta/fechada só na sessão. Criar (raiz ou subpasta), renomear (duplo clique ou menu), mover para a raiz,
+  excluir (o conteúdo sobe para a pasta de cima). Arrastar o nome de um som ou pasta sobre uma pasta move para ela; na
+  área vazia, para a raiz (tipo de arraste próprio, `application/x-dicetag-sound-tree`; o do som continua levando-o à
+  Quickbar). Arquivos soltos sobre uma pasta entram nela. Som com pasta que não existe aparece na raiz. Comandos em
+  `state/sound-folders.ts` (+ spec); `moveSoundFolder` recusa ciclos.
+
+## Som ambiente (ferramenta "Som ambiente", tecla `O`, só o mestre)
+- `Scene.soundZones: SoundZone { id, cx, cy, r, entryId, level? }`: círculo no mapa ligado a um som da mesa. Comandos
+  `addSoundZone`/`updateSoundZone` (substitui a área inteira)/`removeSoundZone` em `state/sound-zones.ts` (+ spec), com
+  Ctrl+Z (`inverseOf`). Excluir o som (`removeEntry`) apaga as áreas dele em todas as cenas.
+- **Volume** (`utils/sound-zones.ts` + spec): `zoneGain` = `1 − distância/raio` (1 no centro, 0 na borda e fora);
+  `zoneVolumes` dá o maior ganho de cada som entre as áreas e os **ouvintes** da mesma camada, arredondado a 2 casas.
+  Volume final = ganho × volume da faixa × volume mestre × volume local.
+- **Ouvintes** (`session.ambientListeners`): o jogador, pelos tokens que pode editar (personagem dele, NPC liberado); o
+  mestre e a mesa local, pelos tokens selecionados (sem seleção, não ouve as áreas). Visão do streamer: muda.
+- **Reprodução** (`AmbientSoundService`, fornecido e criado na página da mesa): um áudio por som usado em áreas,
+  separado do mixer (o mesmo som pode tocar na aba Sons e numa área), sempre em repetição; o volume desliza em 300 ms
+  e, em zero, a faixa pausa. Não passa pelo servidor nem pela lista `playing` e não aparece como "tocando" na aba Sons.
+- **Mapa** (`map-layers/sound-zones-layer`, só o mestre e só com a ferramenta ligada): círculo em ouro translúcido,
+  mais forte no centro, com o ponto do centro e o nome do som. Arrastar no mapa desenha (raio mínimo de meio quadrado;
+  clique sem arrastar não cria); clicar no **centro ou na borda** de uma área seleciona e arrasta (por isso dá para
+  desenhar uma área dentro de outra); a alça da borda da selecionada muda o raio; `Delete` exclui, `Esc` desmarca. O
+  comando vai ao soltar (um passo de Ctrl+Z). Submenu (`sound-zone-menu`): som das próximas áreas (agrupado pelas
+  pastas) e, com uma área selecionada, trocar o som dela, raio em metros e excluir.
 
 ## Tokens — regra de vínculo (único lugar: `resolveToken` / `splitTokenPatch` em `state/tokens.ts`)
 - `TableEntry.token` (ficha): `blobId`, `size` (0.5–6 quadrados; `TOKEN_SIZES` vai até 6 para criaturas enormes), `vision { enabled, range (m) }`, `speed?`, `bars`, `tags`
@@ -281,8 +307,8 @@ atualize aqui quando a regra mudar.
 
 ## Atalhos da mesa (ignorados ao digitar)
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·
-`N` anotação · `E` efeitos especiais · `+`/`-` zoom · `1`–`0` espaços da Quickbar à mostra · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
-item no chão selecionado, ou a parede selecionada, no modo editar) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
+`N` anotação · `E` efeitos especiais · `O` som ambiente (mestre) · `+`/`-` zoom · `1`–`0` espaços da Quickbar à mostra · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
+item no chão selecionado, a parede selecionada, no modo editar, ou a área de som selecionada) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
 **`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
 **Shift + clique** soma/tira um token da seleção · arrastar no fundo (Selecionar) = caixa de seleção ·
 **`PageUp`/`PageDown`** (mestre, isométrica) sobem/descem o token selecionado ou a camada em foco.

@@ -205,7 +205,9 @@ atualize aqui quando a regra mudar.
 - **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor; avançar ou
   voltar = `setSoundPlaying` com `offset`, ver "Sons (mixer)"). O mixer
   online segue essa lista em todas as máquinas e entra no ponto certo da faixa (`trackOffset`, `utils/sound.ts`). O jogador
-  recebe só o som que está tocando, sem o nome. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
+  recebe só o som que está tocando e os das áreas de som ambiente da camada dele (`soundZones` da cena projetada),
+  sem o nome e sem as pastas da aba Sons (`soundFolders: []`, sem `folderId`). Pastas e áreas são comandos só do
+  mestre; a área precisa apontar para um som que existe. O volume do som ambiente é calculado em cada máquina. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
   primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).
 - **Quickbars:** comando `setQuickbar` com a conta carimbada pelo servidor (`ctx.viewer.userId`); o jogador só
   acrescenta o que passa em `canPinToQuickbar` no estado projetado dele e na Lore revelada (`ctx.world`). A projeção

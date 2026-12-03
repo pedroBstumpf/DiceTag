@@ -22,6 +22,7 @@ organizar toda a atmosfera de uma campanha.
 | **Mesa de jogo** (mapa em camadas, 4 barras escondíveis, janelas flutuantes) | Pronto |
 | **Vista isométrica** por cena + **camadas do mapa** (até 5, "ar" para voo) + **pastas de cenas** | Pronto |
 | Sons: **mixer** com faixas simultâneas, volume/repetição por faixa e volume mestre | Pronto |
+| Sons: **pastas** na aba Sons (subpastas, arrastar) e **som ambiente** (círculo no mapa, volume pela distância do token ao centro) | Pronto |
 | **Tokens** (imagem, tamanho, visão, barras e etiquetas com cor/nível; vínculo personagem/NPC; WASD com velocidade configurável; menu de botão direito: frente/trás, trava, espelhar e giro livre pela alça; mestre: atribuir, mostrar ficha/inventário aos jogadores) | Pronto |
 | **Névoa de guerra + paredes + portas** (visão por ray casting, por papel, memória de áreas exploradas) | Pronto |
 | **Pincel** (desenho livre, borracha) e **anotações** no mapa | Pronto |
