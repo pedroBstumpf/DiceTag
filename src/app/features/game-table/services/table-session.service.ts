@@ -47,10 +47,16 @@ import {
   normalizeSheet,
   defaultToken,
   NPC_TOKEN_SHEET,
+  QUICKBAR_COUNT,
+  QUICKBAR_SLOTS,
+  Quickbar,
+  QuickbarRef,
   hasSheet,
   isDown,
   withStatusBars,
 } from '../../../core/models/table-session.model';
+import { canPinToQuickbar, emptyQuickbars } from '../state/quickbar';
+import { QuickbarItem, resolveQuickbarSlot } from '../utils/quickbar-slots';
 import { AuthService } from '../../../core/services/auth.service';
 import { LocalFileStore } from '../../../core/services/file-store';
 import { ServerApiService } from '../../../core/services/server-api.service';
@@ -787,12 +793,95 @@ export class TableSessionService extends SheetStore {
     return [...byUser].map(([userId, characters]) => ({ userId, label: `Jogador de ${characters.join(', ')}` }));
   });
 
-  /** Ações da barra inferior: as da ficha que está agindo (mestre sem seleção: as gerais). */
-  readonly hotbar = computed(() => {
-    const actor = this.actor();
-    if (!actor && this.role() === 'player') return [];
-    return this.automationsOf(actor?.id ?? null);
+  // --- Quickbars (barra de baixo, montada à mão; regras em state/quickbar.ts) --------
+
+  /** Chave das barras da conta atual (mesa local sem conta: `local`). */
+  private readonly quickbarKey = computed(() => this.accountId() ?? 'local');
+  /** Barras gravadas da conta (undefined = ainda não mexeu: a barra 1 é a inicial). */
+  private readonly savedQuickbars = computed(() => this.state().quickbars?.[this.quickbarKey()]);
+
+  /**
+   * Barra 1 inicial, até a conta mexer em alguma barra (ninguém perde o que tinha na barra antiga):
+   * jogador = as automações do primeiro personagem dele; mestre = as automações gerais.
+   */
+  private readonly initialQuickbar = computed<Quickbar>(() => {
+    const owner = this.role() === 'gm' ? null : this.myCharacters().at(0)?.id;
+    if (owner === undefined) return [];
+    return this.automationsOf(owner)
+      .slice(0, QUICKBAR_SLOTS)
+      .map((e): QuickbarRef => ({ kind: 'entry', id: e.id }));
   });
+
+  /** As barras da conta atual (QUICKBAR_COUNT barras de QUICKBAR_SLOTS espaços). */
+  readonly myQuickbars = computed<Quickbar[]>(() => {
+    const saved = this.savedQuickbars();
+    if (saved) return saved;
+    const bars = emptyQuickbars();
+    this.initialQuickbar().forEach((ref, i) => (bars[0][i] = ref));
+    return bars;
+  });
+
+  /** Barra à mostra (só na sessão: a mesa sempre abre na primeira). */
+  readonly activeQuickbar = signal(0);
+  /** Referências da barra à mostra (o que cada espaço guarda). */
+  readonly activeQuickbarRefs = computed<Quickbar>(() => this.myQuickbars()[this.activeQuickbar()] ?? []);
+
+  /** Espaços da barra à mostra, prontos para desenhar (null = vazio, apagado ou fora do alcance). */
+  readonly quickbarSlots = computed<(QuickbarItem | null)[]>(() => {
+    const byId = this.entryById();
+    const lore = this.worldbuild.byId();
+    const items = this.tableItemById();
+    const sources = {
+      entry: (id: string) => byId.get(id),
+      lore: (id: string) => (this.canSeeLoreItem(id) ? lore.get(id) : undefined),
+      tableItem: (id: string) => items.get(id),
+    };
+    return this.activeQuickbarRefs().map((ref) => resolveQuickbarSlot(ref, sources));
+  });
+
+  /** Mostra a barra anterior (-1) ou a próxima (+1), dando a volta. */
+  stepQuickbar(delta: number): void {
+    this.activeQuickbar.update((bar) => (bar + delta + QUICKBAR_COUNT) % QUICKBAR_COUNT);
+  }
+
+  /** A conta pode pôr isto na barra? (o jogador só o que vê; regra em `canPinToQuickbar`) */
+  canPinToQuickbar(ref: QuickbarRef): boolean {
+    const lore = this.worldbuild.byId();
+    const loreVisible = (id: string) => {
+      const item = lore.get(id);
+      return !!item && item.type !== 'folder' && this.canSeeLoreItem(id);
+    };
+    return canPinToQuickbar(ref, this.state(), this.viewer(), loreVisible);
+  }
+
+  /** Põe (ou tira, com null) um objeto no espaço `index` da barra à mostra. Devolve se pôs. */
+  setQuickbarSlot(index: number, ref: QuickbarRef | null): boolean {
+    if (ref && !this.canPinToQuickbar(ref)) return false;
+    const bar = this.activeQuickbar();
+    const slots = [...this.activeQuickbarRefs()];
+    slots[index] = ref;
+    this.writeQuickbar(bar, slots);
+    return true;
+  }
+
+  /** Troca dois espaços da barra à mostra (arrastar de um para o outro). */
+  moveQuickbarSlot(from: number, to: number): void {
+    if (from === to) return;
+    const bar = this.activeQuickbar();
+    const slots = [...this.activeQuickbarRefs()];
+    [slots[from], slots[to]] = [slots[to] ?? null, slots[from] ?? null];
+    this.writeQuickbar(bar, slots);
+  }
+
+  /**
+   * Grava a barra. Na primeira mudança da conta, a barra 1 inicial (calculada) é gravada antes,
+   * para não se perder quando a mudança é em outra barra.
+   */
+  private writeQuickbar(bar: number, slots: Quickbar): void {
+    const userId = this.quickbarKey();
+    if (!this.savedQuickbars() && bar !== 0) this.dispatch('setQuickbar', { userId, bar: 0, slots: this.myQuickbars()[0] ?? [] });
+    this.dispatch('setQuickbar', { userId, bar, slots });
+  }
 
   /** Automações de uma ficha (null = gerais do mestre). */
   automationsOf(ownerEntryId: string | null): TableEntry[] {
@@ -859,9 +948,16 @@ export class TableSessionService extends SheetStore {
 
   /** Ação com efeito especial: deixa o efeito "na mão" (ferramenta Efeitos) até o próximo arraste. */
   private armEffect(entry: TableEntry): void {
-    if (!entry.effect) return;
+    if (entry.effect) this.armFx(entry.effect, entry.name);
+  }
+
+  /**
+   * Deixa um efeito "na mão" para um lançamento (ação com efeito ou efeito da Quickbar); depois volta
+   * à ferramenta anterior. Não muda a forma/cor escolhidas na ferramenta Efeitos. `label`: aviso do mapa.
+   */
+  armFx(fx: FxStyle, label: string): void {
     if (this.tool() !== 'fx') this.fxReturnTool = this.tool();
-    this.armedFx.set({ ...entry.effect, action: entry.name });
+    this.armedFx.set({ kind: fx.kind, color: fx.color, action: label });
     this.tool.set('fx');
   }
 

@@ -68,34 +68,104 @@
     </div>
   }
 
-  <!-- Espaços de ação -->
+  <!-- Espaços da Quickbar à mostra: soltar um objeto da mesa põe; arrastar um espaço troca -->
   <div class="flex gap-1.5 overflow-x-auto">
     @for (slot of slots(); track slot.key; let i = $index) {
       <button
         type="button"
-        class="relative grid size-12 shrink-0 place-items-center rounded-lg border transition-all"
+        class="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border transition-all"
         [class]="
-          slot.entry
-            ? 'border-astral-400/30 bg-gradient-to-b from-ink-700 to-ink-850 text-star-300 hover:border-astral-300/70 hover:shadow-[0_0_14px_rgb(232_201_122/0.35)]'
-            : 'border-dashed border-white/10 text-slate-600 hover:border-white/25 hover:text-slate-400'
+          dropTarget() === i
+            ? 'border-dashed border-astral-300 bg-astral-500/15 text-astral-200'
+            : slot.item
+              ? 'border-astral-400/30 bg-gradient-to-b from-ink-700 to-ink-850 text-star-300 hover:border-astral-300/70 hover:shadow-[0_0_14px_rgb(232_201_122/0.35)]'
+              : 'border-dashed border-white/10 text-slate-600 hover:border-white/25 hover:text-slate-400'
         "
-        [class.scale-90]="flashing() === slot.entry?.id"
-        [class.opacity-40]="!slot.entry && !canCreate()"
-        [matTooltip]="slot.entry ? slot.entry.name + ' (' + slot.key + ') · clique direito: configurar' : emptyHint()"
+        [class.scale-90]="flashing() === i"
+        [matTooltip]="tooltipOf(slot)"
+        [attr.aria-label]="slot.item ? slot.item.label : emptyHint()"
+        [attr.draggable]="slot.item ? 'true' : null"
         (click)="trigger(i)"
-        (contextmenu)="$event.preventDefault(); slot.entry && opened.emit(slot.entry.id)"
+        (contextmenu)="openMenu($event, i)"
+        (dragstart)="onSlotDragStart($event, i)"
+        (dragend)="onDragEnd()"
+        (dragover)="onDragOver($event, i)"
+        (dragleave)="onDragLeave(i)"
+        (drop)="onDrop($event, i)"
       >
-        <mat-icon>{{ slot.entry ? (slot.entry.icon ?? 'bolt') : 'add' }}</mat-icon>
-        <span class="absolute left-1 top-0.5 text-[10px] font-semibold text-slate-500">{{ slot.key }}</span>
-        @if (slot.entry) {
-          <span class="absolute inset-x-1 bottom-0.5 truncate text-center text-[9px] leading-tight text-slate-400">{{ slot.entry.name }}</span>
+        @if (slot.item; as item) {
+          @if (imageOf(item); as src) {
+            <img [src]="src" alt="" draggable="false" class="pointer-events-none absolute inset-0 size-full object-cover object-top opacity-60" />
+          }
+          <mat-icon
+            class="relative"
+            [class]="item.fxColor ? '' : item.color"
+            [class.icon-filled]="playing(item)"
+            [style.color]="item.fxColor ?? null"
+          >{{ item.icon }}</mat-icon>
+          <span class="absolute inset-x-1 bottom-0.5 truncate text-center text-[9px] leading-tight text-slate-300">{{ item.label }}</span>
+        } @else {
+          <mat-icon>{{ canCreate() ? 'add' : 'add_link' }}</mat-icon>
         }
+        <span class="absolute left-1 top-0.5 text-[10px] font-semibold text-slate-500">{{ slot.key }}</span>
       </button>
     }
   </div>
 
-  <!-- Ação padrão: rolagem básica (2d12/3d6 + modificador na hora), para mestre e jogador -->
+  <!-- Opções do espaço (clique direito), abertas onde o mouse estava -->
+  <span
+    class="pointer-events-none fixed size-0"
+    [style.left.px]="menuAt().x"
+    [style.top.px]="menuAt().y"
+    [matMenuTriggerFor]="slotMenu"
+    #slotMenuTrigger="matMenuTrigger"
+  ></span>
+  <mat-menu #slotMenu="matMenu">
+    @if (menuCanConfigure()) {
+      <button mat-menu-item (click)="configure()">
+        <mat-icon>tune</mat-icon>
+        <span>Configurar</span>
+      </button>
+    }
+    @if (menuCanOpen()) {
+      <button mat-menu-item (click)="useFromMenu()">
+        <mat-icon>open_in_new</mat-icon>
+        <span>Abrir</span>
+      </button>
+    }
+    <button mat-menu-item (click)="unpin()">
+      <mat-icon>link_off</mat-icon>
+      <span>Tirar da barra</span>
+    </button>
+  </mat-menu>
+
+  <!-- Trocar de barra: anterior, número da barra à mostra, próxima -->
   <span class="h-9 w-px shrink-0 bg-white/10"></span>
+  <div class="flex shrink-0 flex-col items-center">
+    <button
+      type="button"
+      class="grid h-4 w-7 place-items-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+      matTooltip="Barra anterior"
+      aria-label="Barra anterior"
+      (click)="session.stepQuickbar(-1)"
+    >
+      <mat-icon class="!size-4 !text-[18px]">keyboard_arrow_up</mat-icon>
+    </button>
+    <span class="font-mono text-[10px] text-slate-400" [attr.aria-label]="'Barra ' + (session.activeQuickbar() + 1) + ' de ' + barCount">
+      {{ session.activeQuickbar() + 1 }}/{{ barCount }}
+    </span>
+    <button
+      type="button"
+      class="grid h-4 w-7 place-items-center rounded text-slate-400 hover:bg-white/10 hover:text-white"
+      matTooltip="Próxima barra"
+      aria-label="Próxima barra"
+      (click)="session.stepQuickbar(1)"
+    >
+      <mat-icon class="!size-4 !text-[18px]">keyboard_arrow_down</mat-icon>
+    </button>
+  </div>
+
+  <!-- Ação padrão: rolagem básica (2d12/3d6 + modificador na hora), para mestre e jogador -->
   <button
     #rollButton
     type="button"
