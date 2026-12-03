@@ -97,6 +97,19 @@ export function pointInPolygon(p: Point, poly: Point[]): boolean {
   return inside;
 }
 
+/**
+ * O círculo toca o polígono? (alguma parte dele está dentro)
+ * Sim se o centro está dentro ou se alguma borda do polígono passa a menos de `r` do centro
+ * (isso cobre também o círculo que engole o polígono inteiro).
+ */
+export function circleTouchesPolygon(center: Point, r: number, poly: Point[]): boolean {
+  if (pointInPolygon(center, poly)) return true;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    if (distanceToSegment(center, poly[j], poly[i]) < r) return true;
+  }
+  return false;
+}
+
 /** Distância ao longo do raio até o segmento (null se não cruzar). */
 function raySegment(o: Point, dx: number, dy: number, s: Segment): number | null {
   const sx = s.b.x - s.a.x;

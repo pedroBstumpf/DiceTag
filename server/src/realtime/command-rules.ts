@@ -164,7 +164,7 @@ function playerMoveProblem(ctx: RuleContext, placementId: string, x: number, y: 
 /** O jogador enxerga este token agora? (cena aberta, camada dele, fora da névoa) */
 function tokenInView(ctx: RuleContext, placementId: string): boolean {
   const view = ctx.playerScene();
-  return !!view && visibleTokensFor(view.tokens, 'player', view.fog).some((t) => t.placement.id === placementId);
+  return !!view && visibleTokensFor(view.tokens, 'player', view.fog, view.scene.gridSize).some((t) => t.placement.id === placementId);
 }
 
 /** O jogador enxerga este item no chão agora? */

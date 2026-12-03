@@ -175,7 +175,7 @@ function projectScene({ scene, level, tokens, fog }: PlayerScene, viewer: Viewer
   const doors = levelWalls.filter((w): w is DoorWall => w.kind === 'door');
   return {
     ...scene,
-    tokens: visibleTokensFor(tokens, 'player', fog).map((t) => projectPlacement(t.placement, t.entry, viewer)),
+    tokens: visibleTokensFor(tokens, 'player', fog, scene.gridSize).map((t) => projectPlacement(t.placement, t.entry, viewer)),
     walls: fog.enabled ? visibleDoorsFor(doors, 'player', fog, (d) => doorSeen(d.points, fog.polygons)) : levelWalls,
     notes: visibleNotesFor(scene.notes ?? [], 'player', fog),
     drops: visibleDropsFor((scene.drops ?? []).filter((d) => levelOf(d) === level), 'player', fog),
