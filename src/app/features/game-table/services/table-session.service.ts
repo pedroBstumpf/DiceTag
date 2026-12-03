@@ -1443,7 +1443,9 @@ export class TableSessionService extends SheetStore {
         this.roomNotice.set({ text: message.message });
         return;
       case 'world':
-        this.worldbuild.refreshOnline();
+        // Mestre: só os itens desatualizados na tela dele; jogador: a Lore projetada de novo
+        if (message.items) this.worldbuild.syncRemote(message.items);
+        else this.worldbuild.refreshOnline();
         return;
       case 'presence':
         this.presence.set(message.people);
