@@ -279,7 +279,8 @@ Um por mesa aberta. Guarda o `TableState` inteiro num único `signal` privado e 
 | Névoa e paredes | `walls` da camada em foco, origens de visão, polígonos de visão, `fogView` |
 | Memória da névoa | máscara de áreas exploradas (bitset em base64) |
 | Estado da sessão | `tool`, `role`, seleção de tokens (`selectedTokenId` principal + `selectedTokenIds`, alterada só por `selectToken`/`toggleTokenSelection`/`selectTokens`), `wallMode`, `brush`, `panels`, `immersive` |
-| Ações e quem age | `actor`, `actorSheetId`, `hotbar`, `useAction`, `quickRoll` |
+| Ações e quem age | `actor`, `actorSheetId`, `useAction`, `quickRoll`, `armFx` |
+| Quickbars | `myQuickbars`, `activeQuickbar`, `quickbarSlots`, `setQuickbarSlot`, `moveQuickbarSlot` (regras em `state/quickbar.ts`) |
 | Permissões | `canEdit`, `sheetAccess`, `canOpenSheet`… (delegam a `state/permissions.ts`) |
 | Chat / Efeitos | mensagens (máx. 300) / efeitos transitórios na tela |
 | Cenas, pastas, camadas, arquivos, NPCs, fichas, lojas, lore, itens, tokens, paredes, desenhos, anotações | métodos públicos que montam o payload e chamam `dispatch` |

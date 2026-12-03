@@ -188,6 +188,11 @@ atualize aqui quando a regra mudar.
   online segue essa lista em todas as máquinas e entra no ponto certo da faixa (`trackOffset`, `utils/sound.ts`). O jogador
   recebe só o som que está tocando, sem o nome. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
   primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).
+- **Quickbars:** comando `setQuickbar` com a conta carimbada pelo servidor (`ctx.viewer.userId`); o jogador só
+  acrescenta o que passa em `canPinToQuickbar` no estado projetado dele e na Lore revelada (`ctx.world`). A projeção
+  (`ownQuickbars`) manda a cada jogador só as barras dele, com as fichas e os itens da mesa que ele não recebe como espaço
+  vazio. O mestre recebe todas (comando cru), mas a tela mostra só as dele. `canEditEntry` mora em
+  `realtime/entry-access.ts` (as regras usam a projeção sem import circular).
 - **Fichas dos outros:** com `Viewer.shared` (mesa online), o personagem de outro jogador abre em só leitura.
 - **Limites:** a ficha é gravada por campo, mas cada campo vai inteiro (duas pessoas mexendo no inventário ao mesmo
   tempo: vale a última lista); depois de 5 tentativas de reconexão (cerca de 30 s), é preciso recarregar a página.

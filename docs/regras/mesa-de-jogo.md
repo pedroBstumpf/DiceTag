@@ -250,9 +250,31 @@ atualize aqui quando a regra mudar.
   `command-schemas.ts` e regra "só o mestre" em `command-rules.ts` (até 20 por cena). A projeção do jogador leva as
   barras da cena dele sem filtro.
 
+## Quickbars (barra de baixo, `ActionBar`; desenho em `docs/superpowers/specs/2026-12-03-quickbars-design.md`)
+- **Por conta, montadas à mão:** `TableState.quickbars` = id da conta (mesa local sem conta: `local`) →
+  `QUICKBAR_COUNT` (5) barras de `QUICKBAR_SLOTS` (10) espaços `QuickbarRef | null`. A referência aponta para o objeto,
+  que continua no lugar dele: `entry` (automação, personagem, NPC, guilda, som), `lore` (item do mundo, nunca pasta),
+  `tableItem` (`TableState.items`) ou `fx` (forma + cor). Nada entra sozinho; o "Agindo" não troca a barra.
+- **Comando `setQuickbar { userId, bar, slots }`** (`state/quickbar.ts` + spec): a barra inteira, valor final (pôr,
+  tirar e trocar dois espaços = um comando). Sem Ctrl+Z. `normalizeQuickbars` corrige formas estragadas.
+- **Barra inicial:** enquanto a conta não gravou nenhuma barra, a 1 é calculada (`initialQuickbar`: jogador = ações do
+  primeiro personagem dele; mestre = as gerais). A primeira mudança grava antes a barra 1 (`writeQuickbar`).
+- **Quem põe o quê (`canPinToQuickbar`, tela e servidor):** mestre tudo; jogador só o que recebe — fichas presentes,
+  guilda de que é membro, ações dos personagens dele e dos NPCs que controla, Lore em pasta revelada, itens da mesa e
+  efeitos; som nunca. O servidor só confere o que é **novo** na barra (reorganizar o que perdeu o acesso continua valendo).
+- **Arrastar** (`QUICKBAR_DRAG_TYPE`, JSON de `QuickbarRef`; o mapa não aceita esse tipo): aba Fichas, aba Ações,
+  aba Automações da ficha, "Itens da mesa" (todos; largar no mapa continua só do mestre), nome do som na aba Sons,
+  explorador da Lore (também no só leitura do jogador, aí só para a barra) e as formas do menu de Efeitos
+  (`FxPicker` com `pinnable`, com a cor escolhida). Soltar em espaço ocupado substitui; arrastar um espaço até outro troca.
+- **Clique / teclas 1–0** (`GameTablePage.activateSlot`, a partir de `resolveQuickbarSlot` em `utils/quickbar-slots.ts`
+  + spec): automação usa (`onActionUsed`), ficha/Lore/item abre (`open`), som toca/para (`SoundMixerService.toggle`),
+  efeito fica "na mão" para um lançamento (`session.armFx`, o mesmo do efeito de uma ação). O que foi apagado ou a conta
+  não vê aparece vazio. Clique direito: Configurar (automação), Abrir, Tirar da barra. Setas ▲▼ com "n/5" ao lado do
+  Rolar trocam a barra à mostra (`activeQuickbar`, só na sessão; dão a volta).
+
 ## Atalhos da mesa (ignorados ao digitar)
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·
-`N` anotação · `E` efeitos especiais · `+`/`-` zoom · `1`–`0` ações · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
+`N` anotação · `E` efeitos especiais · `+`/`-` zoom · `1`–`0` espaços da Quickbar à mostra · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
 item no chão selecionado, ou a parede selecionada, no modo editar) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
 **`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
 **Shift + clique** soma/tira um token da seleção · arrastar no fundo (Selecionar) = caixa de seleção ·

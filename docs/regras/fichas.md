@@ -225,8 +225,9 @@ atualize aqui quando a regra mudar.
   (`ACT_SELECTION`, o padrão: segue a seleção); jogador = personagem dele ou NPC que controla, se selecionado, ou o
   primeiro personagem dele. `actorSheetId` = a ficha cujas tags valem (com o token do NPC que age selecionado, a cópia
   dele); "Usar" numa ficha rola com as tags daquela ficha (`useAction(action, sheetId)`), em nome dela no chat.
-  A barra de baixo (`hotbar`, até 10; teclas 1–9 e 0) mostra as ações de quem age; espaço vazio (só mestre) cria
-  uma ação já com esse dono; o jogador cria as dele na aba Automações da ficha.
+  A barra de baixo são as **Quickbars** da conta (ver `mesa-de-jogo.md`): as ações entram nela arrastadas (aba
+  Ações ou aba Automações da ficha); o "Agindo" não troca mais a barra, só decide de quem são as tags. Espaço vazio
+  (só mestre) cria uma ação de quem age já posta naquele espaço; o jogador cria as dele na aba Automações da ficha.
 - **Rolagem básica** ("Rolar", à direita da barra de baixo, mestre e jogador; `QuickRoll` num overlay do CDK): 2d12 ou
   3d6 + modificador escolhido na hora, **não salvo**. No 2d12 (o 3d6 usa só o modificador fixo) soma tags/defeitos dos temas, etiquetas dos itens equipados (só com "Somar itens ao total") e etiquetas de status da ficha de
   quem age (`actorSheetId`); cada etiqueta (de status ou de item) vira bônus ou penalidade (clique: + → − → fora; sem nível vale 1), regra
