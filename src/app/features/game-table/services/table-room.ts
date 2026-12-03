@@ -13,6 +13,8 @@ export interface RoomIdentity {
   role: TableRole;
   /** `welcome` da visão do Modo Streamer (papel de jogador, só olhar). */
   streamer?: boolean;
+  /** Na `presence`: tempo de ida e volta até o servidor, em ms (sem medida ainda = ausente). */
+  ping?: number;
 }
 
 /** Vista do mapa mandada pelo mestre à visão do streamer: centro no mundo e zoom. */

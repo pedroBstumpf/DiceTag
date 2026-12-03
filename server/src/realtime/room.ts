@@ -43,6 +43,10 @@ export interface Client {
   events: TokenBucket;
   /** Respondeu ao último ping? */
   alive: boolean;
+  /** Último tempo de ida e volta medido (ms), mostrado na lista de quem está na mesa. */
+  ping?: number;
+  /** Horário do último ping de medida: só o pong que o devolve igual vale (não dá para inventar o ping). */
+  pingSentAt?: number;
   /** Crédito de mensagens inválidas/acima do limite (esgotado = conexão fechada; recarrega devagar). */
   invalid: TokenBucket;
   /** Jogador: último estado projetado enviado (estado igual não é reenviado). */
@@ -382,10 +386,20 @@ export class Room {
     return { sheet: { entry, bars: placement?.bars ?? this.world.tokenOf(entry).bars }, placement };
   }
 
+  /** Última lista de presença enviada (serializada), para só reenviar quando mudar. */
+  private lastPresence = '';
+
   /** Quem está na sala agora vai a todos (alguém entrou ou saiu). */
   broadcastPresence(): void {
-    const message: ServerMessage = { t: 'presence', people: presenceOf(this.clients) };
+    const people = presenceOf(this.clients);
+    this.lastPresence = JSON.stringify(people);
+    const message: ServerMessage = { t: 'presence', people };
     for (const c of this.clients) this.send(c, message);
+  }
+
+  /** Pings novos medidos: a lista vai de novo a todos, só se mudou (o ping vai arredondado). */
+  refreshPresence(): void {
+    if (JSON.stringify(presenceOf(this.clients)) !== this.lastPresence) this.broadcastPresence();
   }
 
   // --- Voz -------------------------------------------------------------------------

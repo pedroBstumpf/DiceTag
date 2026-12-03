@@ -18,6 +18,12 @@ describe('presenceOf', () => {
     ]);
   });
 
+  it('ping arredondado em 10 ms; com duas abas, o melhor; sem medida, ausente', () => {
+    const people = presenceOf([{ ...ana, ping: 87 }, { ...ana, ping: 43 }, mestre, { ...bruno, ping: 2 }]);
+    expect(people.map((p) => p.ping)).toEqual([undefined, 40, 0]);
+    expect('ping' in people[0]).toBe(false);
+  });
+
   it('sala vazia = lista vazia', () => {
     expect(presenceOf([])).toEqual([]);
   });

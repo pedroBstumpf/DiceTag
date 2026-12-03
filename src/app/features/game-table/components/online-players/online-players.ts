@@ -3,8 +3,19 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TableRole } from '../../../../core/models/table-session.model';
+import { RoomIdentity } from '../../services/table-room';
 import { TableSessionService } from '../../services/table-session.service';
 import { VoiceService } from '../../services/voice.service';
+import { PingLevel, pingLevel, pingText } from '../../utils/ping';
+
+/** Cor do ponto do ping (classes completas: o Tailwind as encontra aqui). */
+const PING_DOT: Record<PingLevel | 'local', string> = {
+  good: 'bg-emerald-400',
+  fair: 'bg-yellow-400',
+  poor: 'bg-red-500',
+  unknown: 'bg-slate-500',
+  local: 'bg-emerald-400',
+};
 
 /**
  * Quem está na mesa agora: um card pequeno por pessoa (inicial, nome e "Mestre" no dono), no
@@ -16,6 +27,9 @@ import { VoiceService } from '../../services/voice.service';
  * (desligado ao entrar) e o menu com o volume das vozes e a escolha do microfone. Nos cards, o
  * anel acende em quem está falando e quem está com o microfone ligado ganha o ícone, que também
  * silencia a pessoa só para mim. Câmeras ficam para depois (SPEC §6.2, item 7).
+ *
+ * **Ping (mesa online):** o ponto no canto do círculo fica verde, amarelo ou vermelho pelo ping
+ * que o servidor mede (`utils/ping.ts`); a dica mostra o valor em ms.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +67,23 @@ export class OnlinePlayers {
 
   isMuted(userId: string): boolean {
     return this.voice.mutedForMe().has(userId);
+  }
+
+  // --- Ping ---------------------------------------------------------------------------
+
+  /** Nível do ping da pessoa; na mesa local não há servidor (só "conectado"). */
+  pingLevelOf(person: RoomIdentity): PingLevel | 'local' {
+    return this.session.online() ? pingLevel(person.ping) : 'local';
+  }
+
+  /** Cor do ponto no canto do círculo. */
+  pingDot(person: RoomIdentity): string {
+    return PING_DOT[this.pingLevelOf(person)];
+  }
+
+  /** Dica do círculo: qualidade e valor do ping (mesa local: nada). */
+  pingTooltip(person: RoomIdentity): string {
+    return this.session.online() ? pingText(person.ping) : '';
   }
 
   /** Anel do círculo: dourado no mestre; aceso (mais grosso e com brilho) em quem está falando. */

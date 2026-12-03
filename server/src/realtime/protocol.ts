@@ -26,7 +26,8 @@ import type { PresencePerson } from './presence';
  * - `state`   { version, state, vision }  estado projetado (jogadores, quando a visão deles muda; ou após `sync`);
  * - `event`   { event, by }  evento efêmero de outra pessoa (só se ela pode vê-lo);
  * - `world`   {}  o Worldbuild da mesa mudou: o jogador busca de novo o que pode ver (`/tables/:id/lore`);
- * - `presence` { people }  quem está na sala (conta, nome, papel), a todos, quando alguém entra ou sai;
+ * - `presence` { people }  quem está na sala (conta, nome, papel, ping em ms), a todos, quando alguém
+ *   entra ou sai e quando o ping de alguém muda (medido a cada 5 s pelo ping/pong do WebSocket);
  * - `voices`  { speakers }  conexões com o microfone ligado ({ voiceId, userId }), a todos, quando muda;
  * - quadro BINÁRIO de voz de outra conta: `[1][voiceId u16][seq u16][opus]`;
  * - `error`   { code, message }  mensagem inválida, limite de taxa…

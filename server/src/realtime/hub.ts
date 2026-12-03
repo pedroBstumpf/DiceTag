@@ -21,6 +21,8 @@ import { WorldView } from './world';
 
 /** Intervalo do ping de verificação (conexões mortas caem em até 2 intervalos). */
 const HEARTBEAT_MS = 30_000;
+/** Intervalo da medida do ping de cada conexão (lista de quem está na mesa). */
+const LATENCY_MS = 5_000;
 const MAX_SOCKETS_PER_USER = 8;
 const MAX_SOCKETS_PER_ROOM = 80;
 /** Mensagens inválidas ou acima do limite toleradas de uma vez; o crédito volta 1 a cada 3 s. */
@@ -64,6 +66,7 @@ export class RealtimeHub {
   private readonly socketsByUser = new Map<string, number>();
   private readonly upgradesByIp = new WindowLimiter(30, 60_000);
   private heartbeat: NodeJS.Timeout | null = null;
+  private latency: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly ctx: AppContext,
@@ -75,6 +78,8 @@ export class RealtimeHub {
     server.on('upgrade', (req, socket, head) => this.handleUpgrade(req, socket, head));
     this.heartbeat = setInterval(() => this.checkConnections(), HEARTBEAT_MS);
     this.heartbeat.unref();
+    this.latency = setInterval(() => this.measureLatency(), LATENCY_MS);
+    this.latency.unref();
   }
 
   // --- Abertura da conexão ---------------------------------------------------------
@@ -131,7 +136,7 @@ export class RealtimeHub {
     room.clients.add(client);
     this.socketsByUser.set(client.userId, (this.socketsByUser.get(client.userId) ?? 0) + 1);
     const { ws } = client;
-    ws.on('pong', () => (client.alive = true));
+    ws.on('pong', (data) => this.onPong(client, data));
     ws.on('message', (data, isBinary) => this.handleMessage(room, client, data, isBinary));
     ws.on('close', () => this.leave(room, client));
     ws.on('error', (err) => this.log.warn({ err: err.message, tableId }, 'erro no WebSocket'));
@@ -141,6 +146,11 @@ export class RealtimeHub {
       : { userId: client.userId, name: client.userName, role: client.role };
     room.sendState(client, 'welcome', you);
     room.broadcastPresence();
+    // Primeira medida do ping já ao entrar (aparece na próxima rodada, sem esperar uma inteira)
+    if (!client.streamer) {
+      client.pingSentAt = Date.now();
+      ws.ping(String(client.pingSentAt));
+    }
     // Quem entra precisa saber quem já está falando (os outros não mudam: só o novo recebe)
     room.send(client, { t: 'voices', speakers: room.speakers() });
     // E o que o mestre está mostrando na transmissão (o welcome da visão do streamer já trouxe a ficha)
@@ -285,6 +295,37 @@ export class RealtimeHub {
     }
   }
 
+  // --- Ping (qualidade da conexão) ------------------------------------------------------
+
+  /**
+   * Mede o ping de cada conexão: manda um ping do WebSocket com o horário e espera o pong (o
+   * navegador responde sozinho, com o mesmo conteúdo). Depois, reenvia a lista de quem está na
+   * mesa se as medidas da rodada anterior a mudaram (o ping vai arredondado: rede estável quase
+   * não gera mensagens). Sem resposta em uma rodada inteira, o ping passa a ser o tempo esperado.
+   */
+  private measureLatency(): void {
+    const now = Date.now();
+    for (const room of this.rooms.values()) {
+      for (const client of room.clients) {
+        if (client.streamer || client.ws.readyState !== client.ws.OPEN) continue;
+        // Sem resposta desde a rodada anterior: o ping é pelo menos o tempo que já passou
+        if (client.pingSentAt !== undefined) client.ping = Math.max(client.ping ?? 0, now - client.pingSentAt);
+        client.pingSentAt = now;
+        client.ws.ping(String(now));
+      }
+      room.refreshPresence();
+    }
+  }
+
+  /** Pong: a conexão está viva; se devolveu o horário do último ping de medida, guarda o ping. */
+  private onPong(client: Client, data: Buffer): void {
+    client.alive = true;
+    const sent = client.pingSentAt;
+    if (sent === undefined || data.toString() !== String(sent)) return;
+    client.pingSentAt = undefined;
+    client.ping = Date.now() - sent;
+  }
+
   // --- Usado pelas rotas HTTP ---------------------------------------------------------
 
   /** Estado da mesa projetado para a conta: o da sala aberta ou, com ela fechada, o salvo. */
@@ -359,6 +400,7 @@ export class RealtimeHub {
   /** Desligamento do servidor: grava todas as salas e fecha as conexões. */
   shutdown(): void {
     if (this.heartbeat) clearInterval(this.heartbeat);
+    if (this.latency) clearInterval(this.latency);
     const clients = [...this.rooms.values()].flatMap((room) => {
       room.close(true);
       return [...room.clients];

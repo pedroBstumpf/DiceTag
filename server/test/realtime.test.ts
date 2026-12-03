@@ -51,17 +51,20 @@ describe('abertura da conexão', () => {
   });
 
   it('quem está na sala: todos recebem a lista ao entrar e ao sair alguém', async () => {
+    // O ping é medido ao entrar e pode já vir na lista (regras dele em presence.test.ts)
+    type Person = { userId: string; name: string; role: string; ping?: number };
+    const people = async (s: Awaited<ReturnType<typeof openSocket>>) => ((await s.next('presence')).people as Person[]).map(({ ping: _ping, ...p }) => p);
     const a = await openSocket(port, tableId, gm.cookie);
-    expect((await a.next('presence')).people).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
+    expect(await people(a)).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
     const b = await openSocket(port, tableId, player.cookie);
     const both = [
       { userId: gm.id, name: 'Mestre', role: 'gm' },
       { userId: player.id, name: 'Jogadora', role: 'player' },
     ];
-    expect((await b.next('presence')).people).toEqual(both);
-    expect((await a.next('presence')).people).toEqual(both);
+    expect(await people(b)).toEqual(both);
+    expect(await people(a)).toEqual(both);
     b.ws.close();
-    expect((await a.next('presence')).people).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
+    expect(await people(a)).toEqual([{ userId: gm.id, name: 'Mestre', role: 'gm' }]);
     a.ws.close();
   });
 });
