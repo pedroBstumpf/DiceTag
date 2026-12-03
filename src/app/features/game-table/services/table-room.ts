@@ -81,15 +81,23 @@ export interface RoomRoll {
   studies?: string[];
 }
 
+const FINAL_CLOSE_SESSION = 'Sua sessão no servidor terminou. Entre de novo em Minhas mesas.';
 /** Fechamentos definitivos (não adianta reconectar), com o motivo para a tela. */
 const FINAL_CLOSE: Record<number, string> = {
-  4401: 'Sua sessão no servidor terminou. Entre de novo em Minhas mesas.',
+  4401: FINAL_CLOSE_SESSION,
   4403: 'Você não participa mais desta mesa.',
   4404: 'A mesa foi excluída.',
   4410: 'O Mestre tirou você desta sessão. Você poderá voltar na próxima.',
 };
-/** Tentativas de reconexão antes de desistir (espera dobra a cada uma: 1 s, 2 s, 4 s…). */
-const MAX_RETRIES = 5;
+/** Aviso enquanto a conexão não volta (o texto digitado na ficha continua na tela e vai ao reconectar). */
+const RECONNECTING = 'Sem conexão com o servidor. Tentando de novo…';
+/** Espera máxima entre duas tentativas de reconexão (a espera dobra a cada uma: 1 s, 2 s, 4 s… até aqui). */
+const MAX_RETRY_MS = 15_000;
+/** Quando a conexão não volta, o porquê, conferido pela API (sessão ou participação acabaram). */
+const ACCESS_LOST: Record<number, string> = {
+  401: FINAL_CLOSE_SESSION,
+  404: 'Você não participa mais desta mesa.',
+};
 /**
  * Fila de envio acima disto: o quadro de voz não é enviado. Com a rede lenta, voz acumulada só
  * chegaria atrasada; melhor perder um pedaço (e não atrasar os comandos da mesa).
@@ -99,10 +107,15 @@ const MAX_VOICE_BUFFERED_BYTES = 32 * 1024;
 /**
  * Conexão WebSocket com a sala de uma mesa online (`/ws/tables/:id`, repassado pelo `ng serve`).
  *
- * Só transporte: abre, reconecta se cair (até `MAX_RETRIES` vezes), entrega cada mensagem do
- * servidor ao `onMessage` e numera os envios (`seq`) para casar com `ack`/`nack`. O que fazer com
- * as mensagens é do `TableSessionService`. Sem Angular: o cookie de sessão vai sozinho (mesma origem).
+ * Só transporte: abre, reconecta se cair, entrega cada mensagem do servidor ao `onMessage` e
+ * numera os envios (`seq`) para casar com `ack`/`nack`. O que fazer com as mensagens é do
+ * `TableSessionService`. Sem Angular: o cookie de sessão vai sozinho (mesma origem).
  * Mensagens binárias são os quadros de voz dos outros (`utils/voice-frame.ts`), entregues ao `onVoice`.
+ *
+ * Reconexão: sem limite de tentativas, com espera dobrando até `MAX_RETRY_MS`, e na hora quando a
+ * rede volta (`online`) ou a aba volta a ficar visível. Para só quando não adianta: fechamento
+ * definitivo do servidor (`FINAL_CLOSE`) ou, depois de uma tentativa que falhou, a API responder
+ * que a sessão acabou (401) ou que a conta não participa mais da mesa (404).
  */
 export class TableRoom {
   private ws: WebSocket | null = null;
@@ -110,6 +123,14 @@ export class TableRoom {
   private retries = 0;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private closed = false;
+  /** Recebeu o `welcome` desta conexão (antes disso, o que for enviado se perderia na troca de estado). */
+  private welcomed = false;
+  /** Rede de volta ou aba visível de novo: tenta já, sem esperar a vez. */
+  private readonly retryNow = (): void => {
+    if (this.closed || this.ws || document.visibilityState === 'hidden') return;
+    clearTimeout(this.retryTimer);
+    this.open();
+  };
 
   constructor(
     private readonly tableId: string,
@@ -119,7 +140,14 @@ export class TableRoom {
     /** Visão do Modo Streamer: entra com `?view=streamer` e só pede o estado (nada mais sai daqui). */
     private readonly streamer = false,
   ) {
+    window.addEventListener('online', this.retryNow);
+    document.addEventListener('visibilitychange', this.retryNow);
     this.open();
+  }
+
+  /** Conectada e com o estado inicial recebido: o que for enviado agora chega ao servidor. */
+  get ready(): boolean {
+    return this.welcomed && this.ws?.readyState === WebSocket.OPEN;
   }
 
   /** Próximo número de envio. */
@@ -166,7 +194,10 @@ export class TableRoom {
   /** Fecha de vez (ao sair da mesa). */
   close(): void {
     this.closed = true;
+    this.welcomed = false;
     clearTimeout(this.retryTimer);
+    window.removeEventListener('online', this.retryNow);
+    document.removeEventListener('visibilitychange', this.retryNow);
     this.ws?.close(1000);
     this.ws = null;
   }
@@ -174,7 +205,7 @@ export class TableRoom {
   // --- Internos ------------------------------------------------------------
 
   private open(): void {
-    this.onStatus('connecting');
+    this.onStatus('connecting', this.reconnecting());
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const view = this.streamer ? '?view=streamer' : '';
     const ws = new WebSocket(`${scheme}://${location.host}/ws/tables/${encodeURIComponent(this.tableId)}${view}`);
@@ -194,6 +225,7 @@ export class TableRoom {
       }
       if (message.t === 'welcome') {
         this.retries = 0;
+        this.welcomed = true;
         this.onStatus('online');
       }
       this.onMessage(message);
@@ -201,12 +233,55 @@ export class TableRoom {
     ws.onclose = (event) => {
       if (this.closed || this.ws !== ws) return;
       this.ws = null;
+      this.welcomed = false;
       const final = FINAL_CLOSE[event.code];
-      if (final) return this.onStatus('offline', final);
-      if (this.retries >= MAX_RETRIES) return this.onStatus('offline', 'Sem conexão com o servidor. Recarregue a página para tentar de novo.');
-      this.onStatus('connecting');
-      this.retryTimer = setTimeout(() => this.open(), 1000 * 2 ** this.retries++);
+      if (final) return this.stop(final);
+      // A primeira queda tenta de novo logo; se a tentativa também falhou, vale conferir se ainda adianta
+      if (this.retries === 0) return this.scheduleRetry();
+      void this.checkAccess().then((lost) => {
+        if (this.closed || this.ws) return;
+        if (lost) this.stop(lost);
+        else this.scheduleRetry();
+      });
     };
+  }
+
+  /** Próxima tentativa, com a espera dobrando até o teto. */
+  private scheduleRetry(): void {
+    const wait = Math.min(1000 * 2 ** this.retries++, MAX_RETRY_MS);
+    this.onStatus('connecting', this.reconnecting());
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.open(), wait);
+  }
+
+  /**
+   * A conexão não volta: a API diz se a sessão acabou (401) ou se a conta saiu da mesa (404). Sem
+   * resposta (servidor reiniciando, rede fora) ou qualquer outra, continua tentando (null).
+   */
+  private async checkAccess(): Promise<string | null> {
+    try {
+      const res = await fetch(`/api/tables/${encodeURIComponent(this.tableId)}`, { credentials: 'same-origin' });
+      return ACCESS_LOST[res.status] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Motivo mostrado enquanto reconecta, depois da segunda falha seguida (uma queda curta passa sem
+   * aviso). O mesmo texto em todas as tentativas: a tela avisa uma vez só.
+   */
+  private reconnecting(): string | undefined {
+    return this.retries > 1 ? RECONNECTING : undefined;
+  }
+
+  /** Para de tentar: a tela mostra o motivo. */
+  private stop(reason: string): void {
+    this.closed = true;
+    clearTimeout(this.retryTimer);
+    window.removeEventListener('online', this.retryNow);
+    document.removeEventListener('visibilitychange', this.retryNow);
+    this.onStatus('offline', reason);
   }
 
   private send(message: { t: string } & Record<string, unknown>): boolean {
