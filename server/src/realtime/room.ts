@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   MAX_VOICE_ID,
   applyCommand,
+  chatVisibleTo,
   encodeRelayFrame,
   findPlacement,
   nextExplored,
@@ -180,7 +181,16 @@ export class Room {
 
   /** O que as regras precisam saber para julgar um pedido desta conta nesta mesa. */
   ruleContext(viewer: RuleContext['viewer'], userName: string): RuleContext {
-    return { state: this.state, viewer, userName, now: this.now(), full: this.full, world: this.world, playerScene: () => this.playerScene() };
+    return {
+      state: this.state,
+      viewer,
+      userName,
+      now: this.now(),
+      full: this.full,
+      world: this.world,
+      playerScene: () => this.playerScene(),
+      people: () => presenceOf(this.clients),
+    };
   }
 
   /** Recusa o comando: `nack` para quem enviou e registro no log de segurança. */
@@ -200,9 +210,13 @@ export class Room {
     this.state = next;
     this.version++;
     this.scheduleSave();
+    // Mensagem privada entre outras pessoas: nem o mestre recebe (o estado dele também a esconde)
+    const hiddenChat = command.type === 'addChatMessage' && command.payload.message.to ? command.payload.message : null;
     for (const c of this.clients) {
       // Só o mestre recebe o comando cru (vê tudo); jogadores e a visão do streamer, o estado projetado
-      if (viewerOf(c).role === 'gm' && c !== origin) this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
+      if (viewerOf(c).role !== 'gm' || c === origin) continue;
+      if (hiddenChat && !chatVisibleTo(hiddenChat, c.userId)) continue;
+      this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
     }
     this.schedulePlayerSync();
     this.scheduleExplore();

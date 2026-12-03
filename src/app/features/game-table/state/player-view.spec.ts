@@ -1,11 +1,13 @@
 import { Point } from '../../../core/models/geometry.model';
-import { DoorWall, MapNote, TableEntry, defaultToken } from '../../../core/models/table-session.model';
+import { ChatMessage, DoorWall, MapNote, TableEntry, defaultToken } from '../../../core/models/table-session.model';
 import { createMask, markPolygons } from '../utils/fog-memory';
 import { wallsToSegments } from '../utils/visibility';
 import {
   FogView,
+  chatVisibleTo,
   isPointVisible,
   sameVisionSources,
+  visibleChat,
   visibleDoorsFor,
   visibleNotesFor,
   visibleTokensFor,
@@ -93,5 +95,26 @@ describe('origens e polígonos de visão', () => {
     const view: FogView = { enabled: true, polygons: [poly], explored: null };
     expect(isPointVisible({ x: 50, y: 0 }, view)).toBe(true);
     expect(isPointVisible({ x: 150, y: 0 }, view)).toBe(false);
+  });
+});
+
+describe('mensagens privadas do chat', () => {
+  const msg = (id: string, userId: string, to?: string): ChatMessage => ({ id, at: 0, userId, author: userId, role: 'player', text: 'oi', ...(to && { to }) });
+  const chat = [msg('pub', 'ana'), msg('ana-bia', 'ana', 'bia'), msg('mestre-ana', 'gm', 'ana')];
+
+  it('a pública vai a todos; a privada só a quem enviou e a quem recebe', () => {
+    expect(visibleChat(chat, 'ana').map((m) => m.id)).toEqual(['pub', 'ana-bia', 'mestre-ana']);
+    expect(visibleChat(chat, 'bia').map((m) => m.id)).toEqual(['pub', 'ana-bia']);
+    expect(visibleChat(chat, 'caio').map((m) => m.id)).toEqual(['pub']);
+  });
+
+  it('o mestre não vê a privada entre dois jogadores', () => {
+    expect(chatVisibleTo(chat[1], 'gm')).toBe(false);
+    expect(visibleChat(chat, 'gm').map((m) => m.id)).toEqual(['pub', 'mestre-ana']);
+  });
+
+  it('nada escondido: devolve o mesmo array', () => {
+    const open = [msg('a', 'ana'), msg('b', 'ana', 'bia')];
+    expect(visibleChat(open, 'ana')).toBe(open);
   });
 });

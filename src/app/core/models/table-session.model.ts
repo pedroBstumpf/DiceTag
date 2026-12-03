@@ -749,6 +749,13 @@ export interface ChatMessage {
   roll?: RollResult;
   /** Rolagem de uma ficha (id da entrada ou `npc:<id do token>`): o Modo Streamer acha o token de quem rolou. */
   sheetId?: string;
+  /**
+   * Mensagem privada (mesa online): conta de quem recebe. Só ela e quem enviou a veem
+   * (`chatVisibleTo` em `state/player-view.ts`, reaplicada pelo servidor). Sem `to` = pública.
+   */
+  to?: string;
+  /** Nome de quem recebe a privada, carimbado pelo servidor ("Mestre" para o mestre). */
+  toName?: string;
 }
 
 /** Máximo de mensagens guardadas por mesa (as mais antigas saem). */

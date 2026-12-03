@@ -33,6 +33,7 @@ import {
 } from '../domain';
 import type { ValidPayload } from './command-schemas';
 import { canEditEntry } from './entry-access';
+import type { PresencePerson } from './presence';
 import { projectState } from './projection';
 import { playerGuildPatch, playerSheetChange, playerSheetPatch } from './sheet-rules';
 
@@ -66,6 +67,8 @@ export interface RuleContext {
   world: WorldView;
   /** Cena aberta como os jogadores a veem (calculada só se a regra precisar). */
   playerScene: () => PlayerScene | null;
+  /** Quem está na sala agora (destino das mensagens privadas). Sem ela, privada é recusada. */
+  people?: () => PresencePerson[];
 }
 
 export type RuleResult<P> = { ok: true; payload: P } | { ok: false; reason: string };
@@ -481,17 +484,23 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   updateChallenge: gmOnly(),
   removeChallenge: gmOnly(),
 
-  // Chat: autor, conta, papel e horário vêm do servidor (ninguém fala em nome de outro)
-  addChatMessage: (p, ctx) =>
-    allow({
+  // Chat: autor, conta, papel e horário vêm do servidor (ninguém fala em nome de outro).
+  // Privada: só para outra pessoa que está na sala agora; o nome dela também vem do servidor.
+  addChatMessage: (p, ctx) => {
+    const { to, toName: _toName, ...message } = p.message;
+    const target = to === undefined ? undefined : ctx.people?.().find((person) => person.userId === to);
+    if (to !== undefined && (!target || to === ctx.viewer.userId)) return deny('Essa pessoa não está na mesa agora.');
+    return allow({
       message: {
-        ...p.message,
+        ...message,
         at: ctx.now,
         userId: ctx.viewer.userId,
         role: ctx.viewer.role,
         author: isGm(ctx) ? 'Mestre' : ctx.userName,
+        ...(target && { to: target.userId, toName: target.role === 'gm' ? 'Mestre' : target.name }),
       },
-    }),
+    });
+  },
   clearChat: gmOnly(),
 
   // Lore e itens da mesa

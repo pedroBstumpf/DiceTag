@@ -11,6 +11,7 @@ import {
   levelOf,
   ownQuickbars,
   ownsCharacter,
+  visibleChat,
   visibleDoorsFor,
   visibleDropsFor,
   visibleNotesFor,
@@ -49,7 +50,9 @@ import type { PlayerScene } from './vision';
  * nome (o nome da faixa pode entregar o que vem por aí); o resto da aba Sons é do mestre.
  */
 export function projectState(state: TableState, viewer: Viewer, view: PlayerScene | null): TableState {
-  if (viewer.role === 'gm') return state;
+  // Mensagens privadas: só a quem enviou e a quem recebe (nem o mestre lê as dos outros)
+  const chat = visibleChat(state.chat ?? [], viewer.userId);
+  if (viewer.role === 'gm') return chat === (state.chat ?? []) ? state : { ...state, chat };
   const scene = view ? projectScene(view, viewer) : null;
   const onMap = new Set(scene?.tokens?.map((t) => t.entryId));
   // NPCs citados na hierarquia das guildas da conta: vão com nome e imagem (sem a ficha) para o card
@@ -63,6 +66,7 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
     sceneFolders: [],
     scenes: scene ? [scene] : [],
     entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
+    chat,
   };
   // Quickbars: só as da conta, sem as fichas que ela não recebe
   return { ...projected, quickbars: ownQuickbars(state, viewer.userId, projected) };

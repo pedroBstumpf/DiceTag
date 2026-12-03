@@ -310,7 +310,10 @@ const entryFields = {
 };
 export const entrySchema = z.strictObject({ id, kind: z.enum(['character', 'npc', 'guild', 'sound', 'automation']), ...entryFields });
 
-/** Mensagem do chat vinda do cliente: só texto (rolagens são feitas pelo servidor). */
+/**
+ * Mensagem do chat vinda do cliente: só texto (rolagens são feitas pelo servidor). `to` = privada
+ * para essa conta; `toName` é ignorado (o servidor carimba o nome de quem recebe).
+ */
 const chatMessage = z.strictObject({
   id,
   at: timestamp,
@@ -318,6 +321,8 @@ const chatMessage = z.strictObject({
   author: text(100),
   role: z.enum(['gm', 'player']),
   text: z.string().min(1).max(4000),
+  to: accountId.optional(),
+  toName: text(100).optional(),
 });
 
 const tableItemFields = { name: text(200), tags: z.array(tagSchema).max(50).optional(), description: text(20_000).optional(), blobId: id.optional() };

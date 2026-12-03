@@ -52,8 +52,10 @@ export {
 export { equippedTagLevels, quantityOf, type ItemSources } from '../../../src/app/features/game-table/utils/inventory';
 export { isTokenLocked, resolveToken, type ResolvedToken } from '../../../src/app/features/game-table/state/tokens';
 export {
+  chatVisibleTo,
   isPointVisible,
   sameVisionSources,
+  visibleChat,
   visibleDoorsFor,
   visibleDropsFor,
   visibleNotesFor,

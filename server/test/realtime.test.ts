@@ -297,6 +297,50 @@ describe('comandos em tempo real', () => {
   });
 });
 
+describe('mensagens privadas no chat', () => {
+  const say = (seq: number, id: string, text: string, to?: string) =>
+    JSON.stringify({ t: 'cmd', seq, type: 'addChatMessage', payload: { message: { id, at: 0, userId: 'x', author: 'x', role: 'player', text, ...(to && { to, toName: 'Inventado' }) } } });
+
+  it('só quem envia e quem recebe veem a privada; nem o mestre lê a dos outros', async () => {
+    const other = await register(server, 'q@exemplo.com', 'Bia');
+    const { code } = (await call(server, gm.cookie, 'POST', `/api/tables/${tableId}/invites`)).json();
+    await call(server, other.cookie, 'POST', '/api/invites/accept', { code });
+    const a = await openSocket(port, tableId, gm.cookie);
+    const b = await openSocket(port, tableId, player.cookie);
+    const c = await openSocket(port, tableId, other.cookie);
+    await Promise.all([a.next('welcome'), b.next('welcome'), c.next('welcome')]);
+
+    // Jogadora → Mestre: o mestre recebe; a outra jogadora não
+    b.ws.send(say(1, 'm-gm', 'Segredo para o mestre', gm.id));
+    expect((await b.next('ack')).payload.message).toMatchObject({ to: gm.id, toName: 'Mestre', author: 'Jogadora' });
+    expect((await a.next('cmd')).payload.message.text).toBe('Segredo para o mestre');
+
+    // Jogadora → Bia: Bia recebe no estado; o mestre não recebe o comando
+    b.ws.send(say(2, 'm-bia', 'Só entre nós', other.id));
+    expect((await b.next('ack')).payload.message).toMatchObject({ to: other.id, toName: 'Bia' });
+    const seen = await c.next('state');
+    expect(seen.state.chat.map((m: { id: string }) => m.id)).toEqual(['m-bia']);
+    b.ws.send(say(3, 'm-pub', 'Oi, todos'));
+    await b.next('ack');
+    expect((await a.next('cmd')).payload.message.id).toBe('m-pub');
+
+    // Ninguém de fora lê: nem nas mensagens recebidas, nem pedindo o estado de novo
+    a.ws.send(JSON.stringify({ t: 'sync' }));
+    expect((await a.next('state')).state.chat.map((m: { id: string }) => m.id)).toEqual(['m-gm', 'm-pub']);
+    expect(JSON.stringify(c.inbox)).not.toContain('Segredo para o mestre');
+    expect(JSON.stringify(a.inbox)).not.toContain('Só entre nós');
+
+    // Para quem não está na sala (ou para si mesma): recusada
+    b.ws.send(say(4, 'm-x', 'Alô?', 'conta-de-fora'));
+    expect((await b.next('nack')).reason).toMatch(/não está na mesa/);
+    b.ws.send(say(5, 'm-y', 'Eu?', player.id));
+    await b.next('nack');
+    a.ws.close();
+    b.ws.close();
+    c.ws.close();
+  });
+});
+
 describe('LGPD: exportar e excluir a conta', () => {
   const character = (id: string, name: string, ownerUserId: string) => ({ id, kind: 'character', name, createdAt: 1, ownerUserId });
   const cmd = (seq: number, type: string, payload: unknown) => JSON.stringify({ t: 'cmd', seq, type, payload });
