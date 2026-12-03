@@ -222,8 +222,15 @@ Mensagens JSON com o campo `t`; o protocolo completo está em `src/realtime/prot
 - Servidor responde `welcome` (estado inicial), `ack`/`nack` (aceito/recusado), `cmd` (para o mestre),
   `state` (para jogadores: o estado já filtrado, só quando muda para eles), `event` (ping, efeito e o aviso passageiro
   "digitando" do chat ou de uma ficha, este só a quem pode abrir a ficha), `world` (o mundo mudou),
-  `presence` (quem está na sala: conta, nome e papel, a todos, quando alguém entra ou sai), `voices` (quem está com o
-  microfone ligado) e `error`.
+  `presence` (quem está na sala: conta, nome, papel e ping em ms, a todos, quando alguém entra ou sai e quando o ping
+  muda), `voices` (quem está com o microfone ligado) e `error`.
+- **Ping:** o servidor manda um ping do WebSocket com o horário a cada 5 s (e ao entrar); o pong que o devolve dá o
+  ping da conexão, arredondado em 10 ms na `presence` (a lista só é reenviada quando muda).
+- **Mensagem privada:** `addChatMessage` com `message.to` = a conta de quem recebe, que precisa estar na sala; o
+  servidor carimba `toName`. Só quem enviou e quem recebe a veem (nem o mestre, se não for parte dela; nem a visão do
+  streamer): a projeção a esconde e o comando cru não vai ao mestre de fora.
+- **Expulsar da sessão:** o mestre manda `kick` ({ userId }); as conexões do jogador fecham com **4410** e ele não
+  entra de novo enquanto a sala estiver aberta (até todos saírem). Continua membro da mesa.
 - **Voz:** o cliente manda `mic` ({ on }) e quadros **binários** `[1][seq u16][opus]` (formato em
   `src/app/features/game-table/utils/voice-frame.ts`); a sala os repassa às outras contas da sala como
   `[1][voiceId u16][seq u16][opus]`, sem ler nem gravar. Outro binário conta como mensagem inválida; a voz tem balde de
