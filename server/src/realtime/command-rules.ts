@@ -1,6 +1,8 @@
 import {
-  canEdit,
+  addedRefs,
   canEditTableItem,
+  canPinToQuickbar,
+  canSeeLoreItem,
   canRemoveFixedFx,
   clampLevelIn,
   defaultToken,
@@ -9,14 +11,12 @@ import {
   hasSheet,
   inventoryHolder,
   isDown,
-  isGuildMember,
   isTokenLocked,
   normalizeGuild,
   levelOf,
   MAX_SKILLS,
   movePathBlocked,
   normalizeSheet,
-  ownsCharacter,
   quantityOf,
   sheetAccess,
   tokenSheetPlacement,
@@ -24,6 +24,7 @@ import {
   visibleTokensFor,
   wallsBlockMovement,
   wallsToSegments,
+  type Quickbar,
   type Scene,
   type TableCommandType,
   type TableEntry,
@@ -31,7 +32,12 @@ import {
   type Viewer,
 } from '../domain';
 import type { ValidPayload } from './command-schemas';
+import { canEditEntry } from './entry-access';
+import { projectState } from './projection';
 import { playerGuildPatch, playerSheetChange, playerSheetPatch } from './sheet-rules';
+
+// Quem edita cada ficha mora em `entry-access.ts` (a projeção também usa); reexportado para os testes
+export { canEditEntry };
 import type { PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -99,30 +105,6 @@ const entryOf = (state: TableState, entryId: string | undefined): TableEntry | u
 
 /** O jogador só mexe na cena aberta (é a única que ele recebe). */
 const inActiveScene = (ctx: RuleContext, sceneId: string) => isGm(ctx) || ctx.state.activeSceneId === sceneId;
-
-/**
- * A conta pode editar esta ficha/arquivo? Mestre: tudo. Jogador: o próprio personagem (ou um
- * sem dono), o NPC que o mestre deixou ele controlar e as ações dessas fichas. Mais restrito que
- * o `canEdit` local, onde personagens ficam livres para qualquer jogador (só havia uma pessoa).
- */
-export function canEditEntry(state: TableState, entry: TableEntry | undefined, viewer: Viewer, depth = 0): boolean {
-  if (!entry) return false;
-  if (viewer.role === 'gm') return true;
-  switch (entry.kind) {
-    case 'character':
-      return ownsCharacter(entry, viewer);
-    case 'npc':
-      return canEdit(entry, viewer);
-    case 'guild':
-      // Guilda: os membros que o mestre escolheu
-      return isGuildMember(entry, viewer);
-    case 'automation':
-      // Ação de jogador: a ficha dona precisa ser dele (ação sem dono = do mestre)
-      return depth < 2 && canEditEntry(state, entryOf(state, entry.ownerEntryId), viewer, depth + 1);
-    default:
-      return false;
-  }
-}
 
 /** Token que a conta pode mover/alterar (pela ficha de origem). */
 function canEditPlacement(state: TableState, placementId: string, viewer: Viewer): boolean {
@@ -537,4 +519,20 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   },
   updateSkill: gmOnly(),
   removeSkill: gmOnly(),
+
+  // Quickbars: cada conta grava só as dela (carimbada aqui); o jogador só põe o que recebe
+  setQuickbar: (p, ctx) => {
+    const payload = { ...p, userId: ctx.viewer.userId };
+    if (isGm(ctx)) return allow(payload);
+    // O esquema já conferiu as formas dos efeitos (FX_KINDS)
+    const added = addedRefs(ctx.state.quickbars?.[ctx.viewer.userId]?.[p.bar], p.slots as Quickbar);
+    if (!added.length) return allow(payload);
+    const visible = projectState(ctx.state, ctx.viewer, ctx.playerScene());
+    const revealed = new Set(ctx.state.lore?.revealed ?? []);
+    const loreVisible = (itemId: string) => {
+      const item = ctx.world.item(itemId);
+      return !!item && item.type !== 'folder' && canSeeLoreItem(revealed, (id) => ctx.world.parentOf(id), itemId, false, ctx.viewer);
+    };
+    return added.every((ref) => canPinToQuickbar(ref, visible, ctx.viewer, loreVisible)) ? allow(payload) : deny(NOT_ALLOWED);
+  },
 };

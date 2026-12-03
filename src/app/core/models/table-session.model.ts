@@ -147,6 +147,31 @@ export type ItemDragData =
   | { source: 'world' | 'table'; itemId: string }
   | { source: 'inventory'; sheetId: string; inventoryId: string };
 
+// --- Quickbars (barra de baixo, montada à mão por cada conta) ------------------------
+
+/** Tipo de dado arrastado até um espaço da Quickbar (JSON de `QuickbarRef`). Só a barra o aceita. */
+export const QUICKBAR_DRAG_TYPE = 'application/x-dicetag-quickbar';
+/** Barras por conta. */
+export const QUICKBAR_COUNT = 5;
+/** Espaços por barra (teclas 1–9 e 0). */
+export const QUICKBAR_SLOTS = 10;
+
+/**
+ * O que um espaço da Quickbar guarda: uma referência (o objeto continua no lugar dele).
+ * - `entry`: arquivo da mesa (automação, personagem, NPC, guilda, som);
+ * - `lore`: item do mundo da mesa (explorador da aba Lore), de qualquer tipo menos pasta;
+ * - `tableItem`: item criado na mesa (`TableState.items`);
+ * - `fx`: efeito especial (forma + cor).
+ */
+export type QuickbarRef =
+  | { kind: 'entry'; id: string }
+  | { kind: 'lore'; id: string }
+  | { kind: 'tableItem'; id: string }
+  | { kind: 'fx'; fx: FxStyle };
+
+/** Uma barra: `QUICKBAR_SLOTS` espaços (null = vazio). */
+export type Quickbar = (QuickbarRef | null)[];
+
 /** Camada do mapa acima do térreo. Sem imagem = "ar": mostra a camada de baixo (tokens voando). */
 export interface MapLevel {
   id: string;
@@ -828,6 +853,8 @@ export interface TableState {
   streamer?: StreamerSettings;
   /** Lista de Habilidades da mesa (só o mestre edita; os Aspectos as recebem). Padrão: []. */
   skills?: Skill[];
+  /** Quickbars de cada conta (id da conta → barras). Padrão: {}. O jogador recebe só as dele. */
+  quickbars?: Record<string, Quickbar[]>;
 }
 
 // --- Modo Streamer -------------------------------------------------------------

@@ -21,6 +21,7 @@ import {
   setActiveScene,
   updateScene,
 } from './scenes';
+import { setQuickbar } from './quickbar';
 import { patchSheet } from './sheets';
 import { addSkill, removeSkill, updateSkill } from './skills';
 import { setStreamer } from './streamer';
@@ -134,6 +135,8 @@ export const TABLE_COMMANDS = {
   addSkill,
   updateSkill,
   removeSkill,
+  // Quickbars de cada conta (a barra inteira; o servidor carimba a conta)
+  setQuickbar,
 } as const;
 
 /** Nome de um comando da mesa. */

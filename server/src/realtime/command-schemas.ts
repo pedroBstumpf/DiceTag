@@ -9,6 +9,8 @@ import {
   GUILD_RESEARCH_COUNT,
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
+  QUICKBAR_COUNT,
+  QUICKBAR_SLOTS,
   SHEET_MAX_LEVEL,
   SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
@@ -287,6 +289,14 @@ export const rollConfig = z.strictObject({
 });
 const fxStyle = z.strictObject({ kind: fxKindSchema, color });
 
+/** Espaço da Quickbar: referência a um objeto da mesa (ou um efeito). */
+const quickbarRef = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('entry'), id }),
+  z.strictObject({ kind: z.literal('lore'), id }),
+  z.strictObject({ kind: z.literal('tableItem'), id }),
+  z.strictObject({ kind: z.literal('fx'), fx: fxStyle }),
+]);
+
 const entryFields = {
   name: text(100),
   createdAt: timestamp,
@@ -458,6 +468,12 @@ export const COMMAND_SCHEMAS = {
   addSkill: z.strictObject({ skill }),
   updateSkill: z.strictObject({ skillId: id, patch: z.strictObject(skillFields).partial() }),
   removeSkill: z.strictObject({ skillId: id }),
+  // Quickbar da conta: a barra inteira (a conta é carimbada pelo servidor)
+  setQuickbar: z.strictObject({
+    userId: accountId,
+    bar: z.int().min(0).max(QUICKBAR_COUNT - 1),
+    slots: z.array(quickbarRef.nullable()).max(QUICKBAR_SLOTS),
+  }),
 } satisfies Record<TableCommandType, z.ZodType>;
 
 /** Payload do comando `K` já validado. */

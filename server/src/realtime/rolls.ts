@@ -29,7 +29,7 @@ import {
   type Viewer,
   type WorldItem,
 } from '../domain';
-import { canEditEntry } from './command-rules';
+import { canEditEntry } from './entry-access';
 import { emptyWorld, type WorldView } from './world';
 
 /**

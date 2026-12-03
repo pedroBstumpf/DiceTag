@@ -37,6 +37,7 @@ export { worldItemRefs } from '../../../src/app/features/game-table/state/lore';
 export { applyFieldPatch, applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
 export { type GuildPatch } from '../../../src/app/features/game-table/state/guilds';
 export { skillSlotsChangeAllowed } from '../../../src/app/features/game-table/state/skills';
+export { addedRefs, canPinToQuickbar, ownQuickbars } from '../../../src/app/features/game-table/state/quickbar';
 export { MAX_SKILLS, SKILL_NAME_MAX, SKILL_TEXT_MAX, type Skill } from '../../../src/app/core/models/skill.model';
 export {
   GUILD_RANK_MAX_MEMBERS,
@@ -92,6 +93,8 @@ export {
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
   NPC_TOKEN_SHEET,
+  QUICKBAR_COUNT,
+  QUICKBAR_SLOTS,
   SHEET_MAX_LEVEL,
   SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
@@ -108,6 +111,8 @@ export {
   type CharacterSheet,
   type CharacterStudy,
   type InventoryEntry,
+  type Quickbar,
+  type QuickbarRef,
   type ChatMessage,
   type DoorWall,
   type ExploredData,
