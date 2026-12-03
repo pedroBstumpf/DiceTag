@@ -38,7 +38,11 @@ export type RoomMessage =
   | { t: 'cmd'; version: number; type: TableCommandType; payload: unknown; by: string }
   | { t: 'state'; version: number; state: TableState; vision: Point[][] | null }
   | { t: 'event'; event: RoomEvent; by: string }
-  | { t: 'world' }
+  /**
+   * O Worldbuild mudou. Jogador: sem `items` (busca a Lore de novo). Mestre: os itens que mudaram e
+   * a versão nova de cada um (null = excluído); ele busca só os desatualizados.
+   */
+  | { t: 'world'; items?: { id: string; version: number | null }[] }
   | { t: 'presence'; people: RoomIdentity[] }
   | { t: 'voices'; speakers: VoiceSpeaker[] }
   | { t: 'error'; code: string; message: string };

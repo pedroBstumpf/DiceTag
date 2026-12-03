@@ -198,6 +198,16 @@ atualize aqui quando a regra mudar.
   se a conexão falhar). O jogador lê `/tables/:id/lore` (`projectLore`: pastas reveladas + o mínimo do que a mesa mostra a
   ele, fora da árvore: NPCs à vista, Raças e o cartão dos itens que aparecem para ele) e busca de novo com a mensagem
   `world` ou quando `loreNeeds` muda. Quem controla um NPC do bestiário grava por `PATCH /tables/:id/npcs/:itemId`.
+- **Versão dos itens do mundo** (issue #73): cada item tem versão no banco (`world_items.version`, sobe a cada gravação).
+  O dono grava com `?version=<lida>` (0 = item novo); se o item mudou em outro lugar (outra aba, o jogador que controla
+  o NPC, o gasto de Mana numa rolagem), o servidor responde 409 com o item e a versão atuais, e o `WorldbuildService`
+  junta as edições (`utils/merge-item.ts`: campo a campo, entrando nos objetos; listas e textos são um valor só; o mesmo
+  campo mudado dos dois lados fica com o local) e grava de novo. Item excluído em outro lugar: vale a exclusão.
+- **Aviso `world`:** o mestre recebe `items: [{ id, version }]` (null = excluído), agrupado em 150 ms, de toda mudança no
+  mundo da mesa, e busca só os desatualizados (`syncRemote`, `GET /worlds/:id/items/:itemId`). O jogador recebe o aviso
+  sem ids, só quando a mudança pode alterar o que ele vê (`realtime/world-change.ts`, `playersAffected`: Raças, NPCs
+  usados na mesa, itens citados nos inventários e no chão, e itens que entram, saem ou mudam numa pasta revelada). A sala
+  só recalcula a visão quando muda um NPC usado na mesa.
   Minhas mesas → menu da mesa: "Preparar o mundo da mesa" (`/worldbuild?servidor=<id>`) e "Enviar … deste navegador"
   (`WorldImportService`; o mundo local não muda).
 - **Pings e efeitos** (`TableRoom.sendEvent`, mensagem `event`): repassados sem gravar; o efeito leva a semente, então

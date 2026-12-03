@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../../context';
-import { MAX_WORLDS } from '../../domain';
+import { MAX_WORLDS, type WorldItem } from '../../domain';
 import { HttpError, badRequest, conflict, notFound, parse } from '../../lib/errors';
 import { idSchema, newId } from '../../lib/ids';
 import { unsafeJsonReason } from '../../lib/safe-json';
@@ -18,6 +18,8 @@ const nameBody = z.strictObject({ name: text(1, 60) });
 const worldParams = z.object({ id: idSchema });
 const itemParams = z.object({ id: idSchema, itemId: idSchema });
 const deleteBody = z.strictObject({ ids: z.array(idSchema).min(1).max(1000) });
+/** Versão lida por quem grava (0 = item novo). Vem na URL: o corpo é o próprio item. */
+const itemQuery = z.strictObject({ version: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional() });
 
 /**
  * Campos comuns de todo item do Worldbuild (`WorldItem` do front-end). Os demais campos variam
@@ -81,15 +83,30 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
 
   // --- Itens do Worldbuild ------------------------------------------------------
 
+  /** Itens do mundo e a versão de cada um (quem grava informa a versão que leu). */
   app.get('/worlds/:id/items', async (req) => {
     const world = ownWorld(req);
-    return { items: ctx.worlds.listItems(world.id, world.ownerId) };
+    return { items: ctx.worlds.listItems(world.id, world.ownerId), versions: ctx.worlds.itemVersions(world.id, world.ownerId) };
   });
 
-  /** Cria ou substitui um item (o id da URL precisa ser o do corpo). */
-  app.put('/worlds/:id/items/:itemId', { bodyLimit: MAX_ITEM_BYTES + 1024 }, async (req) => {
+  /** Um item e a versão dele (o mestre busca só o que mudou desde que leu). */
+  app.get('/worlds/:id/items/:itemId', async (req) => {
     const world = ownWorld(req);
     const { itemId } = parse(itemParams, req.params);
+    const found = ctx.worlds.findItemVersioned(world.id, itemId);
+    if (!found) throw notFound('Item não encontrado.');
+    return found;
+  });
+
+  /**
+   * Cria ou substitui um item (o id da URL precisa ser o do corpo). `?version=` é a versão lida por
+   * quem grava (0 = item novo): se o item mudou desde então, responde 409 com o item e a versão
+   * atuais, sem gravar (quem grava junta as mudanças e tenta de novo). Sem `version`, grava direto.
+   */
+  app.put('/worlds/:id/items/:itemId', { bodyLimit: MAX_ITEM_BYTES + 1024 }, async (req, reply) => {
+    const world = ownWorld(req);
+    const { itemId } = parse(itemParams, req.params);
+    const { version: expected } = parse(itemQuery, req.query);
     const item = parse(itemBody, req.body);
     if (item.id !== itemId) throw badRequest('O id do item não confere.');
     const unsafe = unsafeJsonReason(item);
@@ -99,16 +116,21 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     if (!ctx.worlds.hasItem(world.id, itemId) && ctx.worlds.countItems(world.id) >= MAX_WORLD_ITEMS) {
       throw conflict(`Limite de ${MAX_WORLD_ITEMS} itens por mundo atingido.`);
     }
-    ctx.worlds.upsertItem(world.id, world.ownerId, itemId, json, Date.now());
-    hub.worldChanged(world.id);
-    return { item };
+    const before = ctx.worlds.findItem(world.id, itemId) as WorldItem | null;
+    const saved = ctx.worlds.saveItem(world.id, world.ownerId, itemId, json, Date.now(), expected);
+    if (!saved) throw notFound('Mundo não encontrado.');
+    if (!saved.ok) {
+      const current = saved.current ?? { item: null, version: 0 };
+      return reply.code(409).send({ error: 'Este item mudou em outro lugar.', ...current });
+    }
+    hub.worldChanged(world.id, [{ id: itemId, version: saved.version, before, after: item as WorldItem }]);
+    return { item, version: saved.version };
   });
 
   app.delete('/worlds/:id/items/:itemId', async (req, reply) => {
     const world = ownWorld(req);
     const { itemId } = parse(itemParams, req.params);
-    ctx.worlds.deleteItems(world.id, world.ownerId, [itemId]);
-    hub.worldChanged(world.id);
+    removeItems(world, [itemId]);
     return reply.code(204).send();
   });
 
@@ -116,8 +138,15 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
   app.post('/worlds/:id/items/delete', async (req) => {
     const world = ownWorld(req);
     const { ids } = parse(deleteBody, req.body);
-    const deleted = ctx.worlds.deleteItems(world.id, world.ownerId, ids);
-    hub.worldChanged(world.id);
-    return { deleted };
+    return { deleted: removeItems(world, ids) };
   });
+
+  /** Exclui itens do mundo e avisa as salas (com o item de antes, para saber quem o via). */
+  function removeItems(world: WorldRecord, ids: readonly string[]): number {
+    const before = ids.map((id) => ({ id, item: ctx.worlds.findItem(world.id, id) as WorldItem | null }));
+    const deleted = ctx.worlds.deleteItems(world.id, world.ownerId, ids);
+    const changes = before.filter((b) => b.item).map((b) => ({ id: b.id, version: null, before: b.item, after: null }));
+    hub.worldChanged(world.id, changes);
+    return deleted;
+  }
 }

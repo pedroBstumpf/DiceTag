@@ -10,6 +10,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { WorldsService } from '../../../core/services/worlds.service';
 import { newId } from '../../../core/utils/id';
 import { OpenWindow } from '../../../shared/services/window-manager.service';
+import { mergeItem } from '../utils/merge-item';
 import { columnLayout } from '../utils/timeline-layout';
 
 /** Ordem da árvore: pastas primeiro, depois nome (pt-BR, numérico). */
@@ -34,6 +35,8 @@ const ONLINE_SAVE_MS = 1000;
 const ONLINE_RETRY_MS = 5000;
 /** Acima disto, o navegador recusa gravações com `keepalive` (página fechando). */
 const KEEPALIVE_MAX_BYTES = 60_000;
+/** Conflitos seguidos do mesmo item antes de desistir (alguém gravando sem parar ao mesmo tempo). */
+const MAX_CONFLICTS = 3;
 
 /**
  * Fonte única de dados do Worldbuild aberto. Duas origens, com a mesma interface para as telas:
@@ -72,6 +75,15 @@ export class WorldbuildService {
   /** Número do último carregamento: resposta atrasada de um anterior é descartada. */
   private loadSeq = 0;
   private refreshTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Dono no mundo do servidor: a versão de cada item que esta tela leu e o item como estava nela.
+   * A gravação informa a versão; se o item mudou em outro lugar (409), as duas edições se juntam
+   * (`mergeItem`) a partir do item lido. Vazios com servidor antigo, que não informa versões.
+   */
+  private readonly versions = new Map<string, number>();
+  private readonly bases = new Map<string, WorldItem>();
+  /** O servidor informa versões (a gravação manda a versão lida). */
+  private serverVersions = false;
 
   /** Nome exibido no cabeçalho do explorador: o do mundo aberto. */
   readonly title = computed(() => (this.online() ? this.onlineName() : (this.worlds.active()?.name ?? 'Worldbuild')));
@@ -121,6 +133,7 @@ export class WorldbuildService {
         this.loaded.set(false);
         this._items.set([]);
         this.desk.set([]);
+        this.forgetVersions();
         this.files = online ? new ServerFileStore(this.api, { worldId: online.worldId }) : this.localFiles;
         if (online) {
           this.storageKey = null;
@@ -178,12 +191,24 @@ export class WorldbuildService {
     this.refreshTimer = setTimeout(() => void this.loadOnline(world), 200);
   }
 
+  /**
+   * Dono na mesa online: a sala avisou que estes itens mudaram (outra aba, o jogador que controla
+   * um NPC, o gasto de Mana numa rolagem). Busca só os que esta tela tem numa versão anterior, na
+   * fila das gravações (depois do que já está sendo enviado daqui).
+   */
+  syncRemote(changes: readonly { id: string; version: number | null }[]): void {
+    const world = this.online();
+    if (!world?.canEdit || !this.serverVersions) return;
+    const stale = changes.filter((c) => this.isStale(c));
+    if (stale.length) this.writes = this.writes.then(() => this.pullItems(world, stale));
+  }
+
   /** Lê os itens do servidor: o dono, o mundo inteiro; os demais, a Lore projetada da mesa. */
   private async loadOnline(world: OnlineWorld): Promise<void> {
     const seq = ++this.loadSeq;
     try {
       const path = world.canEdit ? `/worlds/${encodeURIComponent(world.worldId)}/items` : `/tables/${encodeURIComponent(world.tableId ?? '')}/lore`;
-      const { items } = await this.api.get<{ items: WorldItem[] }>(path);
+      const { items, versions } = await this.api.get<{ items: WorldItem[]; versions?: Record<string, number> }>(path);
       const name = world.canEdit ? (await this.api.get<{ worlds: { id: string; name: string }[] }>('/worlds')).worlds.find((w) => w.id === world.worldId)?.name : 'Lore';
       const deskKey = this.deskKey;
       const desk = deskKey ? ((await this.storage.get<OpenWindow[]>(deskKey)) ?? []) : [];
@@ -195,6 +220,10 @@ export class WorldbuildService {
       const migrated = items.map(migrateItem);
       const fresh = migrated.map((i) => pending.get(i.id) ?? i);
       this._items.set(fresh.filter((i) => !this.deleted.has(i.id)));
+      if (world.canEdit && versions) {
+        this.serverVersions = true;
+        for (const item of migrated) this.remember(item, versions[item.id] ?? 0);
+      }
       // Dono: NPCs convertidos para o padrão 12 das barras de status são gravados de volta
       if (world.canEdit) {
         const rebased = migrated.filter((item, i) => item.type === 'npc' && item !== items[i] && !pending.has(item.id));
@@ -226,10 +255,16 @@ export class WorldbuildService {
     });
   }
 
-  private async sendItem(world: OnlineWorld, item: WorldItem): Promise<void> {
+  private async sendItem(world: OnlineWorld, item: WorldItem, conflicts = 0): Promise<void> {
     try {
-      await this.saveOnline(world, item);
+      const saved = await this.saveOnline(world, item);
+      const version = (saved as { version?: unknown } | undefined)?.version;
+      if (world.canEdit && typeof version === 'number' && this.online() === world) this.remember(item, version);
     } catch (error) {
+      // O item mudou em outro lugar desde que esta tela o leu: junta as duas edições e grava de novo
+      if (world.canEdit && error instanceof ServerError && error.status === 409 && conflicts < MAX_CONFLICTS && this.online() === world) {
+        return this.resolveConflict(world, item, error.data, conflicts + 1);
+      }
       this.notice.set({ text: `"${item.name}" não foi salvo: ${messageOf(error)}` });
       if (isTemporary(error) && this.online() === world) {
         this.dirty.add(item.id);
@@ -239,11 +274,91 @@ export class WorldbuildService {
     }
   }
 
+  /**
+   * Grava de novo depois de um conflito (409): `data` traz o item e a versão atuais do servidor.
+   * Excluído em outro lugar: vale a exclusão. Senão, as edições desta tela (desde o item lido)
+   * entram por cima do item atual (`mergeItem`), e o resultado é gravado com a versão nova.
+   */
+  private async resolveConflict(world: OnlineWorld, sent: WorldItem, data: unknown, conflicts: number): Promise<void> {
+    const current = data as { item?: WorldItem | null; version?: number } | undefined;
+    if (typeof current?.version !== 'number') return;
+    if (!current.item) {
+      this.dropLocal(sent.id);
+      this.notice.set({ text: `"${sent.name}" foi excluído em outro lugar.` });
+      return;
+    }
+    const remote = migrateItem(current.item);
+    const local = this.byId().get(sent.id) ?? sent;
+    const merged = mergeItem(this.bases.get(sent.id) ?? remote, local, remote);
+    this.remember(remote, current.version);
+    this._items.update((list) => list.map((i) => (i.id === merged.id ? merged : i)));
+    this.dirty.delete(merged.id);
+    await this.sendItem(world, merged, conflicts);
+  }
+
+  /** Busca os itens avisados pela sala e junta com o que esta tela ainda não enviou. */
+  private async pullItems(world: OnlineWorld, changes: readonly { id: string; version: number | null }[]): Promise<void> {
+    for (const change of changes) {
+      // Gravações desta tela que estavam na fila podem já ter alcançado a versão avisada
+      if (this.online() !== world || !this.isStale(change)) continue;
+      if (change.version === null) {
+        if (!this.dirty.has(change.id)) this.dropLocal(change.id);
+        continue;
+      }
+      try {
+        const path = `/worlds/${encodeURIComponent(world.worldId)}/items/${encodeURIComponent(change.id)}`;
+        const found = await this.api.get<{ item: WorldItem; version: number }>(path);
+        if (this.online() === world) this.applyRemote(found.item, found.version);
+      } catch (error) {
+        // Sumiu enquanto isso (o aviso da exclusão também chega); outras falhas: a próxima gravação resolve
+        if (error instanceof ServerError && error.status === 404 && !this.dirty.has(change.id)) this.dropLocal(change.id);
+      }
+    }
+  }
+
+  /** Item do servidor numa versão nova: entra na tela, por cima do que esta tela não mudou. */
+  private applyRemote(raw: WorldItem, version: number): void {
+    if (this.deleted.has(raw.id)) return;
+    const remote = migrateItem(raw);
+    const local = this.byId().get(remote.id);
+    const base = this.bases.get(remote.id);
+    const next = local && base && this.dirty.has(remote.id) ? mergeItem(base, local, remote) : remote;
+    this.remember(remote, version);
+    this._items.update((list) => (local ? list.map((i) => (i.id === next.id ? next : i)) : [...list, next]));
+  }
+
+  /** O aviso traz algo que esta tela ainda não tem: versão maior, ou a exclusão de um item que ela mostra. */
+  private isStale(change: { id: string; version: number | null }): boolean {
+    return change.version === null ? this.byId().has(change.id) : change.version > (this.versions.get(change.id) ?? 0);
+  }
+
+  /** Guarda a versão do servidor e o item como estava nela (base da próxima junção). */
+  private remember(item: WorldItem, version: number): void {
+    this.versions.set(item.id, version);
+    this.bases.set(item.id, item);
+  }
+
+  /** Tira um item da tela sem gravar nada (ele já não existe no servidor). */
+  private dropLocal(id: string): void {
+    this.dirty.delete(id);
+    this.versions.delete(id);
+    this.bases.delete(id);
+    this._items.update((list) => list.filter((i) => i.id !== id));
+  }
+
+  private forgetVersions(): void {
+    this.versions.clear();
+    this.bases.clear();
+    this.serverVersions = false;
+  }
+
   /** Dono: o item inteiro. Quem controla o NPC: só o que o servidor aceita dele (ficha, barras, ações). */
   private saveOnline(world: OnlineWorld, item: WorldItem, closing = false): Promise<unknown> {
     if (world.canEdit) {
       const keepalive = closing && JSON.stringify(item).length < KEEPALIVE_MAX_BYTES;
-      return this.api.put(`/worlds/${encodeURIComponent(world.worldId)}/items/${encodeURIComponent(item.id)}`, item, keepalive);
+      // A versão lida (0 = item novo): o servidor recusa se o item mudou desde então
+      const version = this.serverVersions ? `?version=${this.versions.get(item.id) ?? 0}` : '';
+      return this.api.put(`/worlds/${encodeURIComponent(world.worldId)}/items/${encodeURIComponent(item.id)}${version}`, item, keepalive);
     }
     if (item.type !== 'npc' || !world.tableId) return Promise.resolve();
     const body = { sheet: item.sheet, bars: item.token?.bars, tags: item.token?.tags, abilities: item.abilities };

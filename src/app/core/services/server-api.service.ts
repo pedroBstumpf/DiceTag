@@ -5,6 +5,8 @@ export class ServerError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Corpo da resposta de erro (ex.: o 409 de um item do mundo traz o item atual). */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -81,7 +83,7 @@ export class ServerApiService {
     const data = await res.json().catch(() => null);
     // Sem JSON: o proxy respondeu no lugar do servidor (ele está desligado)
     if (data === null) throw new ServerError(res.status, SERVER_OFFLINE);
-    if (!res.ok) throw new ServerError(res.status, errorMessage(data));
+    if (!res.ok) throw new ServerError(res.status, errorMessage(data), data);
     return data as T;
   }
 }

@@ -323,7 +323,8 @@ export async function tableRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     const json = JSON.stringify(change.payload);
     if (json.length > MAX_NPC_BYTES) throw new HttpError(413, 'NPC grande demais.');
     ctx.worlds.upsertItem(table.worldId, table.ownerId, itemId, json, Date.now());
-    hub.worldChanged(table.worldId);
+    const version = ctx.worlds.findItemVersioned(table.worldId, itemId)?.version ?? null;
+    hub.worldChanged(table.worldId, [{ id: itemId, version, before: npc, after: change.payload as WorldItem }]);
     return { item: change.payload };
   });
 }

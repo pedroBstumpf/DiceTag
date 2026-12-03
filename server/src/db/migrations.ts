@@ -125,4 +125,9 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE users ADD COLUMN login_name TEXT;
   CREATE UNIQUE INDEX users_login_name ON users(login_name) WHERE login_name IS NOT NULL;
   `,
+  // 5 — versão de cada item do Worldbuild (sobe a cada gravação): quem grava informa a versão que leu
+  // e o servidor recusa (409) se o item mudou nesse meio-tempo, em vez de apagar a outra mudança
+  `
+  ALTER TABLE world_items ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
