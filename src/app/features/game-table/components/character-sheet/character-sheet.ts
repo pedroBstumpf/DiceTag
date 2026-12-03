@@ -22,6 +22,7 @@ import {
   SHEET_AGES,
   SHEET_MAX_LEVEL,
   SHEET_SIZES,
+  SHEET_STORY_POINTS,
   SheetScaleOption,
   TableEntry,
   ThemeTag,
@@ -349,6 +350,18 @@ export class CharacterSheetView {
     const value = Number(raw);
     const options = this.scaleFields.find((f) => f.id === field)?.options ?? [];
     this.update({ [field]: options.some((o) => o.value === value) ? value : undefined });
+  }
+
+  // --- Pontos de Estória (só personagem; losangos preenchidos ou não) -----
+
+  /** Losangos de 1 a SHEET_STORY_POINTS. */
+  readonly storyPointSlots = Array.from({ length: SHEET_STORY_POINTS }, (_, i) => i + 1);
+  /** Quantos losangos estão preenchidos (fichas antigas: nenhum). */
+  readonly storyPoints = computed(() => this.sheet()?.storyPoints ?? 0);
+
+  /** Clique no losango n: vazio preenche até ele; preenchido esvazia a partir dele (grava o valor final). */
+  pickStoryPoint(n: number): void {
+    this.update({ storyPoints: n <= this.storyPoints() ? n - 1 : n });
   }
 
   // --- Eiros (moeda do personagem) -----------------------------------------

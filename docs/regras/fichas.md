@@ -5,7 +5,7 @@ atualize aqui quando a regra mudar.
 
 ## Ficha de personagem (`CharacterSheetView`, `TableEntry.sheet`)
 - Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, size?, age?, labels,
-  relations, themes, inventory, notes, eiros }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
+  relations, themes, inventory, notes, eiros, storyPoints? }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
   gravados por `updateSheet(entryId, patch)`, que manda só os campos alterados (comando `patchSheet`, `state/sheets.ts`;
   quem aplica junta com a ficha atual). NPC-referência grava no bestiário; token de NPC antigo, ainda sem cópia própria,
   recebe a primeira cópia inteira (`updatePlacement`). No servidor, o patch do jogador é juntado à ficha gravada e passa
@@ -21,6 +21,10 @@ atualize aqui quando a regra mudar.
     opção (`CharacterSheet.size`/`age`, 1 a 6; ausente = nenhum; o servidor só aceita inteiros de 1 a 6). Tamanho
     (`SHEET_SIZES`): Ínfimo 1 · Pequeno 2 · Médio 3 · Grande 4 · Gigante 5 · Colossal 6. Idade (`SHEET_AGES`): Criança 1 ·
     Jovem 2 · Adulto 3 · Velho 4 · Ancião 5 · Ancestral 6. Ainda não mudam regras (só ficam na ficha).
+    **Pontos de Estória** (só personagem, abaixo da imagem): dois losangos grandes, preenchidos ou não
+    (`CharacterSheet.storyPoints`, 0 a `SHEET_STORY_POINTS` = 2; ausente = 0; o servidor só aceita inteiros nesse
+    intervalo). Clicar num losango vazio preenche até ele; num preenchido, esvazia a partir dele (o patch leva o valor
+    final). Ainda não mudam regras (só ficam na ficha).
   - **Status:** três barras fixas **Corpo** (vermelha), **Mente** (verde), **Espírito** (azul) + **etiquetas** do personagem.
     Barras e etiquetas ficam no **token da ficha** (`TableEntry.token.bars/tags`), então aparecem no mapa.
     `withStatusBars` garante as três barras (ids `status-*`, rótulo e cor fixos) em personagens novos (`defaultToken`),

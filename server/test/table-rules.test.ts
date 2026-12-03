@@ -695,6 +695,14 @@ describe('ficha: regras do servidor para o jogador', () => {
       expect(patch({ age: 2.5 }).ok).toBe(false);
     });
 
+    it('pontos de estória: inteiro de 0 a 2', () => {
+      expect(patch({ storyPoints: 2 }).payload.patch).toEqual({ storyPoints: 2 });
+      expect(patch({ storyPoints: 0 }).payload.patch).toEqual({ storyPoints: 0 });
+      expect(patch({ storyPoints: 3 }).ok).toBe(false);
+      expect(patch({ storyPoints: -1 }).ok).toBe(false);
+      expect(patch({ storyPoints: 1.5 }).ok).toBe(false);
+    });
+
     it('tirar a raça escolhida chega como null (apagar o campo)', () => {
       const elf = { ...table(), entries: table().entries.map((e) => (e.id === 'pc-ana' ? { ...e, sheet: { ...e.sheet!, raceRef: { id: 'elfo' }, race: 'Elfo' } } : e)) };
       const result = run('patchSheet', { sheetId: 'pc-ana', patch: { raceRef: null } }, ana, elf);

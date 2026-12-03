@@ -17,6 +17,7 @@ import {
   SCENE_TAG_NAME_MAX,
   SHEET_MAX_LEVEL,
   SHEET_MAX_THEME_TAGS,
+  SHEET_STORY_POINTS,
   SHEET_STUDY_COUNT,
   SHEET_THEME_COUNT,
   SKILL_NAME_MAX,
@@ -135,6 +136,8 @@ const sheetFields = {
   // Número, não inteiro: o preço de um item (abaixo) pode ter centavos e sai dos Eiros na compra
   eiros: z.number().min(0).max(1e9),
   studies: z.array(study).max(SHEET_STUDY_COUNT),
+  /** Pontos de Estória preenchidos: inteiro de 0 a SHEET_STORY_POINTS. */
+  storyPoints: z.int().min(0).max(SHEET_STORY_POINTS).optional(),
 };
 
 /** Ficha (personagem, NPC e cópia de token de NPC). Campos ausentes recebem o padrão em `normalizeSheet`. */
