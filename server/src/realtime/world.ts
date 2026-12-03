@@ -27,9 +27,10 @@ export class WorldView {
     return this.item(itemId)?.parentId;
   }
 
-  /** O Worldbuild mudou: tudo é lido de novo na próxima consulta. */
-  invalidate(): void {
-    this.cache.clear();
+  /** O Worldbuild mudou: os itens `ids` (ou todos, sem a lista) são lidos de novo na próxima consulta. */
+  invalidate(ids?: readonly string[]): void {
+    if (!ids) return this.cache.clear();
+    for (const id of ids) this.cache.delete(id);
   }
 
   /**

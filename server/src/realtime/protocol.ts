@@ -132,7 +132,11 @@ export type ServerMessage =
   | { t: 'cmd'; version: number; type: string; payload: unknown; by: string }
   | { t: 'state'; version: number; state: TableState; vision: Point[][] | null }
   | { t: 'event'; event: TableEvent | PresentedEvent; by: string }
-  | { t: 'world' }
+  /**
+   * O Worldbuild mudou. Jogadores: sem `items` (buscam de novo a Lore projetada). Mestre: quais
+   * itens mudaram e a versão nova de cada um (null = excluído); ele busca só os desatualizados.
+   */
+  | { t: 'world'; items?: { id: string; version: number | null }[] }
   | { t: 'presence'; people: PresencePerson[] }
   | { t: 'voices'; speakers: VoiceSpeaker[] }
   | { t: 'error'; code: string; message: string };

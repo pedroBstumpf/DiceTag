@@ -77,10 +77,26 @@ export class WorldsRepository {
     return rows.map((r) => JSON.parse(r.data) as unknown);
   }
 
+  /** Versão de cada item de um mundo da conta (id → versão), para quem grava informar a que leu. */
+  itemVersions(worldId: string, ownerId: string): Record<string, number> {
+    const rows = this.db
+      .prepare(`SELECT id, version FROM world_items WHERE world_id = ? AND EXISTS (${OWNED_WORLD})`)
+      .all(worldId, ownerId) as { id: string; version: number }[];
+    return Object.fromEntries(rows.map((r) => [r.id, Number(r.version)]));
+  }
+
   /** Uso interno (sala da mesa, depois de conferir a participação): um item do mundo. */
   findItem(worldId: string, id: string): unknown | null {
     const row = this.db.prepare('SELECT data FROM world_items WHERE world_id = ? AND id = ?').get(worldId, id) as { data: string } | undefined;
     return row ? (JSON.parse(row.data) as unknown) : null;
+  }
+
+  /** Uso interno (depois de conferir o acesso): o item e a versão dele (null = não existe). */
+  findItemVersioned(worldId: string, id: string): { item: unknown; version: number } | null {
+    const row = this.db.prepare('SELECT data, version FROM world_items WHERE world_id = ? AND id = ?').get(worldId, id) as
+      | { data: string; version: number }
+      | undefined;
+    return row ? { item: JSON.parse(row.data) as unknown, version: Number(row.version) } : null;
   }
 
   countItems(worldId: string): number {
@@ -91,16 +107,41 @@ export class WorldsRepository {
     return !!this.db.prepare('SELECT 1 FROM world_items WHERE world_id = ? AND id = ?').get(worldId, id);
   }
 
-  /** Cria ou substitui um item num mundo da conta (false = o mundo não é dela). */
+  /**
+   * Cria ou substitui um item num mundo da conta; cada gravação sobe a versão dele (item novo = 1).
+   * false = o mundo não é dela. Quem precisa conferir a versão lida usa `saveItem`.
+   */
   upsertItem(worldId: string, ownerId: string, id: string, data: string, now: number): boolean {
     const result = this.db
       .prepare(
         `INSERT INTO world_items (world_id, id, data, updated_at)
          SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM worlds WHERE id = ? AND owner_id = ?)
-         ON CONFLICT (world_id, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+         ON CONFLICT (world_id, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, version = world_items.version + 1`,
       )
       .run(worldId, id, data, now, worldId, ownerId);
     return Number(result.changes) > 0;
+  }
+
+  /**
+   * Grava o item só se ele ainda está na versão que quem grava leu (`expected`; 0 = item novo,
+   * que ainda não pode existir; ausente = sem conferência). Conferência e gravação numa transação:
+   * duas gravações com a mesma versão lida nunca passam juntas.
+   * Devolve a versão nova, ou o que está gravado agora (conflito), ou null se o mundo não é da conta.
+   */
+  saveItem(
+    worldId: string,
+    ownerId: string,
+    id: string,
+    data: string,
+    now: number,
+    expected?: number,
+  ): { ok: true; version: number } | { ok: false; current: { item: unknown; version: number } | null } | null {
+    return transaction(this.db, () => {
+      const current = this.findItemVersioned(worldId, id);
+      if (expected !== undefined && expected !== (current?.version ?? 0)) return { ok: false as const, current };
+      if (!this.upsertItem(worldId, ownerId, id, data, now)) return null;
+      return { ok: true as const, version: (current?.version ?? 0) + 1 };
+    });
   }
 
   /** Apaga itens de um mundo da conta, numa transação. Devolve quantos foram apagados. */

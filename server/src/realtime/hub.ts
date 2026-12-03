@@ -18,6 +18,7 @@ import { CLOSE, clientMessage, type ClientMessage } from './protocol';
 import { Room, type Client, type ClientView } from './room';
 import { cryptoRandom, performRoll } from './rolls';
 import { WorldView } from './world';
+import type { WorldChange } from './world-change';
 
 /** Intervalo do ping de verificação (conexões mortas caem em até 2 intervalos). */
 const HEARTBEAT_MS = 30_000;
@@ -270,12 +271,18 @@ export class RealtimeHub {
     room.relayVoice(client, frame);
   }
 
-  /** Grava o token de um NPC do bestiário (gasto de Mana numa rolagem pela ficha base). */
+  /**
+   * Grava o token de um NPC do bestiário (gasto de Mana numa rolagem pela ficha base). Parte do
+   * item atual do banco (não do cache da sala) para não desfazer outra gravação.
+   */
   private saveWorldNpc(room: Room, item: WorldItem, token: TokenSettings): void {
     const table = this.ctx.tables.find(room.tableId);
     if (!table) return;
-    this.ctx.worlds.upsertItem(room.worldId, table.ownerId, item.id, JSON.stringify({ ...item, token }), Date.now());
-    this.worldChanged(room.worldId);
+    const before = (this.ctx.worlds.findItem(room.worldId, item.id) as WorldItem | null) ?? item;
+    const after = { ...before, token };
+    this.ctx.worlds.upsertItem(room.worldId, table.ownerId, item.id, JSON.stringify(after), Date.now());
+    const version = this.ctx.worlds.findItemVersioned(room.worldId, item.id)?.version ?? null;
+    this.worldChanged(room.worldId, [{ id: item.id, version, before, after }]);
   }
 
   private strike(room: Room, client: Client, code: string, message: string): void {
@@ -352,9 +359,9 @@ export class RealtimeHub {
     return (this.rooms.get(tableId) ?? this.createRoom(tableId, worldId)).ruleContext(viewer, userName);
   }
 
-  /** O Worldbuild de um mundo mudou pela API: as salas das mesas dele releem o que usam. */
-  worldChanged(worldId: string): void {
-    for (const room of this.rooms.values()) if (room.worldId === worldId) room.worldChanged();
+  /** Itens do Worldbuild de um mundo mudaram: as salas das mesas dele releem e avisam quem precisa. */
+  worldChanged(worldId: string, changes: readonly WorldChange[]): void {
+    for (const room of this.rooms.values()) if (room.worldId === worldId) room.worldChanged(changes);
   }
 
   /**

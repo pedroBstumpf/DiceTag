@@ -29,6 +29,7 @@ import { eventVisibleTo, playerVision, projectState, withPresented, withShowcase
 import { CLOSE, type PresentEvent, type SceneEvent, type ServerMessage, type ShowcaseEvent, type StreamerViewEvent, type TypingEvent, type VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
+import { playersAffected, type WorldChange } from './world-change';
 
 /** Uma conexão de um usuário na sala. */
 export interface Client {
@@ -94,6 +95,8 @@ const SAVE_DEBOUNCE_MS = 500;
 const PLAYER_SYNC_MS = 30;
 /** Edições seguidas no Worldbuild (digitação do mestre) viram um aviso só aos jogadores. */
 const WORLD_NOTICE_MS = 1500;
+/** Mudanças no Worldbuild avisadas ao mestre: agrupadas por pouco tempo (a tela dele acompanha). */
+const GM_WORLD_NOTICE_MS = 150;
 /** Memória da névoa: movimentos seguidos viram uma marcação só (a máscara vai inteira ao mestre). */
 const EXPLORE_MS = 200;
 /** Autor dos comandos que a própria sala aplica (memória da névoa). */
@@ -138,6 +141,7 @@ export class Room {
   private saveTimer: NodeJS.Timeout | null = null;
   private syncTimer: NodeJS.Timeout | null = null;
   private worldTimer: NodeJS.Timeout | null = null;
+  private gmWorldTimer: NodeJS.Timeout | null = null;
   private exploreTimer: NodeJS.Timeout | null = null;
   private closed = false;
   private readonly vision: VisionCache;
@@ -266,13 +270,40 @@ export class Room {
     return { state: projectState(this.state, viewer, scene), vision: playerVision(viewer, scene) };
   }
 
-  /** O mundo mudou (ex.: visão do token padrão de um NPC): recalcula e reenvia aos jogadores. */
-  worldChanged(): void {
-    this.world.invalidate();
-    this.vision.clear();
-    this.view = null;
-    this.schedulePlayerSync();
-    this.scheduleWorldNotice();
+  /**
+   * Itens do Worldbuild mudaram (pela API, pelo jogador que controla um NPC ou pela própria sala):
+   * - o cache do mundo esquece só esses itens; a visão é recalculada só se um NPC usado na mesa mudou
+   *   (o token padrão dele vem do bestiário);
+   * - o mestre recebe os ids e as versões (busca só o que estiver desatualizado na tela dele);
+   * - os jogadores são avisados só se a mudança pode alterar o que eles veem (`playersAffected`).
+   */
+  worldChanged(changes: readonly WorldChange[]): void {
+    if (!changes.length) return;
+    this.world.invalidate(changes.map((c) => c.id));
+    if (changes.some((c) => this.state.entries.some((e) => e.worldNpcId === c.id))) {
+      this.vision.clear();
+      this.view = null;
+      this.schedulePlayerSync();
+    }
+    for (const c of changes) this.gmWorldChanges.set(c.id, c.version);
+    this.scheduleGmWorldNotice();
+    const parentOf = (id: string) => this.world.parentOf(id);
+    if (changes.some((c) => playersAffected(this.state, c, parentOf))) this.scheduleWorldNotice();
+  }
+
+  /** Itens mudados ainda não avisados ao mestre (id → versão nova; null = excluído). */
+  private readonly gmWorldChanges = new Map<string, number | null>();
+
+  /** Avisa o mestre (agrupado, sem esperar muito: é a tela de quem edita) quais itens mudaram. */
+  private scheduleGmWorldNotice(): void {
+    if (this.gmWorldTimer || this.closed) return;
+    this.gmWorldTimer = setTimeout(() => {
+      this.gmWorldTimer = null;
+      const items = [...this.gmWorldChanges].map(([id, version]) => ({ id, version }));
+      this.gmWorldChanges.clear();
+      // Só as conexões do mestre (a visão do streamer olha como jogador): ids e versões são do mundo inteiro
+      for (const c of this.clients) if (viewerOf(c).role === 'gm') this.send(c, { t: 'world', items });
+    }, GM_WORLD_NOTICE_MS);
   }
 
   /** Avisa os jogadores (agrupado) que o Worldbuild mudou: eles buscam de novo o que podem ver. */
@@ -545,6 +576,7 @@ export class Room {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     if (this.syncTimer) clearTimeout(this.syncTimer);
     if (this.worldTimer) clearTimeout(this.worldTimer);
+    if (this.gmWorldTimer) clearTimeout(this.gmWorldTimer);
     if (this.exploreTimer) clearTimeout(this.exploreTimer);
   }
 }
