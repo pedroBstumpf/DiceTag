@@ -61,7 +61,7 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
             {{ itemModifier() }}
           </span>
           @if (roll.mana) {
-            <span class="flex items-center gap-1 text-violet-200" matTooltip="Espírito (Mana) gasto pelas tags mágicas">
+            <span class="flex items-center gap-1 text-violet-200" matTooltip="Espírito gasto (Custo escolhido para o Aspecto mágico)">
               <mat-icon class="icon-filled !size-4 !text-[16px] text-violet-300">auto_awesome</mat-icon>
               −{{ roll.mana }}
             </span>

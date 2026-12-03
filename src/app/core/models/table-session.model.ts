@@ -675,8 +675,13 @@ export interface RollConfig {
    */
   addItems?: boolean;
   /**
-   * Poder de cada tag mágica ligada (id da tag → Poder). Vale no lugar do nível e é a Mana
-   * gasta ao usar a ação; limitado ao nível atual da tag. Ausente = o nível atual.
+   * Custo de Espírito escolhido para a rolagem, só quando ela usa algum Aspecto mágico: entre 1 e o
+   * modificador total (ver `manaCost` em utils/dice.ts). Ausente = 1.
+   */
+  spirit?: number;
+  /**
+   * Obsoleto (ignorado): o antigo Poder de cada tag mágica. Fica só para ações salvas antigas
+   * continuarem válidas no servidor.
    */
   powers?: Record<string, number>;
 }
@@ -717,7 +722,7 @@ export interface RollResult {
    * sim, como era antes de os itens deixarem de somar por padrão.
    */
   itemsAdded?: boolean;
-  /** Mana (Espírito) gasta pelas tags mágicas desta rolagem. Padrão: 0. */
+  /** Espírito gasto nesta rolagem (Custo escolhido, com Aspecto mágico). Padrão: 0. */
   mana?: number;
   total: number;
   outcome: RollOutcome;

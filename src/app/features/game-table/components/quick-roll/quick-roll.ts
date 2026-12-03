@@ -7,7 +7,7 @@ import { Tag } from '../../../../core/models/tag.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { SkillReminder } from '../skill-reminder/skill-reminder';
 import { SheetTagOption, TableSessionService } from '../../services/table-session.service';
-import { NEGATED_TAG_PREFIX, StatusPick, formatModifier, powerOf, quickModifier, rollUsesTags } from '../../utils/dice';
+import { NEGATED_TAG_PREFIX, StatusPick, clampSpirit, formatModifier, maxSpirit, quickModifier, rollUsesTags } from '../../utils/dice';
 
 /** Tags e defeitos de um tema (ou etiquetas de um item equipado), para agrupar no painel. */
 interface ThemeGroup {
@@ -27,14 +27,14 @@ function groupByTheme(tags: SheetTagOption[]): ThemeGroup[] {
  * escolhido na hora, sem automação. No 2d12, pode somar as tags e defeitos dos temas, as etiquetas
  * dos itens equipados e as etiquetas de status da ficha de quem age (`session.actorSheetId`): cada etiqueta (de status ou
  * de item) vira bônus ou penalidade (clique alterna desligada → + → −). Os itens aparecem no chat, mas só
- * somam ao total com "Somar itens ao total" ligado (padrão: não). Tags mágicas valem o Poder escolhido
- * (1 até o nível) e gastam essa Mana do Espírito. O 3d6 usa só o modificador fixo.
- * Nada é salvo: ao abrir de novo, começa do zero.
+ * somam ao total com "Somar itens ao total" ligado (padrão: não). Aspectos mágicos somam o nível como
+ * os demais e liberam o Custo: quanto de Espírito gastar, de 1 até o modificador total (o efeito é
+ * narrativo). O 3d6 usa só o modificador fixo. Nada é salvo: ao abrir de novo, começa do zero.
  *
  * Arranjo horizontal: no topo, o dado e o modificador; no meio, uma coluna por assunto (Temas,
  * Itens, Etiquetas, Estudos e Treinos; a vazia não aparece, e cada uma rola por dentro); na base,
- * o gasto de Espírito, o lembrete de Habilidades, a fórmula e o botão Rolar. A largura acompanha o
- * número de colunas, e em telas estreitas elas se empilham.
+ * o Custo de Espírito (sempre visível, liberado só com Aspecto mágico), o lembrete de Habilidades,
+ * a fórmula e o botão Rolar. A largura acompanha o número de colunas, e em telas estreitas elas se empilham.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -126,7 +126,7 @@ export class QuickRoll {
 
   /** Dica do botão de um Aspecto/Defeito (com o aviso de treino, se um estudo o treina). */
   themeTip(tag: SheetTagOption): string {
-    const base = tag.flaw ? 'Defeito' : tag.magic ? 'Tag mágica: escolha o Poder abaixo; gasta essa quantidade de Espírito' : 'Tag';
+    const base = tag.flaw ? 'Defeito' : tag.magic ? 'Aspecto mágico: libera o Custo de Espírito, na base da janela' : 'Tag';
     return this.trainedTags().has(tag.id) ? `${base} · treinado por um estudo: usar já treina` : base;
   }
 
@@ -174,39 +174,47 @@ export class QuickRoll {
   /** Somar os itens ao total? Padrão: não (só aparecem na rolagem). */
   readonly addItems = signal(false);
 
-  // --- Tags mágicas: Poder desta rolagem e Mana (Espírito) -----------------
-
-  /** Poder escolhido para cada tag mágica (ausente = o nível atual). */
-  private readonly powers = signal(new Map<string, number>());
-  /** Tags mágicas escolhidas nesta rolagem (2d12). */
-  readonly pickedMagic = computed(() =>
-    this.usesTags() ? this.themeGroups().flatMap((g) => g.tags).filter((t) => t.magic && this.themePicks().has(t.id)) : [],
-  );
-  /** Mana (Espírito) que a rolagem gasta: a soma do Poder das tags mágicas escolhidas. */
-  readonly manaCost = computed(() => this.pickedMagic().reduce((sum, t) => sum + this.power(t), 0));
-  /** Espírito atual de quem rola (null = sem ficha). */
-  readonly mana = computed(() => this.session.manaOf(this.sheetId()));
-  /** Falta Espírito para o Poder escolhido (a rolagem é recusada). */
-  readonly manaShort = computed(() => !!this.session.manaShortfall(this.sheetId(), this.manaCost()));
-
-  /** Poder da tag mágica nesta rolagem (1 até o nível). */
-  power(tag: SheetTagOption): number {
-    return powerOf(tag.level, this.powers().get(tag.id));
-  }
-
-  stepPower(tag: SheetTagOption, delta: number): void {
-    this.powers.update((map) => new Map(map).set(tag.id, powerOf(tag.level, this.power(tag) + delta)));
-  }
-
-  /** Modificador somado aos dados: fixo + temas (mágicas: o Poder) + etiquetas de status (+ itens, se ligado). 3d6: só o fixo. */
+  /** Modificador somado aos dados: fixo + temas + etiquetas de status (+ itens, se ligado). 3d6: só o fixo. */
   readonly modifier = computed(() => {
     if (!this.usesTags()) return this.fixed();
     const levels = this.themeGroups()
       .flatMap((g) => g.tags)
       .filter((t) => this.themePicks().has(t.id))
-      .map((t) => (t.magic ? this.power(t) : t.level));
+      .map((t) => t.level);
     return quickModifier(this.fixed(), levels, this.signedPicks(this.statusTags())) + (this.addItems() ? this.itemModifier() : 0);
   });
+
+  // --- Custo de Espírito (só com Aspecto mágico) ----------------------------
+
+  /** A rolagem usa algum Aspecto mágico? Só então o Custo é liberado (2d12). */
+  readonly hasMagic = computed(
+    () => this.usesTags() && this.themeGroups().some((g) => g.tags.some((t) => t.magic && this.themePicks().has(t.id))),
+  );
+  /** Custo digitado (o que vale é limitado entre 1 e o modificador total). */
+  private readonly spiritChoice = signal(1);
+  /** Maior Custo: o modificador total da rolagem (no mínimo 1). */
+  readonly spiritMax = computed(() => maxSpirit(this.modifier()));
+  /** Espírito que a rolagem gasta: o Custo escolhido, com Aspecto mágico; senão 0. */
+  readonly manaCost = computed(() => (this.hasMagic() ? clampSpirit(this.spiritChoice(), this.modifier()) : 0));
+  /** Espírito atual de quem rola (null = sem ficha). */
+  readonly mana = computed(() => this.session.manaOf(this.sheetId()));
+  /** Falta Espírito para o Custo escolhido (a rolagem é recusada). */
+  readonly manaShort = computed(() => !!this.session.manaShortfall(this.sheetId(), this.manaCost()));
+
+  stepSpirit(delta: number): void {
+    this.spiritChoice.set(clampSpirit(this.manaCost() + delta, this.modifier()));
+  }
+
+  /** Custo digitado (inteiro; texto inválido é ignorado). */
+  setSpirit(raw: string): void {
+    const n = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(n)) this.spiritChoice.set(Math.round(n));
+  }
+
+  /** Ao sair do campo, mostra o Custo que vale (ex.: digitou 20 com modificador +7 → 7). */
+  syncSpirit(input: HTMLInputElement): void {
+    input.value = String(this.manaCost());
+  }
 
   /** Etiquetas escolhidas (de status ou de item), com o sinal do clique. */
   private signedPicks(tags: { id: string; level?: number }[]): StatusPick[] {
@@ -219,7 +227,8 @@ export class QuickRoll {
 
   /**
    * O que foi escolhido, para o servidor somar com a ficha atual (mesa online): só o fixo e as
-   * etiquetas de status vão como número; temas, Poder e itens vão pelos ids.
+   * etiquetas de status vão como número; temas e itens vão pelos ids; o Custo, se há Aspecto mágico
+   * (o servidor o limita ao modificador total que ele recalcula).
    */
   private serverConfig(): RollConfig {
     if (!this.usesTags()) return { dice: this.dice(), modifier: this.fixed() };
@@ -228,13 +237,12 @@ export class QuickRoll {
       const sign = this.statusPicks().get(t.id);
       return sign ? [sign < 0 ? NEGATED_TAG_PREFIX + t.id : t.id] : [];
     });
-    const powers = Object.fromEntries(this.pickedMagic().map((t) => [t.id, this.power(t)]));
     return {
       dice: this.dice(),
       modifier: quickModifier(this.fixed(), [], this.signedPicks(this.statusTags())),
       attributes: [...themes, ...items],
-      powers,
       addItems: this.addItems(),
+      ...(this.hasMagic() && { spirit: this.manaCost() }),
     };
   }
 
@@ -257,7 +265,7 @@ export class QuickRoll {
   // --- Rolar ---------------------------------------------------------------
 
   roll(): void {
-    // Sem Espírito para o Poder das tags mágicas: não rola (o painel continua aberto para ajustar)
+    // Sem Espírito para o Custo escolhido: não rola (o painel continua aberto para ajustar)
     const shortfall = this.session.manaShortfall(this.sheetId(), this.manaCost());
     if (shortfall) {
       this.snackBar.open(shortfall, undefined, { duration: 4000 });

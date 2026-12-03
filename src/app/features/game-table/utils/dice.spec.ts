@@ -6,37 +6,41 @@ import {
   powerModifier,
   formatRoll,
   itemModifier,
+  clampSpirit,
   manaCost,
-  powerOf,
+  maxSpirit,
   quickModifier,
   rollDice,
   rollOutcome,
   rollUsesTags,
   studyGain,
   trainStudy,
-  withPowers,
+  usesMagic,
 } from './dice';
 
-describe('tags mágicas: Poder e Mana', () => {
-  it('o Poder fica entre 1 e o nível atual (sem escolha = o nível)', () => {
-    expect(powerOf(4)).toBe(4);
-    expect(powerOf(4, 2)).toBe(2);
-    expect(powerOf(4, 9)).toBe(4);
-    expect(powerOf(4, 0)).toBe(1);
-    // A tag desceu de nível: o Poder salvo na ação acompanha
-    expect(powerOf(2, 5)).toBe(2);
+describe('Aspectos mágicos: Custo de Espírito', () => {
+  it('o Custo fica entre 1 e o modificador total (sem escolha = 1)', () => {
+    expect(clampSpirit(undefined, 7)).toBe(1);
+    expect(clampSpirit(4, 7)).toBe(4);
+    expect(clampSpirit(9, 7)).toBe(7);
+    expect(clampSpirit(0, 7)).toBe(1);
+    // Modificador 0 ou negativo: ainda gasta 1
+    expect(maxSpirit(-2)).toBe(1);
+    expect(clampSpirit(5, -2)).toBe(1);
   });
 
-  it('a rolagem usa o Poder no lugar do nível e gasta essa Mana', () => {
+  it('o Aspecto mágico soma o nível e a rolagem gasta o Custo escolhido', () => {
     const magic = new Set(['fogo']);
     const levels = new Map([['fogo', 5], ['esgrima', 3]]);
-    const roll = { dice: '2d12' as const, modifier: 1, attributes: ['fogo', 'esgrima'], powers: { fogo: 2 } };
-    const powered = withPowers(roll, levels, magic);
-    expect(effectiveModifier(roll, powered)).toBe(1 + 2 + 3);
-    expect(manaCost(roll, powered, magic)).toBe(2);
-    // Tag mágica não ligada não gasta; 3d6 não usa tags
-    expect(manaCost({ ...roll, attributes: ['esgrima'] }, powered, magic)).toBe(0);
-    expect(manaCost({ ...roll, dice: '3d6' }, powered, magic)).toBe(0);
+    const roll = { dice: '2d12' as const, modifier: 1, attributes: ['fogo', 'esgrima'], spirit: 6 };
+    expect(effectiveModifier(roll, levels)).toBe(1 + 5 + 3);
+    expect(usesMagic(roll, magic)).toBe(true);
+    expect(manaCost(roll, levels, magic)).toBe(6);
+    // Acima do modificador total (9): fica no máximo
+    expect(manaCost({ ...roll, spirit: 20 }, levels, magic)).toBe(9);
+    // Sem Aspecto mágico não gasta; 3d6 não usa tags
+    expect(manaCost({ ...roll, attributes: ['esgrima'] }, levels, magic)).toBe(0);
+    expect(manaCost({ ...roll, dice: '3d6' }, levels, magic)).toBe(0);
   });
 });
 

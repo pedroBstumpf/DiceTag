@@ -285,6 +285,9 @@ export const rollConfig = z.strictObject({
   modifier: z.int().min(-99).max(99),
   attributes: z.array(text(200)).max(100).optional(),
   addItems: z.boolean().optional(),
+  // Custo de Espírito com Aspecto mágico (limitado ao modificador total em `performRoll`)
+  spirit: z.int().min(0).max(99).optional(),
+  // Obsoleto (ignorado): o antigo Poder por tag mágica, aceito só para ações salvas antigas
   powers: z.record(text(200), z.int().min(0).max(99)).optional(),
 });
 const fxStyle = z.strictObject({ kind: fxKindSchema, color });

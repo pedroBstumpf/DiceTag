@@ -17,7 +17,6 @@ import {
   tokenSheetPlacement,
   trainSheetStudies,
   trainStudy,
-  withPowers,
   type CharacterSheet,
   type ChatMessage,
   type RollConfig,
@@ -38,7 +37,7 @@ import { emptyWorld, type WorldView } from './world';
  * 1. confere se a conta pode agir com aquela ficha;
  * 2. recalcula os níveis das tags dos temas e das etiquetas dos itens equipados com a ficha ATUAL
  *    (não confia em número vindo do cliente);
- * 3. confere e gasta a Mana (Espírito) das tags mágicas;
+ * 3. com algum Aspecto mágico ligado, confere e gasta o Custo de Espírito escolhido;
  * 4. sorteia com o gerador criptográfico (`crypto.randomInt`), usando o mesmo `rollDice` do
  *    front-end;
  * 5. aplica Estudos e Treinos e avisa no chat quem subiu de nível.
@@ -162,11 +161,11 @@ export function performRoll(
     return { ok: false, reason: guild ? 'A guilda rola 4d12.' : 'Só a guilda rola 4d12.' };
   }
 
-  // Níveis atuais (defeitos já são negativos) e tags mágicas
+  // Níveis atuais (defeitos já são negativos) e Aspectos mágicos: com algum ligado, gasta o Custo
+  // escolhido (limitado aqui entre 1 e o modificador total recalculado)
   const levels = levelsOf(source?.sheet, state, world);
   const magic = new Set((source?.sheet.themes ?? []).flatMap((t) => t.tags.filter((tag) => tag.magic).map((tag) => tag.id)));
-  const effective = withPowers(request.roll, levels, magic);
-  const cost = manaCost(request.roll, effective, magic);
+  const cost = manaCost(request.roll, levels, magic);
 
   const commands: TableCommand[] = [];
   let worldChange: { item: WorldItem; token: TokenSettings } | undefined;
@@ -179,7 +178,7 @@ export function performRoll(
     else if (source.worldNpc) worldChange = { item: source.worldNpc, token: { ...npcTokenOf(source.worldNpc), bars } };
   }
 
-  const result = rollDice(request.roll, random, effective);
+  const result = rollDice(request.roll, random, levels);
   const message: ChatMessage = {
     id: messageId,
     at: now,

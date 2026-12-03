@@ -619,7 +619,7 @@ export class GameTablePage {
    */
   onActionUsed(entry: TableEntry, sheetId?: string): void {
     const use = this.session.useAction(entry, sheetId);
-    // Recusada antes de rolar (ex.: falta Espírito para o Poder das tags mágicas)
+    // Recusada antes de rolar (ex.: falta Espírito para o Custo do Aspecto mágico)
     if ('refused' in use) {
       this.snackBar.open(use.refused, undefined, { duration: 4000 });
       return;
