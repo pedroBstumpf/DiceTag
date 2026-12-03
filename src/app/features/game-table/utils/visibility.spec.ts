@@ -1,5 +1,5 @@
 import { Wall } from '../../../core/models/table-session.model';
-import { circleToPolygon, computeVisibilityPolygon, doorSeen, pointInPolygon, wallsToSegments } from './visibility';
+import { circleToPolygon, circleTouchesPolygon, computeVisibilityPolygon, doorSeen, pointInPolygon, wallsToSegments } from './visibility';
 
 const origin = { x: 0, y: 0 };
 
@@ -69,5 +69,14 @@ describe('visibility', () => {
     const square = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
     expect(pointInPolygon({ x: 5, y: 5 }, square)).toBe(true);
     expect(pointInPolygon({ x: 15, y: 5 }, square)).toBe(false);
+  });
+
+  it('circleTouchesPolygon: basta qualquer parte do círculo estar dentro', () => {
+    const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+    expect(circleTouchesPolygon({ x: 50, y: 50 }, 10, square)).toBe(true); // centro dentro
+    expect(circleTouchesPolygon({ x: 130, y: 50 }, 40, square)).toBe(true); // centro fora, borda dentro
+    expect(circleTouchesPolygon({ x: 130, y: 50 }, 20, square)).toBe(false);
+    // Círculo grande que engole o polígono inteiro
+    expect(circleTouchesPolygon({ x: 50, y: 50 }, 500, square)).toBe(true);
   });
 });

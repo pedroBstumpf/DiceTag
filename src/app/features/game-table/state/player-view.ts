@@ -1,7 +1,7 @@
 import { Point } from '../../../core/models/geometry.model';
 import { DoorWall, DroppedItem, METERS_PER_SQUARE, MapNote, TableRole } from '../../../core/models/table-session.model';
 import { ExploredMask, isExploredAt } from '../utils/fog-memory';
-import { Segment, computeVisibilityPolygon, pointInPolygon } from '../utils/visibility';
+import { Segment, circleTouchesPolygon, computeVisibilityPolygon, pointInPolygon } from '../utils/visibility';
 import { levelOf } from './helpers';
 import { ResolvedToken } from './tokens';
 
@@ -65,10 +65,18 @@ function seenOrExplored(p: Point, fog: FogView): boolean {
   return isPointVisible(p, fog) || (!!fog.explored && isExploredAt(fog.explored, p));
 }
 
-/** Tokens que o papel vê: o jogador, com névoa, só os visíveis agora (personagens sempre aparecem). */
-export function visibleTokensFor(tokens: ResolvedToken[], role: TableRole, fog: FogView): ResolvedToken[] {
+/**
+ * Tokens que o papel vê: o jogador, com névoa, só os visíveis agora (personagens sempre aparecem).
+ * Visível = qualquer parte do token (círculo de `size` quadrados de diâmetro) dentro de alguma
+ * área de visão, não só o centro: um token grande aparece assim que a borda dele entra na visão.
+ */
+export function visibleTokensFor(tokens: ResolvedToken[], role: TableRole, fog: FogView, gridSize: number): ResolvedToken[] {
   if (role !== 'player' || !fog.enabled) return tokens;
-  return tokens.filter((t) => t.entry.kind === 'character' || isPointVisible(t.placement, fog));
+  return tokens.filter((t) => {
+    if (t.entry.kind === 'character') return true;
+    const r = (t.size * gridSize) / 2;
+    return fog.polygons.some((poly) => circleTouchesPolygon(t.placement, r, poly));
+  });
 }
 
 /** Itens no chão que o papel vê: o jogador, com névoa, só os que algum token enxerga agora. */

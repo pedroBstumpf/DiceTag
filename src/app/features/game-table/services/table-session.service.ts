@@ -512,7 +512,7 @@ export class TableSessionService extends SheetStore {
    * (personagens sempre aparecem).
    */
   readonly tokensByLevel = computed(() => {
-    const tokens = visibleTokensFor(this.resolvedTokens(), this.role(), this.fogView());
+    const tokens = visibleTokensFor(this.resolvedTokens(), this.role(), this.fogView(), this.activeScene()?.gridSize ?? 70);
     const byLevel = new Map<number, ResolvedToken[]>();
     for (const t of tokens) {
       const level = this.clampLevel(levelOf(t.placement));
