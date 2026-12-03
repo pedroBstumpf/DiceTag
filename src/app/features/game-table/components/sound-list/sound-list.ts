@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { DEFAULT_SOUND_VOLUME, TableEntry } from '../../../../core/models/table-session.model';
+import { DEFAULT_SOUND_VOLUME, QUICKBAR_DRAG_TYPE, QuickbarRef, TableEntry } from '../../../../core/models/table-session.model';
 import { ServerAccountService } from '../../../../core/services/server-account.service';
 import { LibraryPicker } from '../../../../shared/components/library-picker/library-picker';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
@@ -52,6 +52,14 @@ export class SoundList {
   readonly eqDelays = ['0ms', '-300ms', '-600ms'];
 
   // --- Faixas --------------------------------------------------------------
+
+  /** Arrastar o nome do som até a Quickbar (a barra de baixo) o põe lá. */
+  onDragStart(event: DragEvent, entry: TableEntry): void {
+    if (!event.dataTransfer) return;
+    const ref: QuickbarRef = { kind: 'entry', id: entry.id };
+    event.dataTransfer.setData(QUICKBAR_DRAG_TYPE, JSON.stringify(ref));
+    event.dataTransfer.effectAllowed = 'copy';
+  }
 
   volumeOf(entry: TableEntry): number {
     return entry.volume ?? DEFAULT_SOUND_VOLUME;

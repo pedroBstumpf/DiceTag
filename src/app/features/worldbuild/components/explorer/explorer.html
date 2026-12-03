@@ -175,7 +175,7 @@
     class="group flex h-9 cursor-pointer select-none items-center gap-1.5 rounded-lg pr-1 text-sm text-slate-300 transition-colors hover:bg-white/5"
     [class]="dropTargetId() === item.id ? '!bg-astral-500/20 ring-1 ring-astral-500/50' : ''"
     [style.padding-left.px]="6 + depth * 16"
-    [attr.draggable]="readonly() ? null : 'true'"
+    [attr.draggable]="readonly() && item.type === 'folder' ? null : 'true'"
     (dragstart)="onDragStart($event, item)"
     (dragend)="onDragEnd()"
     (dragover)="onDragOver($event, item.type === 'folder' ? item.id : item.parentId)"

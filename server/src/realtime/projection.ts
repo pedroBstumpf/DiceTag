@@ -9,6 +9,7 @@ import {
   isPointVisible,
   normalizeGuild,
   levelOf,
+  ownQuickbars,
   ownsCharacter,
   visibleDoorsFor,
   visibleDropsFor,
@@ -26,7 +27,7 @@ import {
   type Viewer,
   type WorldItem,
 } from '../domain';
-import { canEditEntry } from './command-rules';
+import { canEditEntry } from './entry-access';
 import type { SceneEvent } from './protocol';
 import type { PlayerScene } from './vision';
 
@@ -57,12 +58,14 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
       .filter((e) => isGuildMember(e, viewer))
       .flatMap((g) => normalizeGuild(g.guild).hierarchy.flatMap((r) => r.members.flatMap((m) => (m.entryId ? [m.entryId] : [])))),
   );
-  return {
+  const projected: TableState = {
     ...state,
     sceneFolders: [],
     scenes: scene ? [scene] : [],
     entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
   };
+  // Quickbars: só as da conta, sem as fichas que ela não recebe
+  return { ...projected, quickbars: ownQuickbars(state, viewer.userId, projected) };
 }
 
 /** Cena fictícia que leva à visão do streamer o token de NPC mostrado (fica fora do mapa: não é a cena aberta). */

@@ -9,25 +9,12 @@ import { TableSessionService } from '../../services/table-session.service';
 import { inventoryRow, itemOrigin } from '../../utils/inventory';
 import { itemSources } from '../sheet-inventory/sheet-inventory';
 
-/** Prefixo do id das janelas de item equipado (equip:<id da ficha>:<id do item no inventário>). */
-export const EQUIPPED_WINDOW = 'equip:';
-
-/** Id da janela que mostra um item do inventário de uma ficha. */
-export function equippedWindowId(sheetId: string, inventoryId: string): string {
-  return `${EQUIPPED_WINDOW}${sheetId}:${inventoryId}`;
-}
-
-/** Ficha e item a partir do id da janela (null se não for janela de item equipado). */
-export function parseEquippedWindow(id: string): { sheetId: string; inventoryId: string } | null {
-  if (!id.startsWith(EQUIPPED_WINDOW)) return null;
-  // O id do item não tem ":" (o da ficha pode ter: "npc:<token>")
-  const rest = id.slice(EQUIPPED_WINDOW.length);
-  const cut = rest.lastIndexOf(':');
-  return cut > 0 ? { sheetId: rest.slice(0, cut), inventoryId: rest.slice(cut + 1) } : null;
-}
+// Ids da janela (puros, em state/helpers.ts: a Quickbar também os monta); reexportados para quem já os importa daqui
+export { EQUIPPED_WINDOW, equippedWindowId, parseEquippedWindow } from '../../state/helpers';
 
 /**
- * Janela de um item equipado (aberto pela lista "Equipados" da aba Ficha): o mesmo
+ * Janela de um item do inventário (aberto pela lista "Equipados" da aba Ficha, pelo inventário ou
+ * pela Quickbar): o mesmo
  * cartão do inventário (imagem, nome e etiquetas, com a personalização da ficha).
  * Quem edita a ficha também edita o cartão aqui; os demais só veem.
  */

@@ -354,6 +354,64 @@ describe('Habilidades da mesa', () => {
   });
 });
 
+describe('Quickbars', () => {
+  const pin = (slots: unknown[], viewer = ana, state = table(), bar = 0) => run('setQuickbar', { userId: 'u-bia', bar, slots }, viewer, state);
+  const entry = (id: string) => ({ kind: 'entry', id });
+  const fx = { kind: 'fx', fx: { kind: 'fireball', color: '#ff0000' } };
+
+  it('a conta é carimbada pelo servidor (ninguém grava nas barras de outro)', () => {
+    const result = pin([fx]);
+    expect(result.ok).toBe(true);
+    expect(result.payload.userId).toBe('u-ana');
+  });
+
+  it('jogador põe o que recebe: as próprias ações, fichas, Lore revelada, efeitos', () => {
+    expect(pin([entry('act-ana'), entry('pc-bia'), entry('npc-pet'), { kind: 'lore', id: 'espada' }, fx]).ok).toBe(true);
+  });
+
+  it('jogador não põe ações dos outros, Lore escondida, pastas, nem formas inválidas', () => {
+    expect(pin([entry('act-gm')]).ok).toBe(false);
+    expect(pin([entry('act-orc')]).ok).toBe(false);
+    expect(pin([{ kind: 'lore', id: 'reliquia' }]).ok).toBe(false);
+    expect(pin([{ kind: 'lore', id: 'pasta-publica' }]).ok).toBe(false);
+    expect(pin([{ kind: 'fx', fx: { kind: 'nada', color: '#fff' } }]).ok).toBe(false);
+    expect(pin([fx], ana, table(), 5).ok).toBe(false);
+    expect(pin(Array.from({ length: 11 }, () => fx)).ok).toBe(false);
+  });
+
+  it('jogador põe itens dos inventários que recebe, mesmo fora da Lore revelada', () => {
+    const withItem = (): TableState => {
+      const state = table();
+      state.entries = state.entries.map((e) =>
+        e.id === 'pc-ana' || e.id === 'npc-orc' ? { ...e, sheet: { ...e.sheet!, inventory: [{ id: 'inv-1', itemId: 'reliquia' }] } } : e,
+      );
+      return state;
+    };
+    const inv = (sheetId: string) => ({ kind: 'inventory', sheetId, inventoryId: 'inv-1' });
+    expect(pin([inv('pc-ana')], ana, withItem()).ok).toBe(true);
+    expect(pin([inv('npc-orc')], ana, withItem()).ok).toBe(false); // a ficha do Orc não chega ao jogador
+    expect(pin([{ kind: 'inventory', sheetId: 'pc-ana', inventoryId: 'sumiu' }], ana, withItem()).ok).toBe(false);
+    expect(pin([{ kind: 'inventory', sheetId: 'x y', inventoryId: 'inv-1' }], ana, withItem()).ok).toBe(false); // formato
+  });
+
+  it('o que já estava na barra pode ser reorganizado mesmo sem acesso', () => {
+    const state = { ...table(), quickbars: { 'u-ana': [[entry('act-gm')]] } } as unknown as TableState;
+    expect(pin([null, entry('act-gm')], ana, state).ok).toBe(true);
+  });
+
+  it('o mestre põe qualquer coisa', () => {
+    expect(pin([entry('act-gm'), { kind: 'lore', id: 'reliquia' }], gm).ok).toBe(true);
+  });
+
+  it('cada jogador recebe só as próprias barras, sem as fichas que não vê', () => {
+    const state = { ...table(), quickbars: { 'u-ana': [[entry('act-ana'), entry('act-gm')]], 'u-bia': [[fx]] } } as unknown as TableState;
+    const view = viewOf(state);
+    expect(Object.keys(view.quickbars ?? {})).toEqual(['u-ana']);
+    expect(view.quickbars?.['u-ana'][0]).toEqual([entry('act-ana'), null]);
+    expect(Object.keys(viewOf(state, gm).quickbars ?? {})).toEqual(['u-ana', 'u-bia']);
+  });
+});
+
 // --- Ficha ---------------------------------------------------------------------------------
 
 describe('sons em tempo real', () => {

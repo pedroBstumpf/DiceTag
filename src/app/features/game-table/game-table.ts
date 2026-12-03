@@ -43,6 +43,7 @@ import { BlobUrlService } from '../../shared/services/blob-url.service';
 import { BlobReader } from '../../core/services/blob-reader';
 import { SheetStore } from '../../core/services/sheet-store';
 import { SoundMixerService } from './services/sound-mixer.service';
+import { QuickbarAction } from './utils/quickbar-slots';
 import { VoiceService } from './services/voice.service';
 import { STREAMER_COLUMNS, StreamerOverlay } from './components/streamer-overlay/streamer-overlay';
 import { StreamerPanel } from './components/streamer-panel/streamer-panel';
@@ -708,8 +709,28 @@ export class GameTablePage {
     this.session.wallMode.set('line');
   }
 
+  /** Teclas 1–0: o mesmo que clicar no espaço da Quickbar à mostra. */
   private useSlot(index: number): void {
-    const entry = this.session.hotbar()[index];
-    if (entry) this.onActionUsed(entry);
+    const slot = this.session.quickbarSlots()[index];
+    if (slot) this.activateSlot(slot.action);
+  }
+
+  /** Clique num espaço da Quickbar: usa a ação, abre a janela, toca/para o som ou arma o efeito. */
+  activateSlot(action: QuickbarAction): void {
+    switch (action.kind) {
+      case 'use':
+        this.onActionUsed(action.entry);
+        return;
+      case 'open':
+        this.open(action.id);
+        return;
+      case 'sound':
+        void this.mixer.toggle(action.entry);
+        return;
+      case 'fx':
+        this.session.armFx(action.fx, action.label);
+        this.snackBar.open(`${action.label}: arraste no mapa para lançar`, undefined, { duration: 2500 });
+        return;
+    }
   }
 }

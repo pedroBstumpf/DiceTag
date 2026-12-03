@@ -9,6 +9,8 @@ import {
   GUILD_RESEARCH_COUNT,
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
+  QUICKBAR_COUNT,
+  QUICKBAR_SLOTS,
   SHEET_MAX_LEVEL,
   SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
@@ -349,6 +351,15 @@ const scene = z.strictObject({
 const move = z.strictObject({ placementId: id, x: coord, y: coord });
 /** Id de uma ficha: o da entrada ou o do token de NPC (`npc:<id>`). */
 const sheetRef = z.string().max(80).regex(/^(npc:)?[A-Za-z0-9_-]{1,64}$/);
+
+/** Espaço da Quickbar: referência a um objeto da mesa (ou um efeito). */
+const quickbarRef = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('entry'), id }),
+  z.strictObject({ kind: z.literal('lore'), id }),
+  z.strictObject({ kind: z.literal('tableItem'), id }),
+  z.strictObject({ kind: z.literal('inventory'), sheetId: sheetRef, inventoryId: id }),
+  z.strictObject({ kind: z.literal('fx'), fx: fxStyle }),
+]);
 const levelIndex = z.int().min(0).max(10);
 
 // --- Payload de cada comando ---------------------------------------------------
@@ -458,6 +469,12 @@ export const COMMAND_SCHEMAS = {
   addSkill: z.strictObject({ skill }),
   updateSkill: z.strictObject({ skillId: id, patch: z.strictObject(skillFields).partial() }),
   removeSkill: z.strictObject({ skillId: id }),
+  // Quickbar da conta: a barra inteira (a conta é carimbada pelo servidor)
+  setQuickbar: z.strictObject({
+    userId: accountId,
+    bar: z.int().min(0).max(QUICKBAR_COUNT - 1),
+    slots: z.array(quickbarRef.nullable()).max(QUICKBAR_SLOTS),
+  }),
 } satisfies Record<TableCommandType, z.ZodType>;
 
 /** Payload do comando `K` já validado. */

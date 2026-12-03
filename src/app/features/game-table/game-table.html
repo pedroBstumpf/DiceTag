@@ -119,7 +119,7 @@
       [style.right.px]="area.right"
       [style.left.px]="area.left"
     >
-      <app-action-bar class="pointer-events-auto max-w-full" (opened)="open($event)" (used)="onActionUsed($event)" />
+      <app-action-bar class="pointer-events-auto max-w-full" (opened)="open($event)" (activated)="activateSlot($event)" />
     </div>
   }
 

@@ -18,6 +18,23 @@ export function tokenSheetPlacement(sheetId: string): string | null {
   return sheetId.startsWith(NPC_TOKEN_SHEET) ? sheetId.slice(NPC_TOKEN_SHEET.length) : null;
 }
 
+/** Prefixo do id das janelas de item do inventário (equip:<id da ficha>:<id do item no inventário>). */
+export const EQUIPPED_WINDOW = 'equip:';
+
+/** Id da janela que mostra um item do inventário de uma ficha. */
+export function equippedWindowId(sheetId: string, inventoryId: string): string {
+  return `${EQUIPPED_WINDOW}${sheetId}:${inventoryId}`;
+}
+
+/** Ficha e item a partir do id da janela (null se não for janela de item do inventário). */
+export function parseEquippedWindow(id: string): { sheetId: string; inventoryId: string } | null {
+  if (!id.startsWith(EQUIPPED_WINDOW)) return null;
+  // O id do item não tem ":" (o da ficha pode ter: "npc:<token>")
+  const rest = id.slice(EQUIPPED_WINDOW.length);
+  const cut = rest.lastIndexOf(':');
+  return cut > 0 ? { sheetId: rest.slice(0, cut), inventoryId: rest.slice(cut + 1) } : null;
+}
+
 /** Aplica `fn` só à cena `sceneId` (cena inexistente = estado igual). */
 export function mapScene(state: TableState, sceneId: string, fn: (scene: Scene) => Scene): TableState {
   if (!state.scenes.some((sc) => sc.id === sceneId)) return state;

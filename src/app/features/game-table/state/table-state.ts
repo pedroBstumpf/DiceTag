@@ -11,6 +11,7 @@ import {
   withStatusBars,
 } from '../../../core/models/table-session.model';
 import { validChallenges } from './challenges';
+import { normalizeQuickbars } from './quickbar';
 
 /** Mesa nova (ou sem dados salvos). Já nasce no padrão atual das barras de status. */
 export const EMPTY_STATE: TableState = { scenes: [], activeSceneId: null, entries: [], statusBase: DEFAULT_STATUS_MAX };
@@ -48,6 +49,8 @@ export function normalizeState(raw: TableState | undefined): TableState {
       }
       return e;
     }),
+    // Quickbars com formas estragadas (barras ou espaços a mais/menos) abrem corrigidas
+    ...(raw.quickbars ? { quickbars: normalizeQuickbars(raw.quickbars) } : {}),
   };
   return state.statusBase === DEFAULT_STATUS_MAX ? state : rebaseTable(state);
 }
