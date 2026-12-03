@@ -24,6 +24,7 @@ import {
   RollConfig,
   MapLevel,
   SceneFolder,
+  SceneTag,
   SoundFolder,
   SoundZone,
   RollResult,
@@ -248,6 +249,7 @@ const NO_TABLE_ITEMS: TableItem[] = [];
 const NO_STROKES: Stroke[] = [];
 const NO_NOTES: MapNote[] = [];
 const NO_CHALLENGES: ChallengeBar[] = [];
+const NO_SCENE_TAGS: SceneTag[] = [];
 const NO_SKILLS: Skill[] = [];
 /** Tempo que o lembrete das Habilidades (rolagem de uma Automação) fica na tela. */
 export const SKILL_REMINDER_MS = 6000;
@@ -3120,6 +3122,32 @@ export class TableSessionService extends SheetStore {
   removeChallenge(challengeId: string): void {
     const sceneId = this.activeSceneId();
     if (sceneId) this.dispatch('removeChallenge', { sceneId, challengeId });
+  }
+
+  // --- Rótulos de Cena (só o mestre edita; todos na cena usam nas rolagens) ------
+
+  /** Rótulos de Cena da cena aberta (as condições que entram nas rolagens). */
+  readonly sceneTags = computed(() => this.activeScene()?.sceneTags ?? NO_SCENE_TAGS);
+
+  /** Cria um Rótulo de Cena na cena aberta. Só o mestre. */
+  addSceneTag(name: string, level: number): SceneTag | null {
+    const sceneId = this.activeSceneId();
+    const clean = name.trim();
+    if (!sceneId || !clean || this.role() !== 'gm') return null;
+    const tag: SceneTag = { id: newId(), name: clean, level };
+    this.dispatch('addSceneTag', { sceneId, tag });
+    return tag;
+  }
+
+  /** Altera nome e/ou nível de um Rótulo de Cena (valor final). Só o mestre. */
+  updateSceneTag(tagId: string, patch: Partial<Omit<SceneTag, 'id'>>): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId && this.role() === 'gm') this.dispatch('updateSceneTag', { sceneId, tagId, patch });
+  }
+
+  removeSceneTag(tagId: string): void {
+    const sceneId = this.activeSceneId();
+    if (sceneId && this.role() === 'gm') this.dispatch('removeSceneTag', { sceneId, tagId });
   }
 
   private findPlacement(placementId: string): TokenPlacement | undefined {

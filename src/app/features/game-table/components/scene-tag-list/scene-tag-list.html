@@ -1,0 +1,78 @@
+@if (sceneName() === null) {
+  <p class="p-4 text-center text-sm text-slate-500">Abra uma cena para ver os Rótulos de Cena.</p>
+} @else {
+  <!-- Cabeçalho: de qual cena são e, para o mestre, o formulário do novo rótulo -->
+  <div class="shrink-0 border-b border-white/10 p-3">
+    <p class="truncate text-[11px] text-slate-500">
+      Cena: <span class="font-book text-sm text-star-300">{{ sceneName() || 'Sem nome' }}</span>
+    </p>
+    @if (isGm()) {
+      <form class="mt-2 flex items-center gap-2" (submit)="$event.preventDefault(); add()">
+        <input
+          #nameInput
+          class="sheet-input h-9 min-w-0 flex-1"
+          placeholder="Novo rótulo (ex.: Escuridão)"
+          aria-label="Nome do novo rótulo"
+          [attr.maxlength]="nameMax"
+          [value]="draftName()"
+          (input)="draftName.set(nameInput.value)"
+        />
+        <app-level-diamond label="Nível do novo rótulo" [max]="maxLevel" [value]="draftLevel()" (picked)="draftLevel.set($event)" />
+        <button
+          type="submit"
+          class="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-astral-400 px-3 text-sm font-semibold text-ink-950 hover:bg-astral-300 disabled:cursor-not-allowed disabled:opacity-40"
+          [disabled]="!draftName().trim()"
+        >
+          <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
+          Rótulo
+        </button>
+      </form>
+    }
+  </div>
+
+  <!-- Lista: um rótulo por linha (nome e nível) -->
+  <ul class="min-h-0 flex-1 overflow-y-auto p-2">
+    @for (tag of session.sceneTags(); track tag.id) {
+      <li class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[0.03]">
+        <mat-icon class="!size-4 shrink-0 !text-[16px] text-astral-300">{{ icon }}</mat-icon>
+        @if (isGm()) {
+          <input
+            #tagName
+            class="sheet-input min-w-0 flex-1 font-book !text-base"
+            [attr.aria-label]="'Nome do rótulo ' + tag.name"
+            [attr.maxlength]="nameMax"
+            [value]="tag.name"
+            (change)="rename(tag, tagName)"
+            (keydown.enter)="tagName.blur()"
+          />
+          <app-level-diamond [label]="'Nível de ' + tag.name" [max]="maxLevel" [value]="tag.level" (picked)="setLevel(tag, $event)" />
+          <button
+            type="button"
+            class="grid size-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-red-500/15 hover:text-red-300"
+            [attr.aria-label]="'Excluir ' + tag.name"
+            matTooltip="Excluir rótulo"
+            (click)="remove(tag)"
+          >
+            <mat-icon class="!text-[18px]">delete</mat-icon>
+          </button>
+        } @else {
+          <span class="min-w-0 flex-1 truncate font-book text-base text-star-200">{{ tag.name }}</span>
+          <span class="font-display text-sm font-bold tabular-nums text-star-300" [attr.aria-label]="'Nível ' + tag.level">{{ tag.level }}</span>
+        }
+      </li>
+    } @empty {
+      <li class="py-8 text-center text-sm text-slate-500">
+        @if (isGm()) {
+          Nenhum rótulo nesta cena. Dê um nome e um nível acima.
+        } @else {
+          O mestre ainda não pôs rótulos nesta cena.
+        }
+      </li>
+    }
+  </ul>
+
+  <!-- Como entram nas rolagens -->
+  <p class="shrink-0 border-t border-white/10 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+    Na janela Rolar, cada rótulo vale o nível: um clique soma, o segundo subtrai e o terceiro tira da rolagem.
+  </p>
+}

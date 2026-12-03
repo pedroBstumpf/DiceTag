@@ -55,7 +55,30 @@ export interface Scene {
   challenges?: ChallengeBar[];
   /** Áreas de som ambiente (só o mestre vê e edita). Padrão: []. */
   soundZones?: SoundZone[];
+  /** Rótulos de Cena: condições da cena que entram nas rolagens de quem está nela. Padrão: []. */
+  sceneTags?: SceneTag[];
 }
+
+// --- Rótulos de Cena ----------------------------------------------------------
+
+/**
+ * Rótulo de Cena: uma condição da cena ("Escuridão", "Chuva forte"), com nome e nível. Funciona
+ * como as Etiquetas da ficha: na janela de rolagem, cada personagem na cena escolhe se ele soma
+ * (bônus), subtrai (penalidade) ou fica fora. Só o mestre cria, edita e exclui.
+ */
+export interface SceneTag {
+  id: string;
+  name: string;
+  /** Nível (SCENE_TAG_MIN_LEVEL a SCENE_TAG_MAX_LEVEL): o valor somado ou subtraído na rolagem. */
+  level: number;
+}
+
+/** Nível mínimo e máximo de um Rótulo de Cena. */
+export const SCENE_TAG_MIN_LEVEL = 1;
+export const SCENE_TAG_MAX_LEVEL = 12;
+/** Tamanho máximo do nome e quantidade máxima de rótulos por cena. */
+export const SCENE_TAG_NAME_MAX = 60;
+export const MAX_SCENE_TAGS = 50;
 
 // --- Som ambiente -------------------------------------------------------------
 

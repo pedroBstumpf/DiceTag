@@ -14,6 +14,7 @@ import {
   isTokenLocked,
   normalizeGuild,
   levelOf,
+  MAX_SCENE_TAGS,
   MAX_SKILLS,
   movePathBlocked,
   normalizeSheet,
@@ -512,6 +513,16 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   },
   updateChallenge: gmOnly(),
   removeChallenge: gmOnly(),
+
+  // Rótulos de Cena: só o mestre cria, edita e exclui (todos na cena os veem e usam nas rolagens)
+  addSceneTag: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const tags = sceneOf(ctx.state, p.sceneId)?.sceneTags ?? [];
+    if (ctx.full || tags.length >= MAX_SCENE_TAGS) return deny(FULL);
+    return tags.some((t) => t.id === p.tag.id) ? deny('Rótulo já existe.') : allow(p);
+  },
+  updateSceneTag: gmOnly(),
+  removeSceneTag: gmOnly(),
 
   // Chat: autor, conta, papel e horário vêm do servidor (ninguém fala em nome de outro).
   // Privada: só para outra pessoa que está na sala agora; o nome dela também vem do servidor.

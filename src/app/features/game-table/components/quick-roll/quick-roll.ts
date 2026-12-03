@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { DICE_KINDS, DiceKind, GUILD_DICE_KINDS, ROLL_OUTCOMES, RollConfig } from '../../../../core/models/table-session.model';
+import { DICE_KINDS, DiceKind, GUILD_DICE_KINDS, ROLL_OUTCOMES, RollConfig, SceneTag } from '../../../../core/models/table-session.model';
 import { Tag } from '../../../../core/models/tag.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { SkillReminder } from '../skill-reminder/skill-reminder';
@@ -13,6 +13,16 @@ import { NEGATED_TAG_PREFIX, StatusPick, clampSpirit, formatModifier, maxSpirit,
 interface ThemeGroup {
   theme: string;
   tags: SheetTagOption[];
+}
+
+/** Próximo sinal de uma escolha com três estados: fora → bônus (+) → penalidade (−) → fora. */
+function cycleSign(map: ReadonlyMap<string, 1 | -1>, id: string): Map<string, 1 | -1> {
+  const next = new Map(map);
+  const sign = next.get(id);
+  if (!sign) next.set(id, 1);
+  else if (sign === 1) next.set(id, -1);
+  else next.delete(id);
+  return next;
 }
 
 /** Agrupa as tags pela origem (tema ou item), na ordem da ficha. */
@@ -31,8 +41,11 @@ function groupByTheme(tags: SheetTagOption[]): ThemeGroup[] {
  * os demais e liberam o Custo: quanto de Espírito gastar, de 1 até o modificador total (o efeito é
  * narrativo). O 3d6 usa só o modificador fixo. Nada é salvo: ao abrir de novo, começa do zero.
  *
+ * Os Rótulos de Cena (condições da cena aberta, os mesmos para todos) funcionam como as etiquetas
+ * de status: cada clique soma o nível, subtrai ou tira da rolagem.
+ *
  * Arranjo horizontal: no topo, o dado e o modificador; no meio, uma coluna por assunto (Temas,
- * Itens, Etiquetas, Estudos e Treinos; a vazia não aparece, e cada uma rola por dentro); na base,
+ * Itens, Etiquetas, Rótulos de Cena, Estudos e Treinos; a vazia não aparece, e cada uma rola por dentro); na base,
  * o Custo de Espírito (sempre visível, liberado só com Aspecto mágico), o lembrete de Habilidades,
  * a fórmula e o botão Rolar. A largura acompanha o número de colunas, e em telas estreitas elas se empilham.
  */
@@ -79,6 +92,8 @@ export class QuickRoll {
   readonly itemGroups = computed(() => groupByTheme(this.session.itemTagsOf(this.sheetId() ?? undefined)));
   /** Etiquetas de status da ficha (as mesmas do token). */
   readonly statusTags = computed<Tag[]>(() => this.data()?.tags ?? []);
+  /** Rótulos de Cena da cena aberta (os mesmos para todos os personagens; a guilda não está na cena). */
+  readonly sceneTags = computed(() => (this.isGuild() ? [] : this.session.sceneTags()));
   /** Aspectos e Defeitos treinados por um estudo (usar já treina): ganham um ícone na coluna Temas. */
   readonly trainedTags = computed(() => this.session.trainedTagIdsOf(this.sheetId()));
   /** Estudos e Treinos do personagem (ligados sem modificador; acumulam SA ao rolar). */
@@ -108,18 +123,28 @@ export class QuickRoll {
   /** Quantas colunas aparecem: uma por assunto com conteúdo (0 no 3d6, que não usa etiquetas). */
   readonly columnCount = computed(() =>
     this.usesTags()
-      ? [this.themeGroups(), this.itemGroups(), this.statusTags(), this.studies()].filter((list) => list.length).length
+      ? [this.themeGroups(), this.itemGroups(), this.statusTags(), this.sceneTags(), this.studies()].filter((list) => list.length).length
       : 0,
   );
   /** Largura da janela pelo número de colunas (classes completas: o Tailwind lê o texto). */
-  readonly widthClass = computed(() => ['w-80', 'w-80', 'w-[34rem]', 'w-[50rem]', 'w-[64rem]'][this.columnCount()]);
-  /** Colunas da grade: empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`. */
-  readonly gridClass = computed(() => ['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 lg:grid-cols-3', 'sm:grid-cols-2 lg:grid-cols-4'][this.columnCount()]);
+  readonly widthClass = computed(() => ['w-80', 'w-80', 'w-[34rem]', 'w-[50rem]', 'w-[64rem]', 'w-[78rem]'][this.columnCount()]);
+  /**
+   * Colunas da grade: empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`
+   * (com cinco, três no `lg` e as cinco só a partir de `xl`).
+   */
+  readonly gridClass = computed(
+    () =>
+      ['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 lg:grid-cols-3', 'sm:grid-cols-2 lg:grid-cols-4', 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5'][
+        this.columnCount()
+      ],
+  );
 
   // --- Escolhas (só desta rolagem) -----------------------------------------
 
   private readonly themePicks = signal(new Set<string>());
   private readonly statusPicks = signal(new Map<string, 1 | -1>());
+  /** Rótulos de Cena escolhidos, com o sinal (mapa próprio: os ids não se misturam com os da ficha). */
+  private readonly scenePicks = signal(new Map<string, 1 | -1>());
 
   /** Habilidades dos Aspectos ligados nesta rolagem (lembrete; o 3d6 não usa Aspectos). */
   readonly skillNames = computed(() => (this.usesTags() ? this.session.aspectSkillNames(this.sheetId(), this.themePicks()) : []));
@@ -152,13 +177,24 @@ export class QuickRoll {
 
   /** Clique na etiqueta (de status ou de item): desligada → bônus → penalidade → desligada. */
   cycleStatus(tag: { id: string }): void {
-    this.statusPicks.update((map) => {
-      const next = new Map(map);
-      const sign = next.get(tag.id);
-      if (!sign) next.set(tag.id, 1);
-      else if (sign === 1) next.set(tag.id, -1);
-      else next.delete(tag.id);
-      return next;
+    this.statusPicks.update((map) => cycleSign(map, tag.id));
+  }
+
+  /** Sinal de um Rótulo de Cena: 1 (soma), −1 (subtrai) ou 0 (fora da rolagem). */
+  sceneSign(tag: SceneTag): number {
+    return this.scenePicks().get(tag.id) ?? 0;
+  }
+
+  /** Clique no Rótulo de Cena: fora → soma → subtrai → fora (como as Etiquetas). */
+  cycleScene(tag: SceneTag): void {
+    this.scenePicks.update((map) => cycleSign(map, tag.id));
+  }
+
+  /** Rótulos de Cena escolhidos, com o sinal do clique (o valor é o nível). */
+  private scenePicked(): StatusPick[] {
+    return this.sceneTags().flatMap((t) => {
+      const sign = this.scenePicks().get(t.id);
+      return sign ? [{ level: t.level, sign }] : [];
     });
   }
 
@@ -174,15 +210,23 @@ export class QuickRoll {
   /** Somar os itens ao total? Padrão: não (só aparecem na rolagem). */
   readonly addItems = signal(false);
 
-  /** Modificador somado aos dados: fixo + temas + etiquetas de status (+ itens, se ligado). 3d6: só o fixo. */
+  /**
+   * Modificador somado aos dados: fixo + temas + etiquetas de status + Rótulos de Cena (+ itens, se
+   * ligado). 3d6: só o fixo.
+   */
   readonly modifier = computed(() => {
     if (!this.usesTags()) return this.fixed();
     const levels = this.themeGroups()
       .flatMap((g) => g.tags)
       .filter((t) => this.themePicks().has(t.id))
       .map((t) => t.level);
-    return quickModifier(this.fixed(), levels, this.signedPicks(this.statusTags())) + (this.addItems() ? this.itemModifier() : 0);
+    return quickModifier(this.fixed(), levels, this.conditionPicks()) + (this.addItems() ? this.itemModifier() : 0);
   });
+
+  /** As condições escolhidas, com o sinal: etiquetas de status da ficha e Rótulos de Cena. */
+  private conditionPicks(): StatusPick[] {
+    return [...this.signedPicks(this.statusTags()), ...this.scenePicked()];
+  }
 
   // --- Custo de Espírito (só com Aspecto mágico) ----------------------------
 
@@ -226,8 +270,8 @@ export class QuickRoll {
   readonly formula = computed(() => this.dice() + formatModifier(this.modifier()));
 
   /**
-   * O que foi escolhido, para o servidor somar com a ficha atual (mesa online): só o fixo e as
-   * etiquetas de status vão como número; temas e itens vão pelos ids; o Custo, se há Aspecto mágico
+   * O que foi escolhido, para o servidor somar com a ficha atual (mesa online): o fixo, as etiquetas
+   * de status e os Rótulos de Cena vão como número; temas e itens vão pelos ids; o Custo, se há Aspecto mágico
    * (o servidor o limita ao modificador total que ele recalcula).
    */
   private serverConfig(): RollConfig {
@@ -239,7 +283,7 @@ export class QuickRoll {
     });
     return {
       dice: this.dice(),
-      modifier: quickModifier(this.fixed(), [], this.signedPicks(this.statusTags())),
+      modifier: quickModifier(this.fixed(), [], this.conditionPicks()),
       attributes: [...themes, ...items],
       addItems: this.addItems(),
       ...(this.hasMagic() && { spirit: this.manaCost() }),
