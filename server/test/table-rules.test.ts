@@ -864,16 +864,20 @@ describe('rolagem no servidor', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('tag mágica gasta Espírito; sem Espírito suficiente, não rola', () => {
-    const ok = performRoll(table(), { sheetId: 'pc-ana', roll: roll(['fogo'], { powers: { fogo: 3 } }), label: 'Bola de fogo', icon: '' }, ana, 'Ana', 1, 'm', fixed);
+  it('Aspecto mágico gasta o Custo escolhido (até o modificador total); sem Espírito suficiente, não rola', () => {
+    const ok = performRoll(table(), { sheetId: 'pc-ana', roll: roll(['fogo'], { spirit: 3 }), label: 'Bola de fogo', icon: '' }, ana, 'Ana', 1, 'm', fixed);
     expect(ok.ok).toBe(true);
     if (ok.ok) {
-      expect(ok.message.roll?.mana).toBe(3);
+      // Fogo soma o nível (4) ao fixo (1); gasta os 3 escolhidos
+      expect(ok.message.roll).toMatchObject({ modifier: 5, mana: 3 });
       expect(ok.commands[0]).toMatchObject({ type: 'updateEntry', payload: { entryId: 'pc-ana' } });
     }
+    // Custo acima do modificador total (5): o servidor limita
+    const capped = performRoll(table(), { sheetId: 'pc-ana', roll: roll(['fogo'], { spirit: 40 }), label: '', icon: '' }, ana, 'Ana', 1, 'm', fixed);
+    expect(capped.ok && capped.message.roll?.mana).toBe(5);
     const state = table();
     state.entries[0] = { ...state.entries[0], token: token(1) };
-    const refused = performRoll(state, { sheetId: 'pc-ana', roll: roll(['fogo']), label: '', icon: '' }, ana, 'Ana', 1, 'm', fixed);
+    const refused = performRoll(state, { sheetId: 'pc-ana', roll: roll(['fogo'], { spirit: 2 }), label: '', icon: '' }, ana, 'Ana', 1, 'm', fixed);
     expect(refused.ok).toBe(false);
   });
 
@@ -965,12 +969,12 @@ describe('rolagem no servidor', () => {
       };
       const state = table();
       state.entries.push({ id: 'ref', kind: 'npc', name: 'Lobo', createdAt: 0, worldNpcId: 'lobo', controllerUserId: 'u-ana' });
-      const out = performRoll(state, { sheetId: 'ref', roll: roll(['garra']), label: '', icon: '' }, ana, 'Ana', 1, 'm', fixed, new WorldView((id) => (id === 'lobo' ? lobo : null)));
+      const out = performRoll(state, { sheetId: 'ref', roll: roll(['garra'], { spirit: 2 }), label: '', icon: '' }, ana, 'Ana', 1, 'm', fixed, new WorldView((id) => (id === 'lobo' ? lobo : null)));
       expect(out.ok).toBe(true);
       if (!out.ok) return;
       expect(out.message.roll).toMatchObject({ modifier: 3, mana: 2 });
       expect(out.world?.item.id).toBe('lobo');
-      // Espírito padrão (12) − 2 de Mana
+      // Espírito padrão (12) − 2 de Custo
       expect(out.world?.token.bars.find((b) => b.id === 'status-spirit')?.value).toBe(10);
     });
   });

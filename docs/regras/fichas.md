@@ -92,13 +92,16 @@ atualize aqui quando a regra mudar.
   (`RollConfig.attributes` = ids das tags). O **nível atual** é lido na hora (`tagLevelsOf` → `effectiveModifier`),
   então subir a tag na ficha atualiza todas as ações que a usam. Fórmulas exibidas usam `session.formulaOf(action)`.
   Tag apagada vale 0; trocar o dono da ação limpa as tags ligadas.
-- **Tags mágicas** (`ThemeTag.magic`, só tags, não defeitos; botão `auto_awesome` em cada tag do tema na ficha): numa
-  rolagem de 2d12 valem o **Poder** escolhido (1 até o nível atual, `powerOf`) no lugar do nível e gastam essa Mana da
-  barra **Espírito** (`MANA_BAR` = `status-spirit`). Na ação, o Poder fica salvo em `RollConfig.powers` (id → Poder;
-  ausente = o nível; se a tag descer, é limitado ao nível) e é editado na `EntryWindow`; no "Rolar", é escolhido na hora.
-  Regras puras em `utils/dice.ts` (`withPowers` troca nível por Poder; `manaCost` soma o Poder das mágicas ligadas; 3d6
-  não gasta) + spec. Na sessão: `actionLevels` (usado por `useAction` e `formulaOf`), `manaCostOf`, `manaOf`,
-  `manaShortfall` e `spendMana` (via `updateStatus`; nunca abaixo de 0). **Sem Espírito suficiente, não rola**:
+- **Aspectos mágicos** (`ThemeTag.magic`, só tags, não defeitos; botão `auto_awesome` em cada tag do tema na ficha):
+  somam o nível ao modificador como os demais. Uma rolagem de 2d12 com **algum** Aspecto mágico ligado gasta um
+  **Custo** único da barra **Espírito** (`MANA_BAR` = `status-spirit`), escolhido por quem rola entre 1 e o
+  **modificador total** da rolagem (2d12+7 → de 1 a 7; modificador ≤ 0 → 1); o efeito do Custo é narrativo. Não há mais
+  gasto por Aspecto (o antigo Poder, `RollConfig.powers`, é obsoleto e ignorado; o esquema do servidor ainda o aceita
+  para ações salvas antigas). Na ação, o Custo fica salvo em `RollConfig.spirit` (ausente = 1; limitado na hora ao
+  modificador atual) e é editado na `EntryWindow`; no "Rolar", é o campo Custo da base da janela.
+  Regras puras em `utils/dice.ts` (`usesMagic`, `maxSpirit`, `clampSpirit`; `manaCost` = Custo limitado, 0 sem Aspecto
+  mágico ou no 3d6) + spec. O servidor recalcula o modificador e limita o Custo (`performRoll`). Na sessão:
+  `manaCostOf`, `manaOf`, `manaShortfall` e `spendMana` (via `updateStatus`; nunca abaixo de 0). **Sem Espírito suficiente, não rola**:
   `useAction` devolve `RollRefused { refused }` (a página mostra o aviso) e o `QuickRoll` não chama `quickRoll`.
   `RollResult.mana` guarda o gasto (cartão do chat: ícone `auto_awesome`, "−N"). Ação de NPC usada sem o token dele
   selecionado gasta do Espírito da ficha do NPC (no bestiário, se for referência).
@@ -233,10 +236,11 @@ atualize aqui quando a regra mudar.
   quem age (`actorSheetId`); cada etiqueta (de status ou de item) vira bônus ou penalidade (clique: + → − → fora; sem nível vale 1), regra
   pura em `quickModifier` (`utils/dice.ts`). `session.quickRoll` grava no chat ("Rolagem", ícone `casino`).
   **Janela em colunas:** no topo, o dado e o modificador; no meio, uma coluna por assunto, nesta ordem: Temas (tags e
-  defeitos; no pé, o Poder das tags mágicas), Itens (todos os equipados; no pé, "Somar itens ao total"), Etiquetas (as
+  defeitos), Itens (todos os equipados; no pé, "Somar itens ao total"), Etiquetas (as
   condições) e Estudos e Treinos. Coluna vazia não aparece e cada uma rola por dentro; a largura acompanha o número de
   colunas (`columnCount`), empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`. Na base,
-  o gasto de Espírito, o lembrete de Habilidades, a fórmula e o botão Rolar.
+  o **Custo** de Espírito (sempre no lugar, desativado até ligar um Aspecto mágico), o lembrete de Habilidades, a
+  fórmula e o botão Rolar.
 - **Rolagem** (`RollConfig { dice: '2d12' | '3d6', modifier, attributes? }`, puro em `utils/dice.ts`):
   2d12 → total < 0 falha crítica · < 12 falha · 12–17 sucesso parcial · 18–23 sucesso · **24+ sucesso crítico**
   (4d12, só da guilda: as mesmas faixas em dobro);

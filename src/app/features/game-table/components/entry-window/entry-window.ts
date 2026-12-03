@@ -16,7 +16,7 @@ import {
   hasSheet,
 } from '../../../../core/models/table-session.model';
 import { SheetTagOption, TableSessionService } from '../../services/table-session.service';
-import { NEGATED_TAG_PREFIX, attributeSign, baseTagId, formatModifier, powerOf, rollUsesTags } from '../../utils/dice';
+import { NEGATED_TAG_PREFIX, attributeSign, baseTagId, clampSpirit, formatModifier, maxSpirit, rollUsesTags } from '../../utils/dice';
 import { FxPicker } from '../fx-picker/fx-picker';
 
 /** Faixas de resultado de cada dado (legenda da configuração da rolagem). */
@@ -105,16 +105,18 @@ export class EntryWindow {
     this.patchRoll({ addItems: !this.addItems() || undefined });
   }
 
+  /** Tags que entram no total: sem estudos (só acumulam SA); itens só com "Somar itens ao total". */
+  private readonly countedTags = computed(() => this.linkedTags().filter((t) => !t.study && (!t.item || this.addItems())));
+  /** Modificador total da ação (fixo + tags que entram no total). */
+  readonly totalModifier = computed(() => this.countedTags().reduce((sum, t) => sum + this.tagValue(t), this.roll().modifier));
+
   /** Composição do modificador, ex.: "+1 fixo +3 Esgrima −2 Medo = +2 · itens +1 (fora do total)". */
   readonly breakdown = computed(() => {
-    // Estudos não entram no modificador (só acumulam SA); itens só com "Somar itens ao total"
-    const counted = this.linkedTags().filter((t) => !t.study && (!t.item || this.addItems()));
     const items = this.linkedTags().filter((t) => t.item && !this.addItems());
-    const parts = [`${this.modifierText(this.roll().modifier)} fixo`, ...counted.map((t) => `${this.modifierText(this.tagValue(t))} ${t.text}`)];
-    const total = counted.reduce((sum, t) => sum + this.tagValue(t), this.roll().modifier);
+    const parts = [`${this.modifierText(this.roll().modifier)} fixo`, ...this.countedTags().map((t) => `${this.modifierText(this.tagValue(t))} ${t.text}`)];
     const itemSum = items.reduce((sum, t) => sum + this.tagValue(t), 0);
     const outside = items.length ? ` · itens ${this.modifierText(itemSum)} (fora do total)` : '';
-    return `${parts.join(' ')} = ${this.modifierText(total)}${outside}`;
+    return `${parts.join(' ')} = ${this.modifierText(this.totalModifier())}${outside}`;
   });
 
   /** Sinal da tag nesta ação: 1 (soma), −1 (penalidade, só itens) ou 0 (desligada). */
@@ -122,29 +124,22 @@ export class EntryWindow {
     return this.linkedSigns().get(tag.id) ?? 0;
   }
 
-  /** Valor da tag na rolagem desta ação (nível com o sinal escolhido; desligada = o nível; mágica = o Poder). */
+  /** Valor da tag na rolagem desta ação (nível com o sinal escolhido; desligada = o nível). */
   tagValue(tag: SheetTagOption): number {
-    if (tag.magic) return this.power(tag);
     return tag.level * (this.signOf(tag) || 1);
   }
 
-  // --- Tags mágicas: Poder (salvo na ação) e Mana --------------------------
+  // --- Custo de Espírito (salvo na ação; só com Aspecto mágico) -------------
 
-  /** Tags mágicas ligadas a esta ação (cada uma com o seu Poder). */
-  readonly linkedMagic = computed(() => this.linkedTags().filter((t) => t.magic));
-  /** Mana (Espírito) gasta ao usar a ação. */
-  readonly manaCost = computed(() => {
-    const entry = this.entry();
-    return entry && this.usesTags() ? this.session.manaCostOf(entry) : 0;
-  });
+  /** A ação usa algum Aspecto mágico? Só então o Custo aparece. */
+  readonly hasMagic = computed(() => this.usesTags() && this.linkedTags().some((t) => t.magic));
+  /** Maior Custo: o modificador total da ação (no mínimo 1). */
+  readonly spiritMax = computed(() => maxSpirit(this.totalModifier()));
+  /** Espírito gasto ao usar a ação: o Custo salvo, entre 1 e o modificador total. */
+  readonly manaCost = computed(() => (this.hasMagic() ? clampSpirit(this.roll().spirit, this.totalModifier()) : 0));
 
-  /** Poder da tag mágica nesta ação (1 até o nível atual; sem escolha = o nível). */
-  power(tag: SheetTagOption): number {
-    return powerOf(tag.level, this.roll().powers?.[tag.id]);
-  }
-
-  stepPower(tag: SheetTagOption, delta: number): void {
-    this.patchRoll({ powers: { ...this.roll().powers, [tag.id]: powerOf(tag.level, this.power(tag) + delta) } });
+  stepSpirit(delta: number): void {
+    this.patchRoll({ spirit: clampSpirit(this.manaCost() + delta, this.totalModifier()) });
   }
 
   /**
@@ -159,10 +154,8 @@ export class EntryWindow {
     if (!sign) next = tag.id;
     else if (sign > 0 && tag.item) next = NEGATED_TAG_PREFIX + tag.id;
     const attributes = next ? [...others, next] : others;
-    // Desligar uma tag mágica descarta o Poder salvo dela
-    const { [tag.id]: _dropped, ...kept } = this.roll().powers ?? {};
-    const powers = next ? this.roll().powers : Object.keys(kept).length ? kept : undefined;
-    this.patchRoll({ attributes: attributes.length ? attributes : undefined, powers });
+    // `powers`: o antigo Poder por tag mágica (obsoleto), descartado ao mexer nas tags
+    this.patchRoll({ attributes: attributes.length ? attributes : undefined, powers: undefined });
   }
 
   tagClass(tag: SheetTagOption): string {
@@ -177,7 +170,7 @@ export class EntryWindow {
   /** Dica da tag: tema (ou item equipado) de origem e, nos itens, o que o próximo clique faz. */
   tagHint(tag: SheetTagOption): string {
     if (tag.study) return 'Estudo ou treino: sem modificador; a cada uso, 12+ soma 1 SA, sucesso crítico soma 2 e falha crítica tira 1';
-    if (tag.magic) return `${tag.theme} · mágica: vale o Poder escolhido e gasta essa quantidade de Espírito`;
+    if (tag.magic) return `${tag.theme} · Aspecto mágico: a ação gasta o Custo de Espírito escolhido abaixo`;
     if (!tag.item) return tag.theme + (tag.flaw ? ' · defeito' : '');
     const sign = this.signOf(tag);
     const next = sign > 0 ? 'clique: penalidade' : sign < 0 ? 'clique: tirar' : 'clique: bônus';

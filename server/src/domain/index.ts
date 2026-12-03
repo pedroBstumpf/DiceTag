@@ -65,7 +65,7 @@ export {
   type FogView,
   type VisionSource,
 } from '../../../src/app/features/game-table/state/player-view';
-export { baseTagId, levelUpText, manaCost, studyGain, trainStudy, withPowers, type TagLevels } from '../../../src/app/features/game-table/utils/dice';
+export { baseTagId, levelUpText, manaCost, studyGain, trainStudy, type TagLevels } from '../../../src/app/features/game-table/utils/dice';
 export { studyEventsText, trainSheetStudies } from '../../../src/app/features/game-table/utils/studies';
 export { movePathBlocked } from '../../../src/app/features/game-table/utils/walls';
 export { doorSeen, wallsToSegments, type Segment } from '../../../src/app/features/game-table/utils/visibility';

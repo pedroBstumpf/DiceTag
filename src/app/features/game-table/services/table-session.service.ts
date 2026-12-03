@@ -76,7 +76,6 @@ import {
   rollUsesTags,
   studyGain,
   trainStudy,
-  withPowers,
 } from '../utils/dice';
 import { inventoryRow, itemTagId, itemTagLevel, quantityOf } from '../utils/inventory';
 import { linkedTagOf, studyEventsText, trainSheetStudies, trainedTagIds } from '../utils/studies';
@@ -182,7 +181,7 @@ export interface ActionUse {
   levelUps: string[];
 }
 
-/** Rolagem recusada antes de rolar (ex.: falta Mana para as tags mágicas). */
+/** Rolagem recusada antes de rolar (ex.: falta Espírito para o Custo do Aspecto mágico). */
 export interface RollRefused {
   refused: string;
 }
@@ -921,8 +920,8 @@ export class TableSessionService extends SheetStore {
     const config = entry.roll ?? DEFAULT_ROLL;
     const actorSheet = this.actor()?.id === entry.ownerEntryId ? this.actorSheetId() : null;
     const sheet = sheetId ?? actorSheet ?? entry.ownerEntryId;
-    // O nível atual das tags da ficha que agiu entra no modificador (tags mágicas: o Poder da ação)
-    const levels = this.actionLevels(config, sheet);
+    // O nível atual das tags da ficha que agiu entra no modificador; com Aspecto mágico, gasta o Custo salvo na ação
+    const levels = this.tagLevelsOf(sheet ?? undefined);
     const mana = manaCost(config, levels, this.magicTagIds(sheet));
     const shortfall = this.manaShortfall(sheet, mana);
     if (shortfall) return { refused: shortfall };
@@ -973,8 +972,8 @@ export class TableSessionService extends SheetStore {
    * nome da ficha `sheetId` (ou do mestre/conta, sem ficha). `studies`: estudos ligados a esta
    * rolagem (sem modificador; acumulam SA conforme o resultado). `itemModifier`: valor das
    * etiquetas de itens escolhidas (exibido à parte no chat); `itemsAdded`: ele já está em `modifier`.
-   * `mana`: Poder somado das tags mágicas escolhidas, gasto do Espírito (quem chama confere antes
-   * com `manaShortfall`; aqui o gasto nunca deixa a barra abaixo de 0).
+   * `mana`: Custo de Espírito escolhido (só com Aspecto mágico), gasto da barra (quem chama confere
+   * antes com `manaShortfall`; aqui o gasto nunca deixa a barra abaixo de 0).
    */
   quickRoll(
     dice: DiceKind,
@@ -2176,25 +2175,20 @@ export class TableSessionService extends SheetStore {
    */
   formulaOf(action: TableEntry, sheetId = action.ownerEntryId): string {
     const roll = action.roll ?? DEFAULT_ROLL;
-    return formatRoll(roll, this.actionLevels(roll, sheetId));
+    return formatRoll(roll, this.tagLevelsOf(sheetId ?? undefined));
   }
 
-  // --- Tags mágicas: Poder e Mana (barra Espírito) -------------------------
+  // --- Aspectos mágicos: Custo de Espírito ---------------------------------
 
   /** Ids das tags mágicas da ficha. */
   magicTagIds(sheetId: string | null | undefined): ReadonlySet<string> {
     return new Set(this.themeTagsOf(sheetId ?? undefined).filter((t) => t.magic).map((t) => t.id));
   }
 
-  /** Níveis das tags da ficha para uma ação: as mágicas valem o Poder salvo nela (até o nível atual). */
-  private actionLevels(roll: RollConfig, sheetId: string | null | undefined): TagLevels {
-    return withPowers(roll, this.tagLevelsOf(sheetId ?? undefined), this.magicTagIds(sheetId));
-  }
-
-  /** Mana (Espírito) gasta ao usar a ação, com o Poder salvo nela. */
+  /** Espírito gasto ao usar a ação: o Custo salvo nela, se ela usa algum Aspecto mágico (senão 0). */
   manaCostOf(action: TableEntry, sheetId = action.ownerEntryId): number {
     const roll = action.roll ?? DEFAULT_ROLL;
-    return manaCost(roll, this.actionLevels(roll, sheetId), this.magicTagIds(sheetId));
+    return manaCost(roll, this.tagLevelsOf(sheetId ?? undefined), this.magicTagIds(sheetId));
   }
 
   /** Mana disponível (valor atual do Espírito) da ficha; null = sem ficha. */
@@ -2203,7 +2197,7 @@ export class TableSessionService extends SheetStore {
     return data ? (data.bars.find((b) => b.id === MANA_BAR)?.value ?? 0) : null;
   }
 
-  /** Motivo para não rolar: a ficha não tem Espírito suficiente para o Poder das tags mágicas (null = pode). */
+  /** Motivo para não rolar: a ficha não tem Espírito suficiente para o Custo escolhido (null = pode). */
   manaShortfall(sheetId: string | null | undefined, cost: number): string | null {
     if (cost <= 0) return null;
     const mana = this.manaOf(sheetId);

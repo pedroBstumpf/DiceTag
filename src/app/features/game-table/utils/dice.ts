@@ -143,37 +143,32 @@ export function finalPower(
   return powerModifier(characterModifier(roll), roll.outcome) + items;
 }
 
-// --- Tags mágicas: Poder e Mana ------------------------------------------------
+// --- Aspectos mágicos: Custo de Espírito ---------------------------------------
 
-/** Poder de uma tag mágica: o escolhido, entre 1 e o nível atual (sem escolha = o nível). */
-export function powerOf(level: number, chosen?: number): number {
-  if (level < 1) return 0;
-  return Math.min(level, Math.max(1, Math.round(chosen ?? level)));
+/** A rolagem usa algum Aspecto mágico (`magic` = ids deles)? 3d6 não usa tags. */
+export function usesMagic(roll: RollConfig, magic: ReadonlySet<string>): boolean {
+  if (!rollUsesTags(roll.dice)) return false;
+  return (roll.attributes ?? []).some((a) => attributeSign(a) > 0 && magic.has(baseTagId(a)));
+}
+
+/** Maior Custo de Espírito de uma rolagem: o modificador total dela (no mínimo 1). */
+export function maxSpirit(modifier: number): number {
+  return Math.max(1, Math.round(modifier));
+}
+
+/** Custo escolhido, entre 1 e o modificador total (sem escolha = 1). */
+export function clampSpirit(chosen: number | undefined, modifier: number): number {
+  return Math.min(maxSpirit(modifier), Math.max(1, Math.round(chosen ?? 1)));
 }
 
 /**
- * Níveis das tags com o Poder no lugar do nível nas tags mágicas (`magic` = ids delas),
- * conforme `roll.powers`. É o que a rolagem e a fórmula da ação usam.
- */
-export function withPowers(roll: RollConfig, levels: TagLevels, magic: ReadonlySet<string>): TagLevels {
-  if (!magic.size) return levels;
-  const next = new Map(levels);
-  for (const id of magic) {
-    const level = levels.get(id);
-    if (level !== undefined) next.set(id, powerOf(level, roll.powers?.[id]));
-  }
-  return next;
-}
-
-/**
- * Mana gasta pela rolagem: a soma do Poder das tags mágicas ligadas (`levels` já com o Poder,
- * de `withPowers`). 3d6 não usa tags, então não gasta.
+ * Espírito gasto pela rolagem: com algum Aspecto mágico ligado, o Custo escolhido por quem rola
+ * (`roll.spirit`, entre 1 e o modificador total; o efeito é narrativo). Sem Aspecto mágico, 0.
+ * Os Aspectos mágicos somam o nível ao modificador, como os demais.
  */
 export function manaCost(roll: RollConfig, levels: TagLevels, magic: ReadonlySet<string>): number {
-  if (!rollUsesTags(roll.dice)) return 0;
-  return (roll.attributes ?? [])
-    .filter((a) => attributeSign(a) > 0 && magic.has(baseTagId(a)))
-    .reduce((sum, a) => sum + Math.max(0, levels.get(baseTagId(a)) ?? 0), 0);
+  if (!usesMagic(roll, magic)) return 0;
+  return clampSpirit(roll.spirit, effectiveModifier(roll, levels));
 }
 
 /** Etiqueta de status ligada na rolagem básica: soma (+1) ou subtrai (−1) o nível dela. */

@@ -100,13 +100,13 @@ describe('TableSessionService (fachada)', () => {
     expect(session.pickUpDrop(drop.id, `npc:${token.id}`)).toBeNull();
   });
 
-  it('tags mágicas: a ação vale o Poder salvo, gasta Espírito e é recusada sem Espírito', async () => {
+  it('Aspecto mágico: soma o nível, gasta o Custo salvo na ação e é recusada sem Espírito', async () => {
     const pc = session.addEntry('character');
     const theme = session.sheetOf(pc).themes[0];
     session.updateSheet(pc.id, { themes: [{ ...theme, tags: [{ id: 'fogo', text: 'Fogo', level: 5, magic: true }] }, ...session.sheetOf(pc).themes.slice(1)] });
-    const action = session.addEntry('automation', { ownerEntryId: pc.id, roll: { dice: '2d12', modifier: 0, attributes: ['fogo'], powers: { fogo: 3 } } });
+    const action = session.addEntry('automation', { ownerEntryId: pc.id, roll: { dice: '2d12', modifier: 0, attributes: ['fogo'], spirit: 3 } });
 
-    expect(session.formulaOf(action)).toBe('2d12+3');
+    expect(session.formulaOf(action)).toBe('2d12+5');
     expect(session.manaCostOf(action)).toBe(3);
     const use = session.useAction(action, pc.id);
     expect('refused' in use).toBe(false);
