@@ -18,7 +18,7 @@ import { FxPicker } from '../fx-picker/fx-picker';
   host: { class: 'glass block max-h-[calc(100dvh-8rem)] w-64 overflow-y-auto rounded-xl p-3 shadow-xl shadow-black/40' },
   template: `
     <h4 class="pb-2 font-display text-sm tracking-wide text-star-300">Efeitos especiais</h4>
-    <app-fx-picker [value]="session.fxStyle()" (picked)="session.fxStyle.set($event)" />
+    <app-fx-picker [value]="session.fxStyle()" [pinnable]="true" (picked)="session.fxStyle.set($event)" />
     <p class="pt-3 text-[11px] leading-relaxed text-slate-500">{{ hint() }}</p>
 
     <!-- Fixar no mapa: os próximos efeitos ficam na cena, repetindo -->

@@ -55,7 +55,7 @@
           <button
             type="button"
             class="flex h-9 w-full items-center gap-2 rounded-lg pl-3 pr-1 text-left text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
-            [attr.draggable]="isGm() ? 'true' : null"
+            draggable="true"
             (dragstart)="onTableItemDragStart($event, item.id)"
             (click)="opened.emit(item.id)"
           >
@@ -80,7 +80,7 @@
       @if (isGm() || guilds().length) {
         <ng-container *ngTemplateOutlet="section; context: { title: 'Guildas', kind: 'guild', list: guilds() }" />
       }
-      <p class="px-2 text-[11px] leading-relaxed text-slate-500">Arraste uma ficha até o mapa para colocar o token.</p>
+      <p class="px-2 text-[11px] leading-relaxed text-slate-500">Arraste uma ficha até o mapa para colocar o token, ou até a barra de baixo para abri-la com um clique.</p>
     }
 
     <!-- Sons e ambientação -->
@@ -91,8 +91,8 @@
     <!-- Ações automatizadas, agrupadas por dono -->
     @case ('automations') {
       <p class="mb-3 rounded-lg bg-white/5 px-3 py-2 text-xs leading-relaxed text-slate-400">
-        Cada ação rola 2d12 ou 3d6 + modificador e pode lançar um efeito especial. Ela aparece na barra de baixo
-        de quem age: o jogador vê as do personagem dele; o mestre, as do token selecionado.
+        Cada ação rola 2d12 ou 3d6 + modificador e pode lançar um efeito especial. Arraste uma ação até a barra
+        de baixo para usá-la com um clique (ou pelas teclas 1–0).
       </p>
       @if (session.role() === 'gm') {
         <ng-container *ngTemplateOutlet="section; context: { title: 'Gerais do mestre', kind: 'automation', list: session.automationsOf(null) }" />
@@ -151,7 +151,7 @@
     @for (entry of list; track entry.id) {
       <div
         class="group flex h-9 cursor-pointer items-center gap-2 rounded-lg pl-2 pr-1 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
-        [attr.draggable]="kind === 'character' || kind === 'npc' ? 'true' : null"
+        [attr.draggable]="renamingId() === entry.id ? null : 'true'"
         (dragstart)="onDragStart($event, entry)"
         (click)="renamingId() !== entry.id && opened.emit(entry.id)"
         (dblclick)="renamingId.set(entry.id)"

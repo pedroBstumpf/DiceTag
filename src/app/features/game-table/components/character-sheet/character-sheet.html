@@ -686,7 +686,12 @@
         } @else {
         <div class="flex flex-col gap-1.5">
           @for (action of automations(); track action.id) {
-            <div class="flex h-11 items-center gap-2.5 rounded-lg bg-white/5 pl-3 pr-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10">
+            <!-- Arrastar a linha até a barra de baixo põe a ação nela -->
+            <div
+              class="flex h-11 cursor-grab items-center gap-2.5 rounded-lg bg-white/5 pl-3 pr-1.5 text-sm text-slate-200 transition-colors hover:bg-white/10"
+              draggable="true"
+              (dragstart)="onAutomationDragStart($event, action)"
+            >
               <mat-icon class="!size-5 shrink-0 !text-[20px] text-amber-300">{{ action.icon ?? 'bolt' }}</mat-icon>
               <button type="button" class="min-w-0 flex-1 truncate text-left" matTooltip="Configurar" (click)="openEntry.emit(action.id)">
                 {{ action.name }}

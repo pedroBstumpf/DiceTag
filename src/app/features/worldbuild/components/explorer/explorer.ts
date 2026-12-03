@@ -7,7 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WORLD_ITEM_META, WorldItem, WorldItemType } from '../../../../core/models/world-item.model';
 import { MAX_WORLDS } from '../../../../core/models/world.model';
-import { ITEM_DRAG_TYPE, ItemDragData } from '../../../../core/models/table-session.model';
+import { ITEM_DRAG_TYPE, ItemDragData, QUICKBAR_DRAG_TYPE, QuickbarRef } from '../../../../core/models/table-session.model';
 import { WorldsService } from '../../../../core/services/worlds.service';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { WorldbuildService, byTreeOrder } from '../../services/worldbuild.service';
@@ -269,11 +269,20 @@ export class Explorer {
   // --- Arrastar e soltar ---------------------------------------------------
 
   onDragStart(event: DragEvent, item: WorldItem): void {
-    if (this.readonly()) return;
-    this.draggedId = item.id;
-    event.dataTransfer?.setData('text/plain', item.name);
     if (!event.dataTransfer) return;
-    event.dataTransfer.effectAllowed = 'move';
+    // Na mesa, qualquer item (não pasta) pode ir para a Quickbar, mesmo em só leitura (jogador);
+    // fora da mesa ninguém aceita esse tipo
+    if (item.type !== 'folder') {
+      const ref: QuickbarRef = { kind: 'lore', id: item.id };
+      event.dataTransfer.setData(QUICKBAR_DRAG_TYPE, JSON.stringify(ref));
+    }
+    if (this.readonly()) {
+      event.dataTransfer.effectAllowed = 'copy';
+      return;
+    }
+    this.draggedId = item.id;
+    event.dataTransfer.setData('text/plain', item.name);
+    event.dataTransfer.effectAllowed = 'copyMove';
     // Na mesa, itens (cartões) também podem ser largados no mapa
     if (item.type === 'item') {
       const data: ItemDragData = { source: 'world', itemId: item.id };

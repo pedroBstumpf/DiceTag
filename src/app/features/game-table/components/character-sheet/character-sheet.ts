@@ -15,6 +15,8 @@ import {
   DEFAULT_ROLL,
   GOAL_STEPS,
   NPC_TOKEN_SHEET,
+  QUICKBAR_DRAG_TYPE,
+  QuickbarRef,
   RaceRef,
   RaceSlot,
   SHEET_AGES,
@@ -613,11 +615,19 @@ export class CharacterSheetView {
   readonly worldAutomations = computed(() => !!this.worldNpc());
   /** Texto de ajuda da aba conforme onde as automações moram. */
   readonly automationsHint = computed(() => {
-    if (this.worldAutomations()) return 'Automações deste NPC, válidas em todas as mesas do mundo. Na mesa, elas ficam na barra de ações; lá também dá para escolher ícone, tags e efeito especial.';
-    if (this.data()?.level === 'character') return 'Ações deste personagem, criadas pelo jogador ou pelo mestre. Também ficam na barra de ações (teclas 1–0). Ao configurar uma automação, ligue tags dos temas: o nível delas entra no modificador e acompanha a ficha.';
-    if (this.entry()?.worldNpcId) return 'Automações deste NPC: ficam no NPC do mundo e valem em todas as mesas dele. Também aparecem na barra de ações (teclas 1–0).';
-    return 'Ações deste NPC. Também ficam na barra de ações (teclas 1–0).';
+    if (this.worldAutomations()) return 'Automações deste NPC, válidas em todas as mesas do mundo. Na mesa, dá para configurar ícone, tags e efeito especial.';
+    if (this.data()?.level === 'character') return 'Ações deste personagem, criadas pelo jogador ou pelo mestre. Arraste uma até a barra de baixo para usá-la com um clique (ou pelas teclas 1–0). Ao configurar uma automação, ligue tags dos temas: o nível delas entra no modificador e acompanha a ficha.';
+    if (this.entry()?.worldNpcId) return 'Automações deste NPC: ficam no NPC do mundo e valem em todas as mesas dele. Arraste uma até a barra de baixo para usá-la com um clique.';
+    return 'Ações deste NPC. Arraste uma até a barra de baixo para usá-la com um clique.';
   });
+
+  /** Arrastar uma ação até a Quickbar (a barra de baixo da mesa) a põe lá. */
+  onAutomationDragStart(event: DragEvent, action: TableEntry): void {
+    if (!event.dataTransfer) return;
+    const ref: QuickbarRef = { kind: 'entry', id: action.id };
+    event.dataTransfer.setData(QUICKBAR_DRAG_TYPE, JSON.stringify(ref));
+    event.dataTransfer.effectAllowed = 'copy';
+  }
 
   /** Ações desta ficha. */
   readonly automations = computed(() => {

@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { WorldItem } from '../../../../core/models/world-item.model';
-import { ITEM_DRAG_TYPE, ItemDragData, TABLE_ENTRY_META, TableEntry, TableEntryKind, TableRole, hasSheet } from '../../../../core/models/table-session.model';
+import { ITEM_DRAG_TYPE, ItemDragData, QUICKBAR_DRAG_TYPE, QuickbarRef, TABLE_ENTRY_META, TableEntry, TableEntryKind, TableRole, hasSheet } from '../../../../core/models/table-session.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { Explorer } from '../../../worldbuild/components/explorer/explorer';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
@@ -118,12 +118,18 @@ export class SidePanel {
   /** Lista "Itens da mesa" aberta. */
   readonly tableItemsOpen = signal(true);
 
-  /** Mestre: arrastar um item da mesa até o mapa o larga no chão (itens do mundo vêm do explorador). */
+  /**
+   * Arrastar um item da mesa: todos podem pôr na Quickbar; só o mestre o larga no chão do mapa
+   * (itens do mundo vêm do explorador).
+   */
   onTableItemDragStart(event: DragEvent, itemId: string): void {
-    if (!event.dataTransfer || !this.isGm()) return;
+    if (!event.dataTransfer) return;
+    const ref: QuickbarRef = { kind: 'tableItem', id: itemId };
+    event.dataTransfer.setData(QUICKBAR_DRAG_TYPE, JSON.stringify(ref));
+    event.dataTransfer.effectAllowed = 'copyMove';
+    if (!this.isGm()) return;
     const data: ItemDragData = { source: 'table', itemId };
     event.dataTransfer.setData(ITEM_DRAG_TYPE, JSON.stringify(data));
-    event.dataTransfer.effectAllowed = 'move';
   }
 
   // --- Ações ---------------------------------------------------------------
@@ -157,15 +163,17 @@ export class SidePanel {
     this.opened.emit(entry.id);
   }
 
-  /** Personagens/NPCs podem ser arrastados até o mapa para colocar o token (NPC: só quem pode editá-lo). */
+  /**
+   * Arrastar um arquivo da lista: qualquer um vai para a Quickbar (a barra confere o que a conta pode
+   * pôr); personagens e NPCs também vão até o mapa para colocar o token (NPC: só quem pode editá-lo).
+   */
   onDragStart(event: DragEvent, entry: TableEntry): void {
-    if (entry.kind === 'npc' && !this.session.canEdit(entry)) {
-      event.preventDefault();
-      return;
-    }
-    if (!event.dataTransfer || (entry.kind !== 'character' && entry.kind !== 'npc')) return;
-    event.dataTransfer.setData(TOKEN_DRAG_TYPE, entry.id);
+    if (!event.dataTransfer) return;
+    const ref: QuickbarRef = { kind: 'entry', id: entry.id };
+    event.dataTransfer.setData(QUICKBAR_DRAG_TYPE, JSON.stringify(ref));
     event.dataTransfer.effectAllowed = 'copy';
+    const token = entry.kind === 'character' || (entry.kind === 'npc' && this.session.canEdit(entry));
+    if (token) event.dataTransfer.setData(TOKEN_DRAG_TYPE, entry.id);
   }
 
   /** Imagem do token da ficha (guilda: a imagem dela; NPC do bestiário: a do NPC do mundo), para o avatar da lista. */
