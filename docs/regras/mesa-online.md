@@ -190,8 +190,8 @@ atualize aqui quando a regra mudar.
   primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).
 - **Quickbars:** comando `setQuickbar` com a conta carimbada pelo servidor (`ctx.viewer.userId`); o jogador só
   acrescenta o que passa em `canPinToQuickbar` no estado projetado dele e na Lore revelada (`ctx.world`). A projeção
-  (`ownQuickbars`) manda a cada jogador só as barras dele, com as fichas e os itens da mesa que ele não recebe como espaço
-  vazio. O mestre recebe todas (comando cru), mas a tela mostra só as dele. `canEditEntry` mora em
+  (`ownQuickbars`) manda a cada jogador só as barras dele, com as fichas, os itens da mesa e as linhas de inventário que
+  ele não recebe como espaço vazio. O mestre recebe todas (comando cru), mas a tela mostra só as dele. `canEditEntry` mora em
   `realtime/entry-access.ts` (as regras usam a projeção sem import circular).
 - **Fichas dos outros:** com `Viewer.shared` (mesa online), o personagem de outro jogador abre em só leitura.
 - **Limites:** a ficha é gravada por campo, mas cada campo vai inteiro (duas pessoas mexendo no inventário ao mesmo

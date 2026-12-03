@@ -254,16 +254,20 @@ atualize aqui quando a regra mudar.
 - **Por conta, montadas à mão:** `TableState.quickbars` = id da conta (mesa local sem conta: `local`) →
   `QUICKBAR_COUNT` (5) barras de `QUICKBAR_SLOTS` (10) espaços `QuickbarRef | null`. A referência aponta para o objeto,
   que continua no lugar dele: `entry` (automação, personagem, NPC, guilda, som), `lore` (item do mundo, nunca pasta),
-  `tableItem` (`TableState.items`) ou `fx` (forma + cor). Nada entra sozinho; o "Agindo" não troca a barra.
+  `tableItem` (`TableState.items`), `inventory` (`sheetId` + `inventoryId`: uma linha do inventário de uma ficha, com a
+  personalização; abre na `EquippedItemWindow`, id `equippedWindowId` em `state/helpers.ts`) ou `fx` (forma + cor). Nada
+  entra sozinho; o "Agindo" não troca a barra. Espaço vazio: sempre o ícone `add_link` (não muda com o papel).
 - **Comando `setQuickbar { userId, bar, slots }`** (`state/quickbar.ts` + spec): a barra inteira, valor final (pôr,
   tirar e trocar dois espaços = um comando). Sem Ctrl+Z. `normalizeQuickbars` corrige formas estragadas.
 - **Barra inicial:** enquanto a conta não gravou nenhuma barra, a 1 é calculada (`initialQuickbar`: jogador = ações do
   primeiro personagem dele; mestre = as gerais). A primeira mudança grava antes a barra 1 (`writeQuickbar`).
 - **Quem põe o quê (`canPinToQuickbar`, tela e servidor):** mestre tudo; jogador só o que recebe — fichas presentes,
-  guilda de que é membro, ações dos personagens dele e dos NPCs que controla, Lore em pasta revelada, itens da mesa e
-  efeitos; som nunca. O servidor só confere o que é **novo** na barra (reorganizar o que perdeu o acesso continua valendo).
+  guilda de que é membro, ações dos personagens dele e dos NPCs que controla, Lore em pasta revelada, itens da mesa,
+  itens de inventários que ele recebe (mesmo fora da Lore revelada; `inventoryHolder` no estado projetado — o NPC do
+  bestiário, cujo inventário mora no mundo, fica de fora) e efeitos; som nunca. O servidor só confere o que é **novo** na barra (reorganizar o que perdeu o acesso continua valendo).
 - **Arrastar** (`QUICKBAR_DRAG_TYPE`, JSON de `QuickbarRef`; o mapa não aceita esse tipo): aba Fichas, aba Ações,
-  aba Automações da ficha, "Itens da mesa" (todos; largar no mapa continua só do mestre), nome do som na aba Sons,
+  aba Automações da ficha, aba Inventário da ficha (na mesa, quem vê o inventário; largar no mapa continua só de quem
+  edita), "Itens da mesa" (todos; largar no mapa continua só do mestre), nome do som na aba Sons,
   explorador da Lore (também no só leitura do jogador, aí só para a barra) e as formas do menu de Efeitos
   (`FxPicker` com `pinnable`, com a cor escolhida). Soltar em espaço ocupado substitui; arrastar um espaço até outro troca.
 - **Clique / teclas 1–0** (`GameTablePage.activateSlot`, a partir de `resolveQuickbarSlot` em `utils/quickbar-slots.ts`

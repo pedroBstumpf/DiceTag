@@ -835,6 +835,12 @@ export class TableSessionService extends SheetStore {
       entry: (id: string) => byId.get(id),
       lore: (id: string) => (this.canSeeLoreItem(id) ? lore.get(id) : undefined),
       tableItem: (id: string) => items.get(id),
+      // Item do inventário: o nome como o inventário mostra (só de ficha que a conta pode abrir)
+      inventory: (sheetId: string, inventoryId: string) => {
+        if (!this.canOpenSheet(sheetId)) return undefined;
+        const entry = this.inventoryOf(sheetId).find((i) => i.id === inventoryId);
+        return entry ? inventoryRow(entry, { own: lore, table: items }).name : undefined;
+      },
     };
     return this.activeQuickbarRefs().map((ref) => resolveQuickbarSlot(ref, sources));
   });

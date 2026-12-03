@@ -7,6 +7,7 @@ import {
   QuickbarRef,
   TableState,
 } from '../../../core/models/table-session.model';
+import { inventoryHolder } from './inventory';
 import { Viewer, controlsNpc, isGuildMember, ownsCharacter } from './permissions';
 
 /**
@@ -33,6 +34,9 @@ function validRef(raw: unknown): QuickbarRef | null {
   const ref = raw as Partial<Record<string, unknown>>;
   if ((ref['kind'] === 'entry' || ref['kind'] === 'lore' || ref['kind'] === 'tableItem') && typeof ref['id'] === 'string' && ref['id']) {
     return { kind: ref['kind'], id: ref['id'] };
+  }
+  if (ref['kind'] === 'inventory' && typeof ref['sheetId'] === 'string' && ref['sheetId'] && typeof ref['inventoryId'] === 'string' && ref['inventoryId']) {
+    return { kind: 'inventory', sheetId: ref['sheetId'], inventoryId: ref['inventoryId'] };
   }
   const fx = ref['fx'] as Partial<Record<string, unknown>> | undefined;
   if (ref['kind'] === 'fx' && fx && typeof fx['color'] === 'string' && FX_KINDS.some((k) => k.id === fx['kind'])) {
@@ -61,7 +65,15 @@ export function normalizeQuickbars(raw: unknown): Record<string, Quickbar[]> {
 export function sameRef(a: QuickbarRef | null, b: QuickbarRef | null): boolean {
   if (!a || !b) return a === b;
   if (a.kind === 'fx' || b.kind === 'fx') return a.kind === 'fx' && b.kind === 'fx' && a.fx.kind === b.fx.kind && a.fx.color === b.fx.color;
+  if (a.kind === 'inventory' || b.kind === 'inventory') {
+    return a.kind === 'inventory' && b.kind === 'inventory' && a.sheetId === b.sheetId && a.inventoryId === b.inventoryId;
+  }
   return a.kind === b.kind && a.id === b.id;
+}
+
+/** A linha `inventoryId` está no inventário da ficha `sheetId`, como o estado a traz? */
+function hasInventoryRow(state: TableState, sheetId: string, inventoryId: string): boolean {
+  return !!inventoryHolder(state, sheetId)?.sheet.inventory.some((i) => i.id === inventoryId);
 }
 
 function sameBar(a: Quickbar, b: Quickbar): boolean {
@@ -98,6 +110,7 @@ export function setQuickbar(state: TableState, { userId, bar, slots }: { userId:
  * - fichas: personagens e NPCs presentes; guilda só de que é membro;
  * - automação: só as do personagem dele ou do NPC que controla;
  * - som: nunca (a aba Sons é do mestre);
+ * - item de inventário: o de uma ficha cujo inventário a conta recebe (mesmo se o item não está na Lore);
  * - itens da mesa: os que existem (todos veem); efeitos: sempre.
  */
 export function canPinToQuickbar(ref: QuickbarRef, state: TableState, viewer: Viewer, loreVisible: (id: string) => boolean): boolean {
@@ -109,6 +122,9 @@ export function canPinToQuickbar(ref: QuickbarRef, state: TableState, viewer: Vi
       return (state.items ?? []).some((i) => i.id === ref.id);
     case 'lore':
       return loreVisible(ref.id);
+    case 'inventory':
+      // Item de um inventário que a conta recebe (o dela, ou um que ela pode ver), mesmo fora da Lore
+      return hasInventoryRow(state, ref.sheetId, ref.inventoryId);
     case 'entry': {
       const entry = state.entries.find((e) => e.id === ref.id);
       if (!entry) return false;
@@ -140,7 +156,12 @@ export function ownQuickbars(state: TableState, userId: string | undefined, visi
   if (!visible) return { [userId]: mine };
   const entries = new Set(visible.entries.map((e) => e.id));
   const items = new Set((visible.items ?? []).map((i) => i.id));
-  const keep = (ref: QuickbarRef | null) =>
-    !ref || (ref.kind === 'entry' ? entries.has(ref.id) : ref.kind === 'tableItem' ? items.has(ref.id) : true);
+  const keep = (ref: QuickbarRef | null) => {
+    if (!ref) return true;
+    if (ref.kind === 'entry') return entries.has(ref.id);
+    if (ref.kind === 'tableItem') return items.has(ref.id);
+    if (ref.kind === 'inventory') return hasInventoryRow(visible, ref.sheetId, ref.inventoryId);
+    return true;
+  };
   return { [userId]: mine.map((bar) => bar.map((ref) => (keep(ref) ? ref : null))) };
 }

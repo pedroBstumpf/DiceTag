@@ -12,7 +12,12 @@ const lore: Record<string, WorldItem> = {
   pasta: { id: 'pasta', type: 'folder', name: 'Pasta', parentId: null, createdAt: 0, updatedAt: 0 },
 };
 const items: Record<string, TableItem> = { mapa: { id: 'mapa', name: 'Mapa', createdAt: 0 } };
-const sources: QuickbarSources = { entry: (id) => entries[id], lore: (id) => lore[id], tableItem: (id) => items[id] };
+const sources: QuickbarSources = {
+  entry: (id) => entries[id],
+  lore: (id) => lore[id],
+  tableItem: (id) => items[id],
+  inventory: (sheetId, inventoryId) => (sheetId === 'heroi' && inventoryId === 'i1' ? 'Espada do avô' : undefined),
+};
 
 describe('resolveQuickbarSlot', () => {
   it('automação usa; som toca; ficha abre', () => {
@@ -25,6 +30,15 @@ describe('resolveQuickbarSlot', () => {
     expect(resolveQuickbarSlot({ kind: 'lore', id: 'carta' }, sources)).toMatchObject({ icon: 'description', action: { kind: 'open', id: 'carta' } });
     expect(resolveQuickbarSlot({ kind: 'lore', id: 'pasta' }, sources)).toBeNull();
     expect(resolveQuickbarSlot({ kind: 'tableItem', id: 'mapa' }, sources)).toMatchObject({ label: 'Mapa', action: { kind: 'open', id: 'mapa' } });
+  });
+
+  it('item do inventário abre a janela dele, com o nome personalizado', () => {
+    expect(resolveQuickbarSlot({ kind: 'inventory', sheetId: 'heroi', inventoryId: 'i1' }, sources)).toMatchObject({
+      label: 'Espada do avô',
+      icon: 'backpack',
+      action: { kind: 'open', id: 'equip:heroi:i1' },
+    });
+    expect(resolveQuickbarSlot({ kind: 'inventory', sheetId: 'heroi', inventoryId: 'sumiu' }, sources)).toBeNull();
   });
 
   it('o que não existe (ou a conta não vê) fica vazio', () => {

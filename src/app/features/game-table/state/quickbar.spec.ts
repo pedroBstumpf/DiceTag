@@ -128,6 +128,35 @@ describe('canPinToQuickbar', () => {
   });
 });
 
+describe('canPinToQuickbar: itens do inventário', () => {
+  const withInventory = (): TableState => {
+    const s = state();
+    s.entries = s.entries.map((e) => (e.id === 'heroi' ? { ...e, sheet: { inventory: [{ id: 'i1', itemId: 'secreto' }] } as never } : e));
+    return s;
+  };
+
+  it('jogador põe item de inventário que recebe, mesmo fora da Lore; linha inexistente não', () => {
+    const lore = () => false;
+    expect(canPinToQuickbar({ kind: 'inventory', sheetId: 'heroi', inventoryId: 'i1' }, withInventory(), ana, lore)).toBe(true);
+    expect(canPinToQuickbar({ kind: 'inventory', sheetId: 'heroi', inventoryId: 'x' }, withInventory(), ana, lore)).toBe(false);
+    expect(canPinToQuickbar({ kind: 'inventory', sheetId: 'sumiu', inventoryId: 'i1' }, withInventory(), ana, lore)).toBe(false);
+  });
+
+  it('normaliza e compara referências de inventário', () => {
+    const inv: QuickbarRef = { kind: 'inventory', sheetId: 'npc:t1', inventoryId: 'i1' };
+    expect(normalizeQuickbars({ ana: [[inv, { kind: 'inventory', sheetId: 'x' }]] })['ana'][0].slice(0, 2)).toEqual([inv, null]);
+    expect(sameRef(inv, { ...inv })).toBe(true);
+    expect(sameRef(inv, { ...inv, inventoryId: 'i2' })).toBe(false);
+  });
+
+  it('na projeção, item de inventário que a conta não recebe vira espaço vazio', () => {
+    const inv: QuickbarRef = { kind: 'inventory', sheetId: 'heroi', inventoryId: 'i1' };
+    const s = setQuickbar(withInventory(), { userId: 'ana', bar: 0, slots: [inv] });
+    expect(ownQuickbars(s, 'ana', withInventory())['ana'][0][0]).toEqual(inv);
+    expect(ownQuickbars(s, 'ana', state())['ana'][0][0]).toBeNull();
+  });
+});
+
 describe('ownQuickbars', () => {
   it('a conta recebe só as barras dela', () => {
     let s = setQuickbar(state(), { userId: 'ana', bar: 0, slots: [fx] });

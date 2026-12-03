@@ -161,12 +161,15 @@ export const QUICKBAR_SLOTS = 10;
  * - `entry`: arquivo da mesa (automação, personagem, NPC, guilda, som);
  * - `lore`: item do mundo da mesa (explorador da aba Lore), de qualquer tipo menos pasta;
  * - `tableItem`: item criado na mesa (`TableState.items`);
+ * - `inventory`: uma linha do inventário de uma ficha (com a personalização dela; `sheetId` = id da
+ *   entrada ou `npc:<id do token>`), aberta na janela de item equipado;
  * - `fx`: efeito especial (forma + cor).
  */
 export type QuickbarRef =
   | { kind: 'entry'; id: string }
   | { kind: 'lore'; id: string }
   | { kind: 'tableItem'; id: string }
+  | { kind: 'inventory'; sheetId: string; inventoryId: string }
   | { kind: 'fx'; fx: FxStyle };
 
 /** Uma barra: `QUICKBAR_SLOTS` espaços (null = vazio). */

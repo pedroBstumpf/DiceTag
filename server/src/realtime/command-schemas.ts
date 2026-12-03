@@ -289,14 +289,6 @@ export const rollConfig = z.strictObject({
 });
 const fxStyle = z.strictObject({ kind: fxKindSchema, color });
 
-/** Espaço da Quickbar: referência a um objeto da mesa (ou um efeito). */
-const quickbarRef = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('entry'), id }),
-  z.strictObject({ kind: z.literal('lore'), id }),
-  z.strictObject({ kind: z.literal('tableItem'), id }),
-  z.strictObject({ kind: z.literal('fx'), fx: fxStyle }),
-]);
-
 const entryFields = {
   name: text(100),
   createdAt: timestamp,
@@ -359,6 +351,15 @@ const scene = z.strictObject({
 const move = z.strictObject({ placementId: id, x: coord, y: coord });
 /** Id de uma ficha: o da entrada ou o do token de NPC (`npc:<id>`). */
 const sheetRef = z.string().max(80).regex(/^(npc:)?[A-Za-z0-9_-]{1,64}$/);
+
+/** Espaço da Quickbar: referência a um objeto da mesa (ou um efeito). */
+const quickbarRef = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('entry'), id }),
+  z.strictObject({ kind: z.literal('lore'), id }),
+  z.strictObject({ kind: z.literal('tableItem'), id }),
+  z.strictObject({ kind: z.literal('inventory'), sheetId: sheetRef, inventoryId: id }),
+  z.strictObject({ kind: z.literal('fx'), fx: fxStyle }),
+]);
 const levelIndex = z.int().min(0).max(10);
 
 // --- Payload de cada comando ---------------------------------------------------

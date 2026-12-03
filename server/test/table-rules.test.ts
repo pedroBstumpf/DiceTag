@@ -379,6 +379,21 @@ describe('Quickbars', () => {
     expect(pin(Array.from({ length: 11 }, () => fx)).ok).toBe(false);
   });
 
+  it('jogador põe itens dos inventários que recebe, mesmo fora da Lore revelada', () => {
+    const withItem = (): TableState => {
+      const state = table();
+      state.entries = state.entries.map((e) =>
+        e.id === 'pc-ana' || e.id === 'npc-orc' ? { ...e, sheet: { ...e.sheet!, inventory: [{ id: 'inv-1', itemId: 'reliquia' }] } } : e,
+      );
+      return state;
+    };
+    const inv = (sheetId: string) => ({ kind: 'inventory', sheetId, inventoryId: 'inv-1' });
+    expect(pin([inv('pc-ana')], ana, withItem()).ok).toBe(true);
+    expect(pin([inv('npc-orc')], ana, withItem()).ok).toBe(false); // a ficha do Orc não chega ao jogador
+    expect(pin([{ kind: 'inventory', sheetId: 'pc-ana', inventoryId: 'sumiu' }], ana, withItem()).ok).toBe(false);
+    expect(pin([{ kind: 'inventory', sheetId: 'x y', inventoryId: 'inv-1' }], ana, withItem()).ok).toBe(false); // formato
+  });
+
   it('o que já estava na barra pode ser reorganizado mesmo sem acesso', () => {
     const state = { ...table(), quickbars: { 'u-ana': [[entry('act-gm')]] } } as unknown as TableState;
     expect(pin([null, entry('act-gm')], ana, state).ok).toBe(true);

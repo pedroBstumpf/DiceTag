@@ -8,6 +8,7 @@ import {
   TableItem,
 } from '../../../core/models/table-session.model';
 import { WORLD_ITEM_META, WorldItem } from '../../../core/models/world-item.model';
+import { equippedWindowId } from '../state/helpers';
 
 /**
  * Espaço da Quickbar pronto para a tela: o que mostrar e o que o clique faz. Função pura: a sessão
@@ -40,6 +41,8 @@ export interface QuickbarSources {
   entry: (id: string) => TableEntry | undefined;
   lore: (id: string) => WorldItem | undefined;
   tableItem: (id: string) => TableItem | undefined;
+  /** Nome da linha do inventário (com a personalização da ficha). */
+  inventory: (sheetId: string, inventoryId: string) => string | undefined;
 }
 
 /** "Bola de fogo · Fogo" (a cor sem nome fica só com a forma). */
@@ -61,6 +64,12 @@ export function resolveQuickbarSlot(ref: QuickbarRef | null, sources: QuickbarSo
     case 'tableItem': {
       const item = sources.tableItem(ref.id);
       return item ? { action: { kind: 'open', id: item.id }, label: item.name || 'Item', icon: 'inventory_2', color: 'text-amber-300' } : null;
+    }
+    case 'inventory': {
+      const name = sources.inventory(ref.sheetId, ref.inventoryId);
+      if (name === undefined) return null;
+      const action: QuickbarAction = { kind: 'open', id: equippedWindowId(ref.sheetId, ref.inventoryId) };
+      return { action, label: name || 'Item', icon: 'backpack', color: 'text-amber-300' };
     }
     case 'lore': {
       const item = sources.lore(ref.id);
