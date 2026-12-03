@@ -35,8 +35,17 @@ describe('o que cada papel vê', () => {
 
   it('jogador não vê NPCs fora da visão; personagens sempre aparecem; o mestre vê tudo', () => {
     const tokens = [token('npc', 50), token('npc', 500), token('character', 500)];
-    expect(visibleTokensFor(tokens, 'player', fog).map((t) => t.placement.id)).toEqual(['npc-50', 'character-500']);
-    expect(visibleTokensFor(tokens, 'gm', fog)).toBe(tokens);
+    expect(visibleTokensFor(tokens, 'player', fog, 70).map((t) => t.placement.id)).toEqual(['npc-50', 'character-500']);
+    expect(visibleTokensFor(tokens, 'gm', fog, 70)).toBe(tokens);
+  });
+
+  it('token grande aparece se qualquer parte dele estiver na visão, mesmo com o centro na névoa', () => {
+    const npcAt = (id: string, x: number, size: number) =>
+      resolveToken({ id, entryId: 'npc', x, y: 50, size }, entry('npc'), defaultToken('npc'));
+    // Centro em x=150, fora do quadrado 0–100; grade de 70 px
+    const big = npcAt('grande', 150, 3); // raio 105: a borda entra na visão
+    const small = npcAt('pequeno', 150, 1); // raio 35: fica todo na névoa
+    expect(visibleTokensFor([big, small], 'player', fog, 70).map((t) => t.placement.id)).toEqual(['grande']);
   });
 
   it('jogador não vê anotações só do mestre nem fora da visão, mas lembra as exploradas', () => {

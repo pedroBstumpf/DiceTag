@@ -42,6 +42,9 @@ const EXCEPTIONS = [
       'GHSA-qv2w-fc3h-pm27',
       'GHSA-rgjp-p5j7-w36x',
       'GHSA-wpwg-r92p-fjjh',
+      // Publicados em 2026-12 (afetam tar < 8.0.0): mesmo caso, sem correção no tar 7.
+      'GHSA-xm6h-2993-3ch9',
+      'GHSA-9hmx-4f52-v64x',
     ],
   },
 ];
