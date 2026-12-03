@@ -7,10 +7,14 @@ import {
   GOAL_STEPS,
   GUILD_RANK_MAX_MEMBERS,
   GUILD_RESEARCH_COUNT,
+  MAX_SCENE_TAGS,
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
   QUICKBAR_COUNT,
   QUICKBAR_SLOTS,
+  SCENE_TAG_MAX_LEVEL,
+  SCENE_TAG_MIN_LEVEL,
+  SCENE_TAG_NAME_MAX,
   SHEET_MAX_LEVEL,
   SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
@@ -274,6 +278,13 @@ const challengeFields = {
 };
 const challenge = z.strictObject({ id, ...challengeFields });
 
+/** Rótulo de Cena: nome e nível de 1 a 12 (o valor somado ou subtraído nas rolagens). */
+const sceneTagFields = {
+  name: z.string().min(1).max(SCENE_TAG_NAME_MAX),
+  level: z.int().min(SCENE_TAG_MIN_LEVEL).max(SCENE_TAG_MAX_LEVEL),
+};
+const sceneTag = z.strictObject({ id, ...sceneTagFields });
+
 /** Habilidade da mesa: nome de uma palavra (sem espaços) e os textos dos dois níveis. */
 const skillText = z.strictObject({ effect: text(SKILL_TEXT_MAX), counter: text(SKILL_TEXT_MAX) });
 const skillFields = { name: z.string().min(1).max(SKILL_NAME_MAX).regex(/^\S+$/, 'nome com espaço'), level1: skillText, level2: skillText };
@@ -360,6 +371,7 @@ const scene = z.strictObject({
   effects: z.array(fixedFx).max(100).optional(),
   challenges: z.array(challenge).max(20).optional(),
   soundZones: z.array(soundZone).max(200).optional(),
+  sceneTags: z.array(sceneTag).max(MAX_SCENE_TAGS).optional(),
 });
 
 const move = z.strictObject({ placementId: id, x: coord, y: coord });
@@ -465,6 +477,10 @@ export const COMMAND_SCHEMAS = {
   addChallenge: z.strictObject({ sceneId: id, challenge }),
   updateChallenge: z.strictObject({ sceneId: id, challengeId: id, patch: z.strictObject(challengeFields).partial() }),
   removeChallenge: z.strictObject({ sceneId: id, challengeId: id }),
+  // Rótulos de Cena
+  addSceneTag: z.strictObject({ sceneId: id, tag: sceneTag }),
+  updateSceneTag: z.strictObject({ sceneId: id, tagId: id, patch: z.strictObject(sceneTagFields).partial() }),
+  removeSceneTag: z.strictObject({ sceneId: id, tagId: id }),
   // Chat
   addChatMessage: z.strictObject({ message: chatMessage }),
   clearChat: z.strictObject({}),

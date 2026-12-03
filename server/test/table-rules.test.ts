@@ -308,6 +308,28 @@ describe('Barras de Desafio', () => {
   });
 });
 
+describe('Rótulos de Cena', () => {
+  const tag = { id: 'escuro', name: 'Escuridão', level: 3 };
+
+  it('só o mestre cria, altera e remove', () => {
+    expect(run('addSceneTag', { sceneId: 's1', tag }, ana).ok).toBe(false);
+    expect(run('addSceneTag', { sceneId: 's1', tag }, gm).ok).toBe(true);
+    const state = { ...table() };
+    state.scenes = state.scenes.map((s) => (s.id === 's1' ? { ...s, sceneTags: [tag] } : s));
+    expect(run('updateSceneTag', { sceneId: 's1', tagId: 'escuro', patch: { level: 5 } }, ana, state).ok).toBe(false);
+    expect(run('updateSceneTag', { sceneId: 's1', tagId: 'escuro', patch: { level: 5 } }, gm, state).ok).toBe(true);
+    expect(run('removeSceneTag', { sceneId: 's1', tagId: 'escuro' }, ana, state).ok).toBe(false);
+    expect(run('removeSceneTag', { sceneId: 's1', tagId: 'escuro' }, gm, state).ok).toBe(true);
+    expect(run('addSceneTag', { sceneId: 's1', tag }, gm, state).ok).toBe(false); // id repetido
+  });
+
+  it('nível de 1 a 12 e nome não vazio', () => {
+    expect(run('addSceneTag', { sceneId: 's1', tag: { ...tag, level: 0 } }, gm).ok).toBe(false);
+    expect(run('addSceneTag', { sceneId: 's1', tag: { ...tag, level: 13 } }, gm).ok).toBe(false);
+    expect(run('addSceneTag', { sceneId: 's1', tag: { ...tag, name: '' } }, gm).ok).toBe(false);
+  });
+});
+
 describe('Habilidades da mesa', () => {
   const skill = { id: 'golpe', name: 'Golpe', level1: { effect: 'Bate @+2', counter: 'Cai' }, level2: { effect: 'Bate @x2', counter: 'Cai feio' } };
   const withSkills = (): TableState => ({ ...table(), skills: [skill, { ...skill, id: 'fuga', name: 'Fuga' }] });

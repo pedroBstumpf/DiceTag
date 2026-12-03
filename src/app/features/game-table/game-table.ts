@@ -51,6 +51,7 @@ import { StreamerPanel } from './components/streamer-panel/streamer-panel';
 import { SkillList } from './components/skill-list/skill-list';
 import { SkillReminder } from './components/skill-reminder/skill-reminder';
 import { SKILL_ICON } from './components/skill-card/skill-card';
+import { SCENE_TAG_ICON, SceneTagList } from './components/scene-tag-list/scene-tag-list';
 import { ScrollMirror } from './directives/scroll-mirror.directive';
 import { ShowcaseMirror } from './services/showcase-mirror.service';
 import { SKILL_REMINDER_MS, TableSessionService, tokenSheetPlacement } from './services/table-session.service';
@@ -62,7 +63,7 @@ interface WindowContent {
   icon: string;
   color: string;
   /** Tipo de conteúdo, usado para escolher o componente. */
-  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer' | 'skills';
+  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer' | 'skills' | 'scene-tags';
 }
 
 /** Prefixo do id das janelas "Token" (token:<id do token colocado>). */
@@ -71,6 +72,8 @@ const TOKEN_WINDOW = 'token:';
 const STREAMER_WINDOW = 'streamer';
 /** Id da janela da lista de Habilidades da mesa. */
 export const SKILLS_WINDOW = 'skills';
+/** Id da janela dos Rótulos de Cena (da cena aberta). */
+export const SCENE_TAGS_WINDOW = 'scene-tags';
 /** Para onde o mestre pode mandar uma janela: a transmissão (Modo Streamer) ou a tela dos jogadores. */
 type ShowTarget = 'stream' | 'players';
 const STREAM_ONLY: readonly ShowTarget[] = ['stream'];
@@ -114,6 +117,7 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
   race: { width: 460, height: 680 },
   streamer: { width: 380, height: 640 },
   skills: { width: 760, height: 640 },
+  'scene-tags': { width: 380, height: 460 },
 };
 
 /** Espaço ocupado por cada barra (para enquadrar o mapa na área livre). */
@@ -164,6 +168,7 @@ const PEEK_SIDE_SPACE = 360;
     StreamerPanel,
     SkillList,
     SkillReminder,
+    SceneTagList,
     ScrollMirror,
     EntryWindow,
     CharacterSheetView,
@@ -420,6 +425,10 @@ export class GameTablePage {
     // Lista de Habilidades da mesa (todos abrem; só o mestre edita). A visão do streamer não tem janelas
     if (id === SKILLS_WINDOW) {
       return this.streamer() ? null : { title: 'Habilidades da mesa', icon: SKILL_ICON, color: 'text-astral-300', type: 'skills' };
+    }
+    // Rótulos de Cena da cena aberta (todos abrem; só o mestre edita)
+    if (id === SCENE_TAGS_WINDOW) {
+      return this.streamer() ? null : { title: 'Rótulos de Cena', icon: SCENE_TAG_ICON, color: 'text-astral-300', type: 'scene-tags' };
     }
     if (id.startsWith(TOKEN_WINDOW)) {
       const token = this.session.resolvedTokenById(id.slice(TOKEN_WINDOW.length));

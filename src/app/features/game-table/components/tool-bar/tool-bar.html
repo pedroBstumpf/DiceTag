@@ -40,6 +40,22 @@
   >
     <mat-icon>military_tech</mat-icon>
   </button>
+  <!-- Rótulos de Cena (todos abrem; só o mestre edita) -->
+  <button
+    type="button"
+    class="relative grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+    matTooltip="Rótulos de Cena"
+    matTooltipPosition="right"
+    aria-label="Rótulos de Cena"
+    (click)="sceneTagsOpened.emit()"
+  >
+    <mat-icon>{{ sceneTagIcon }}</mat-icon>
+    @if (session.sceneTags().length) {
+      <span class="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-ink-950 text-[9px] font-bold text-astral-300 ring-1 ring-astral-500">
+        {{ session.sceneTags().length }}
+      </span>
+    }
+  </button>
   <!-- Barra de Desafio (mestre): cria uma na cena aberta e abre a configuração dela -->
   @if (session.role() === 'gm') {
     <button

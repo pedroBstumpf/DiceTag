@@ -237,8 +237,11 @@ atualize aqui quando a regra mudar.
   pura em `quickModifier` (`utils/dice.ts`). `session.quickRoll` grava no chat ("Rolagem", ícone `casino`).
   **Janela em colunas:** no topo, o dado e o modificador; no meio, uma coluna por assunto, nesta ordem: Temas (tags e
   defeitos), Itens (todos os equipados; no pé, "Somar itens ao total"), Etiquetas (as
-  condições) e Estudos e Treinos. Coluna vazia não aparece e cada uma rola por dentro; a largura acompanha o número de
-  colunas (`columnCount`), empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`. Na base,
+  condições), **Rótulos de Cena** (os da cena aberta, iguais para todos; não aparecem na rolagem da guilda) e Estudos
+  e Treinos. Os Rótulos de Cena valem o nível e alternam como as Etiquetas (clique: soma → subtrai → fora; `cycleSign`)
+  e vão ao servidor dentro do número do modificador, como as etiquetas de status. Coluna vazia não aparece e cada uma rola por dentro; a largura acompanha o número de
+  colunas (`columnCount`), empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg` (com
+  cinco colunas, três no `lg` e as cinco no `xl`). Na base,
   o **Custo** de Espírito (sempre no lugar, desativado até ligar um Aspecto mágico), o lembrete de Habilidades, a
   fórmula e o botão Rolar.
 - **Rolagem** (`RollConfig { dice: '2d12' | '3d6', modifier, attributes? }`, puro em `utils/dice.ts`):

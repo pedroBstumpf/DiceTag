@@ -7,6 +7,7 @@ import { DrawMenu } from '../draw-menu/draw-menu';
 import { FogMenu } from '../fog-menu/fog-menu';
 import { FxMenu } from '../fx-menu/fx-menu';
 import { LevelsMenu } from '../levels-menu/levels-menu';
+import { SCENE_TAG_ICON } from '../scene-tag-list/scene-tag-list';
 import { SoundZoneMenu } from '../sound-zone-menu/sound-zone-menu';
 
 /** Definição de uma ferramenta exibida na barra. */
@@ -42,7 +43,7 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 
 /**
  * Barra de ferramentas (lateral esquerda da mesa):
- * ferramentas de mapa, Habilidades da mesa, Barra de Desafio (mestre) e enquadrar o mapa (a grade fica nas opções da
+ * ferramentas de mapa, Habilidades da mesa, Rótulos de Cena, Barra de Desafio (mestre) e enquadrar o mapa (a grade fica nas opções da
  * cena; o zoom, na roda do mouse e nas teclas + e -).
  * Ferramentas com opções (ex.: Névoa) abrem um submenu ao lado da barra.
  * No modo imersivo (`compact`) vira uma faixa fina, translúcida até o mouse chegar, sem o botão de esconder.
@@ -65,6 +66,9 @@ export class ToolBar {
   readonly hide = output();
   /** Abrir a lista de Habilidades da mesa (janela da página). */
   readonly skillsOpened = output();
+  /** Abrir os Rótulos de Cena da cena aberta (janela da página). */
+  readonly sceneTagsOpened = output();
+  protected readonly sceneTagIcon = SCENE_TAG_ICON;
 
   /** Cria uma Barra de Desafio na cena aberta e já abre a configuração dela. */
   addChallenge(): void {

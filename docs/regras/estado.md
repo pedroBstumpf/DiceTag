@@ -37,6 +37,7 @@ organizar toda a atmosfera de uma campanha.
 | **Quem está na mesa online** (ping de cada pessoa; o mestre expulsa da sessão pelo menu do jogador) | Pronto |
 | **Efeitos especiais** no mapa (20 efeitos em 4 grupos; 13 cores por elemento) | Pronto |
 | **Barras de Desafio** (presas à tela, por cena: jogadores, avanço em losangos e nível de 4 a 24; só o mestre) | Pronto |
+| **Rótulos de Cena** (condições da cena, nível 1 a 12, janela na barra de ferramentas; somam ou subtraem na janela Rolar; só o mestre edita) | Pronto |
 | **Servidor** (`server/`: API HTTP + sala da mesa por WebSocket, SQLite, contas/convites reais, visão no servidor, LGPD, backup) | Pronto, testado, auditado contra o `BACKEND_SECURITY.md` |
 | **Cópia do navegador** (arquivo `.zehenia`): leva mundos, mesas e imagens de um endereço ou navegador para o servidor | Pronto; testado com uma cópia de dados reais |
 | **Mesa online**: conta do servidor, convites, mesa ligada à sala (WebSocket), Worldbuild e bestiário no servidor, sons, pings e efeitos em tempo real | Pronto (testado com dois navegadores: `npm run e2e` em `server/`) |

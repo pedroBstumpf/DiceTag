@@ -93,6 +93,7 @@ src/
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
             │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
             │   ├── challenges.ts       # Barras de Desafio (criar, alterar por campo, remover; clampChallenge) + spec
+            │   ├── scene-tags.ts       # Rótulos de Cena (criar, alterar por campo, remover; clampSceneTag) + spec
             │   ├── skills.ts           # Habilidades da mesa (addSkill, updateSkill, removeSkill) e skillSlotsChangeAllowed + spec
             │   ├── npc-automations.ts  # automações dos NPCs do bestiário (moram em WorldItem.abilities) + spec
             │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
@@ -139,6 +140,7 @@ src/
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
                 ├── immersive-rails/    # modo imersivo: faixas finas de ícones (topo, direita, baixo) que abrem uma peça por vez
                 ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
+                ├── scene-tag-list/     # Janela dos Rótulos de Cena (lista da cena aberta; só o mestre edita)
                 ├── quick-roll/         # painel da rolagem básica (dado, modificador, tags e etiquetas, não salvo)
                 ├── entry-window/       # configuração da automação (dono, rolagem, tags, ícone, efeito)
                 ├── character-sheet/    # FICHA de personagem e de NPC (abas; cards Básico, Status, Relações, Temas; Automações)

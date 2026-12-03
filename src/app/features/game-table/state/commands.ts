@@ -22,6 +22,7 @@ import {
   updateScene,
 } from './scenes';
 import { setQuickbar } from './quickbar';
+import { addSceneTag, removeSceneTag, updateSceneTag } from './scene-tags';
 import { patchSheet } from './sheets';
 import { addSkill, removeSkill, updateSkill } from './skills';
 import { addSoundFolder, moveSoundFolder, moveSoundToFolder, removeSoundFolder, renameSoundFolder } from './sound-folders';
@@ -134,6 +135,10 @@ export const TABLE_COMMANDS = {
   addChallenge,
   updateChallenge,
   removeChallenge,
+  // Rótulos de Cena (condições que entram nas rolagens, só o mestre)
+  addSceneTag,
+  updateSceneTag,
+  removeSceneTag,
   // Chat
   addChatMessage,
   clearChat,

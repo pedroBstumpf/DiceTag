@@ -62,6 +62,7 @@
       class="absolute left-2 top-1/2 z-10 -translate-y-1/2 animate-fade-in"
       (fit)="map.fit()"
       (skillsOpened)="open('skills')"
+      (sceneTagsOpened)="open('scene-tags')"
     />
   } @else if (panels.tools) {
     <app-tool-bar
@@ -70,6 +71,7 @@
       (fit)="map.fit()"
       (hide)="session.togglePanel('tools')"
       (skillsOpened)="open('skills')"
+      (sceneTagsOpened)="open('scene-tags')"
     />
   }
 
@@ -287,6 +289,9 @@
     }
     @case ('skills') {
       <app-skill-list />
+    }
+    @case ('scene-tags') {
+      <app-scene-tag-list />
     }
   }
   <!-- Lore: itens do mundo da mesa, com os mesmos componentes do Worldbuild. Jogador: só leitura -->
