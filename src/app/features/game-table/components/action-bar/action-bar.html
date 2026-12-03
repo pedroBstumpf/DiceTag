@@ -105,7 +105,8 @@
           >{{ item.icon }}</mat-icon>
           <span class="absolute inset-x-1 bottom-0.5 truncate text-center text-[9px] leading-tight text-slate-300">{{ item.label }}</span>
         } @else {
-          <mat-icon>{{ canCreate() ? 'add' : 'add_link' }}</mat-icon>
+          <!-- Sempre o mesmo ícone (não muda ao trocar o papel) -->
+          <mat-icon>add_link</mat-icon>
         }
         <span class="absolute left-1 top-0.5 text-[10px] font-semibold text-slate-500">{{ slot.key }}</span>
       </button>
