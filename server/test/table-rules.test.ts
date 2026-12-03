@@ -550,6 +550,8 @@ describe('ficha: regras do servidor para o jogador', () => {
     it('mesmas regras da ficha inteira: SN, itens e campos desconhecidos', () => {
       expect(patch({ studies: [{ id: 'study-1', text: 'Esgrima', sa: 1, sn: 9 }] }).reason).toMatch(/SN/);
       expect(patch({ studies: [{ id: 'study-1', text: 'Esgrima', sa: 1, sn: 5 }] }).ok).toBe(true);
+      // Ligar o estudo a um Aspecto (mesmo SN gravado) é do jogador
+      expect(patch({ studies: [{ id: 'study-1', text: 'Força', sa: 1, sn: 5, tagId: 'forca' }] }).ok).toBe(true);
       expect(patch({ inventory: [{ id: 'linha', itemId: 'reliquia' }] }).ok).toBe(false);
       expect(patch({ inventory: [{ id: 'linha', itemId: 'espada' }] }).ok).toBe(true);
       expect(patch({ admin: true }, 'pc-ana', gm).ok).toBe(false);
@@ -853,14 +855,30 @@ describe('rolagem no servidor', () => {
       expect(out.ok && out.message.roll).toMatchObject({ modifier: 1, itemModifier: 0 });
     });
 
-    it('estudo ligado acumula SA, e quem alcança o SN é avisado no chat', () => {
+    type Saved = { patch: { sheet: { studies: { sa: number; tagId?: string }[]; themes: { tags: { id: string; text: string; level: number }[] }[] } } };
+    const savedSheet = (out: ReturnType<typeof go>) => (out.ok ? (out.commands.find((c) => c.type === 'updateEntry')?.payload as Saved | undefined)?.patch.sheet : undefined);
+    const chatOf = (out: ReturnType<typeof go>) =>
+      out.ok ? out.commands.filter((c) => c.type === 'addChatMessage').map((c) => (c.payload as { message: { text?: string } }).message.text) : [];
+
+    it('estudo livre que completa o SN cria o Aspecto no tema da mesma posição e avisa no chat', () => {
       const out = go({ sheetId: 'pc-ana', roll: roll(), label: '', icon: '', studies: ['esgrima'] });
       expect(out.ok).toBe(true);
-      if (!out.ok) return;
-      const save = out.commands.find((c) => c.type === 'updateEntry');
-      expect((save?.payload as { patch: { sheet: { studies: { sa: number }[] } } }).patch.sheet.studies[0].sa).toBe(3);
-      const chat = out.commands.filter((c) => c.type === 'addChatMessage').map((c) => (c.payload as { message: { text?: string } }).message.text);
-      expect(chat).toContain('⭐ Esgrima subiu de nível!');
+      const sheet = savedSheet(out);
+      // SA 2 + 1 = 3 = SN: nasce "Esgrima" nível 1 no primeiro tema, e o estudo passa a treiná-lo
+      expect(sheet?.themes[0].tags.at(-1)).toMatchObject({ text: 'Esgrima', level: 1 });
+      expect(sheet?.studies[0]).toMatchObject({ sa: 0, tagId: sheet?.themes[0].tags.at(-1)?.id });
+      expect(chatOf(out)).toContain('⭐ Novo Aspecto: Esgrima (nível 1)!');
+    });
+
+    it('estudo ligado treina só por usar o Aspecto, e o Aspecto sobe de nível', () => {
+      const state = armed();
+      // Força (nível 3): SN 18; com SA 17, um sucesso basta
+      (state.entries[0].sheet as { studies: object[] }).studies = [{ id: 'esgrima', text: 'Força', sa: 17, sn: 0, tagId: 'forca' }];
+      const out = go({ sheetId: 'pc-ana', roll: roll(['forca']), label: '', icon: '' }, state);
+      const sheet = savedSheet(out);
+      expect(sheet?.themes[0].tags.find((t) => t.id === 'forca')?.level).toBe(4);
+      expect(sheet?.studies[0].sa).toBe(0);
+      expect(chatOf(out)).toContain('⭐ Força subiu para o nível 4!');
     });
 
     it('3d6 não treina estudo nem soma etiqueta', () => {

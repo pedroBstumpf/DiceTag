@@ -12,8 +12,10 @@ import {
   npcSheetOf,
   npcTokenOf,
   rollDice,
+  studyEventsText,
   studyGain,
   tokenSheetPlacement,
+  trainSheetStudies,
   trainStudy,
   withPowers,
   type CharacterSheet,
@@ -196,20 +198,30 @@ export function performRoll(
   };
   commands.push({ type: 'addChatMessage', payload: { message } });
 
-  // Estudos e Treinos: acumulam SA conforme o resultado (3d6 não treina)
-  const studyIds = new Set([...(request.roll.attributes ?? []).map(baseTagId), ...(request.studies ?? [])]);
+  // Estudos e Treinos: acumulam SA conforme o resultado (3d6 não treina). Treinam os marcados e os
+  // ligados às tags usadas (`attributes`); no personagem, completar muda o nível ou cria o Aspecto
+  const trainedIds = new Set([...(request.roll.attributes ?? []).map(baseTagId), ...(request.studies ?? [])]);
   const gain = studyGain(result.total, result.outcome);
   if (source?.saveSheet && gain) {
-    const levelUps: string[] = [];
-    const studies = source.sheet.studies.map((study) => {
-      if (!studyIds.has(study.id) || !study.text.trim()) return study;
-      const trained = trainStudy(study, gain);
-      if (trained.leveledUp) levelUps.push(study.text.trim());
-      return trained.study;
-    });
-    if (studies.some((s, i) => s !== source.sheet.studies[i])) commands.push(source.saveSheet({ ...source.sheet, studies }));
-    if (levelUps.length) {
-      const text = levelUpText(levelUps);
+    let text = '';
+    if (source.entry.kind === 'guild') {
+      // Guilda (pesquisas): sem vínculo; ao alcançar o SN, só o aviso
+      const levelUps: string[] = [];
+      const studies = source.sheet.studies.map((study) => {
+        if (!trainedIds.has(study.id) || !study.text.trim()) return study;
+        const trained = trainStudy(study, gain);
+        if (trained.leveledUp) levelUps.push(study.text.trim());
+        return trained.study;
+      });
+      if (studies.some((s, i) => s !== source.sheet.studies[i])) commands.push(source.saveSheet({ ...source.sheet, studies }));
+      if (levelUps.length) text = levelUpText(levelUps);
+    } else {
+      // Id do Aspecto novo: único por rolagem e estudo (a regra pura não sorteia)
+      const trained = trainSheetStudies(source.sheet, trainedIds, gain, (studyId) => `${messageId}-${studyId}`);
+      if (trained.sheet !== source.sheet) commands.push(source.saveSheet(trained.sheet));
+      text = studyEventsText(trained.events);
+    }
+    if (text) {
       commands.push({ type: 'addChatMessage', payload: { message: { id: `${messageId}-nivel`, at: now, userId: viewer.userId, author: source.name, role: viewer.role, text } } });
     }
   }
