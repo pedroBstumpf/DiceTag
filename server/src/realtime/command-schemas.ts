@@ -278,6 +278,7 @@ const skill = z.strictObject({ id, ...skillFields });
 
 const mapLevel = z.strictObject({ id, name: text(100), blobId: id.optional() });
 const folder = z.strictObject({ id, name: text(100) });
+const soundFolder = z.strictObject({ id, name: text(100), parentId: id.optional() });
 
 export const rollConfig = z.strictObject({
   // 4d12: só a guilda (conferido em `performRoll`)
@@ -298,6 +299,7 @@ const entryFields = {
   blobId: id.optional(),
   volume: z.number().min(0).max(1).optional(),
   loop: z.boolean().optional(),
+  folderId: id.optional(),
   role: z.enum(['gm', 'player']).optional(),
   icon: text(60).optional(),
   ownerEntryId: id.optional(),
@@ -404,6 +406,12 @@ export const COMMAND_SCHEMAS = {
   // offset: ponto da faixa (ms) ao avançar ou voltar; até 24 h
   setSoundPlaying: z.strictObject({ entryId: id, playing: z.boolean(), startedAt: timestamp, offset: z.int().min(0).max(86_400_000).optional() }),
   stopAllSounds: z.strictObject({}),
+  // Pastas da aba Sons
+  addSoundFolder: z.strictObject({ folder: soundFolder }),
+  renameSoundFolder: z.strictObject({ folderId: id, name: text(100) }),
+  moveSoundFolder: z.strictObject({ folderId: id, parentId: id.nullable() }),
+  removeSoundFolder: z.strictObject({ folderId: id }),
+  moveSoundToFolder: z.strictObject({ entryId: id, folderId: id.nullable() }),
   // Tokens
   placeToken: z.strictObject({ sceneId: id, placement }),
   updatePlacement: z.strictObject({ placementId: id, patch: z.strictObject(placementFields).partial() }),

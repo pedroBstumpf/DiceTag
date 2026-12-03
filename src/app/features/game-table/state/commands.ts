@@ -24,6 +24,7 @@ import {
 import { setQuickbar } from './quickbar';
 import { patchSheet } from './sheets';
 import { addSkill, removeSkill, updateSkill } from './skills';
+import { addSoundFolder, moveSoundFolder, moveSoundToFolder, removeSoundFolder, renameSoundFolder } from './sound-folders';
 import { setStreamer } from './streamer';
 import {
   moveToken,
@@ -76,6 +77,12 @@ export const TABLE_COMMANDS = {
   setSoundMaster,
   setSoundPlaying,
   stopAllSounds,
+  // Pastas da aba Sons (só o mestre)
+  addSoundFolder,
+  renameSoundFolder,
+  moveSoundFolder,
+  removeSoundFolder,
+  moveSoundToFolder,
   // Tokens
   placeToken,
   updatePlacement,

@@ -64,6 +64,8 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
   const projected: TableState = {
     ...state,
     sceneFolders: [],
+    // A aba Sons é do mestre: as pastas dela não vão (os sons que vão saem sem `folderId`)
+    soundFolders: [],
     scenes: scene ? [scene] : [],
     entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds)).map((e) => projectEntry(e, viewer)),
     chat,

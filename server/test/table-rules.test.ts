@@ -446,6 +446,22 @@ describe('sons em tempo real', () => {
     expect(sound).toMatchObject({ id: 'trilha', name: '', blobId: 'arquivo', volume: 0.5, loop: true });
     expect(JSON.stringify(viewOf(withSound(true)))).not.toContain('Emboscada');
   });
+
+  it('pastas da aba Sons: só o mestre organiza; o jogador não recebe pastas nem a pasta do som', () => {
+    const state = { ...withSound(true), soundFolders: [{ id: 'pasta-combate', name: 'Combate' }] };
+    state.entries = state.entries.map((e) => (e.id === 'trilha' ? { ...e, folderId: 'pasta-combate' } : e));
+    const folder = { folder: { id: 'pasta-nova', name: 'Ambiente', parentId: 'pasta-combate' } };
+    expect(run('addSoundFolder', folder, ana, state).ok).toBe(false);
+    expect(run('addSoundFolder', folder, gm, state).ok).toBe(true);
+    expect(run('addSoundFolder', { folder: { id: 'pasta-combate', name: 'De novo' } }, gm, state).ok).toBe(false);
+    expect(run('moveSoundToFolder', { entryId: 'trilha', folderId: null }, ana, state).ok).toBe(false);
+    expect(run('moveSoundToFolder', { entryId: 'trilha', folderId: null }, gm, state).ok).toBe(true);
+    expect(run('removeSoundFolder', { folderId: 'pasta-combate' }, ana, state).ok).toBe(false);
+    expect(run('updateEntry', { entryId: 'trilha', patch: { folderId: 'pasta-combate' } }, ana, state).ok).toBe(false);
+    const view = viewOf(state);
+    expect(view.soundFolders).toEqual([]);
+    expect(view.entries.find((e) => e.id === 'trilha')?.folderId).toBeUndefined();
+  });
 });
 
 describe('itens que mudam de lugar (um comando só)', () => {

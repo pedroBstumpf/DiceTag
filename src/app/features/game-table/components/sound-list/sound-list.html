@@ -26,13 +26,81 @@
 
 <!-- ===== Faixas ===== -->
 <section>
-  <h4 class="mb-1 pl-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Trilhas e ambientes</h4>
+  <div class="mb-1 flex items-center justify-between pl-2">
+    <h4 class="text-[11px] font-semibold uppercase tracking-widest text-slate-500">Trilhas e ambientes</h4>
+    <button
+      type="button"
+      class="grid size-7 place-items-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-100"
+      aria-label="Nova pasta"
+      matTooltip="Nova pasta"
+      (click)="newFolder()"
+    >
+      <mat-icon class="!text-[18px]">create_new_folder</mat-icon>
+    </button>
+  </div>
 
-  @for (entry of sounds(); track entry.id) {
+  @for (row of rows(); track row.kind === 'folder' ? row.folder.id : row.entry.id) {
+    @if (row.kind === 'folder') {
+      @let folder = row.folder;
+      <!-- ===== Pasta: abrir/fechar, arrastar, soltar sons/pastas/arquivos dentro ===== -->
+      <div
+        class="mb-1 flex items-center gap-1 rounded-lg py-1 pr-1 transition-colors"
+        [class]="dropFolderId() === folder.id ? 'bg-astral-500/15 ring-1 ring-astral-400/50' : 'hover:bg-white/5'"
+        [style.padding-left.px]="indent(row.depth) + 4"
+        (dragover)="onFolderDragOver($event, folder)"
+        (dragleave)="onFolderDragLeave(folder)"
+        (drop)="onFolderDrop($event, folder)"
+      >
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 items-center gap-1 rounded-md text-left"
+          [attr.aria-expanded]="row.open"
+          [attr.aria-label]="(row.open ? 'Fechar a pasta ' : 'Abrir a pasta ') + folder.name"
+          (click)="toggleFolder(folder.id)"
+        >
+          <mat-icon class="!size-5 shrink-0 !text-[20px] text-slate-500 transition-transform" [class.rotate-90]="row.open">chevron_right</mat-icon>
+          <mat-icon class="!size-5 shrink-0 !text-[20px]" [class]="folderPlaying(row.soundIds) ? 'text-astral-300' : 'text-slate-400'">
+            {{ row.open ? 'folder_open' : 'folder' }}
+          </mat-icon>
+        </button>
+        @if (renamingId() === folder.id) {
+          <input
+            #folderInput
+            appAutoFocus
+            class="h-7 min-w-0 flex-1 rounded bg-ink-950 px-2 text-sm text-slate-100 outline-none ring-1 ring-astral-400/60"
+            aria-label="Nome da pasta"
+            [value]="folder.name"
+            (keydown.enter)="finishFolderRename(folder, folderInput.value)"
+            (keydown.escape)="renamingId.set(null)"
+            (blur)="finishFolderRename(folder, folderInput.value)"
+          />
+        } @else {
+          <span
+            class="min-w-0 flex-1 cursor-grab truncate text-sm text-slate-200"
+            draggable="true"
+            (dragstart)="onFolderDragStart($event, folder)"
+            (dblclick)="renamingId.set(folder.id)"
+            >{{ folder.name }}</span
+          >
+          <span class="shrink-0 text-[10px] tabular-nums text-slate-600">{{ row.soundIds.size }}</span>
+        }
+        <button
+          type="button"
+          class="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-white/10 hover:text-slate-200"
+          aria-label="Opções da pasta"
+          [matMenuTriggerFor]="folderMenu"
+          [matMenuTriggerData]="{ folder: folder }"
+        >
+          <mat-icon class="!text-[18px]">more_vert</mat-icon>
+        </button>
+      </div>
+    } @else {
+    @let entry = row.entry;
     @let playing = mixer.playing().has(entry.id);
     <div
       class="mb-1 flex flex-col gap-1 rounded-lg px-1.5 py-1.5 transition-colors"
       [class]="playing ? 'bg-astral-500/10 ring-1 ring-astral-400/20' : 'hover:bg-white/5'"
+      [style.margin-left.px]="indent(row.depth)"
     >
       <div class="flex items-center gap-1.5">
         <!-- Play / pausa (com equalizador animado enquanto toca) -->
@@ -142,6 +210,7 @@
         <span class="w-8 text-right text-[10px] tabular-nums text-slate-500">{{ (volumeOf(entry) * 100).toFixed(0) }}%</span>
       </label>
     </div>
+    }
   } @empty {
     <p class="px-2 py-2 text-xs text-slate-600">Nenhum som ainda. Envie ou arraste arquivos de áudio para cá.</p>
   }
@@ -167,9 +236,39 @@
       <mat-icon>edit</mat-icon>
       <span>Renomear</span>
     </button>
+    @if (entry.folderId) {
+      <button mat-menu-item (click)="session.moveSoundToFolder(entry.id, null)">
+        <mat-icon>drive_file_move</mat-icon>
+        <span>Mover para a raiz</span>
+      </button>
+    }
     <button mat-menu-item (click)="remove(entry)">
       <mat-icon class="!text-red-400">delete</mat-icon>
       <span class="text-red-300">Excluir</span>
+    </button>
+  </ng-template>
+</mat-menu>
+
+<!-- Menu de opções de uma pasta -->
+<mat-menu #folderMenu="matMenu" xPosition="before">
+  <ng-template matMenuContent let-folder="folder">
+    <button mat-menu-item (click)="newFolder(folder.id)">
+      <mat-icon>create_new_folder</mat-icon>
+      <span>Nova subpasta</span>
+    </button>
+    <button mat-menu-item (click)="renamingId.set(folder.id)">
+      <mat-icon>edit</mat-icon>
+      <span>Renomear</span>
+    </button>
+    @if (folder.parentId) {
+      <button mat-menu-item (click)="session.moveSoundFolder(folder.id, null)">
+        <mat-icon>drive_file_move</mat-icon>
+        <span>Mover para a raiz</span>
+      </button>
+    }
+    <button mat-menu-item (click)="removeFolder(folder)">
+      <mat-icon class="!text-red-400">delete</mat-icon>
+      <span class="text-red-300">Excluir pasta</span>
     </button>
   </ng-template>
 </mat-menu>

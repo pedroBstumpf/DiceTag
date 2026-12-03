@@ -24,6 +24,7 @@ import {
   RollConfig,
   MapLevel,
   SceneFolder,
+  SoundFolder,
   RollResult,
   MapNote,
   NOTE_COLORS,
@@ -250,6 +251,7 @@ export const SKILL_REMINDER_MS = 6000;
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_RESOLVED: ResolvedToken[] = [];
 const NO_FOLDERS: SceneFolder[] = [];
+const NO_SOUND_FOLDERS: SoundFolder[] = [];
 const NO_DROPS: DroppedItem[] = [];
 const NO_FIXED_FX: FixedFx[] = [];
 
@@ -1746,16 +1748,53 @@ export class TableSessionService extends SheetStore {
     return owner ? this.worldNpcOf(owner) : undefined;
   }
 
-  /** Envia um arquivo de áudio e cria o som correspondente (null = envio recusado; o aviso explica). */
-  async uploadSound(file: File): Promise<TableEntry | null> {
+  /**
+   * Envia um arquivo de áudio e cria o som correspondente, na pasta indicada da aba Sons
+   * (null = envio recusado; o aviso explica).
+   */
+  async uploadSound(file: File, folderId?: string | null): Promise<TableEntry | null> {
     const blobId = await this.uploadFile(file);
     if (!blobId) return null;
+    // A pasta pode ter sido excluída enquanto o arquivo subia
+    const folder = folderId && this.soundFolders().some((f) => f.id === folderId) ? folderId : null;
     return this.addEntry('sound', {
       name: file.name.replace(/\.[^.]+$/, ''),
       blobId,
       volume: DEFAULT_SOUND_VOLUME,
       loop: true,
+      ...(folder && { folderId: folder }),
     });
+  }
+
+  // --- Pastas da aba Sons ----------------------------------------------------
+
+  readonly soundFolders = computed(() => this.state().soundFolders ?? NO_SOUND_FOLDERS);
+
+  /** Cria uma pasta de sons ("Nova pasta", "Nova pasta 2"…) na raiz ou dentro de outra. */
+  addSoundFolder(parentId: string | null = null): SoundFolder {
+    const name = uniqueName('Nova pasta', this.soundFolders().map((f) => f.name));
+    const folder: SoundFolder = { id: newId(), name, ...(parentId && { parentId }) };
+    this.dispatch('addSoundFolder', { folder });
+    return folder;
+  }
+
+  renameSoundFolder(id: string, name: string): void {
+    this.dispatch('renameSoundFolder', { folderId: id, name });
+  }
+
+  /** Põe a pasta dentro de outra (null = raiz); ciclos são ignorados pelo comando. */
+  moveSoundFolder(id: string, parentId: string | null): void {
+    this.dispatch('moveSoundFolder', { folderId: id, parentId });
+  }
+
+  /** Exclui a pasta; subpastas e sons dela sobem para a pasta de cima. */
+  removeSoundFolder(id: string): void {
+    this.dispatch('removeSoundFolder', { folderId: id });
+  }
+
+  /** Põe o som numa pasta (null = raiz). */
+  moveSoundToFolder(entryId: string, folderId: string | null): void {
+    this.dispatch('moveSoundToFolder', { entryId, folderId });
   }
 
   /** Define o volume mestre dos sons da mesa (0–1). */

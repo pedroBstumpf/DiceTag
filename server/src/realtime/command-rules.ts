@@ -79,6 +79,7 @@ type Rule<K extends TableCommandType> = (payload: ValidPayload<K>, ctx: RuleCont
 export const LIMITS = {
   scenes: 100,
   sceneFolders: 100,
+  soundFolders: 200,
   entries: 2000,
   tokensPerScene: 500,
   dropsPerScene: 500,
@@ -224,6 +225,8 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if (!canEditEntry(ctx.state, current, ctx.viewer)) return deny(NOT_ALLOWED);
     const { patch } = p;
     if (patch.controllerUserId !== undefined || patch.worldNpcId !== undefined || patch.role !== undefined) return deny(ONLY_GM);
+    // Pastas da aba Sons: organização do mestre
+    if (patch.folderId !== undefined) return deny(ONLY_GM);
     // Guilda: membros mudam só por `patchGuild` (com as regras dela) e quem faz parte é do mestre
     if (patch.memberUserIds !== undefined) return deny(ONLY_GM);
     if (patch.guild !== undefined) return deny(NOT_ALLOWED);
@@ -284,6 +287,17 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     return allow({ ...p, startedAt: Math.max(0, ctx.now - (p.playing ? (p.offset ?? 0) : 0)) });
   },
   stopAllSounds: gmOnly(),
+  // Pastas da aba Sons: organização do mestre
+  addSoundFolder: (p, ctx) => {
+    if (!isGm(ctx)) return deny(ONLY_GM);
+    const folders = ctx.state.soundFolders ?? [];
+    if (ctx.full || folders.length >= LIMITS.soundFolders) return deny(FULL);
+    return folders.some((f) => f.id === p.folder.id) ? deny('Pasta já existe.') : allow(p);
+  },
+  renameSoundFolder: gmOnly(),
+  moveSoundFolder: gmOnly(),
+  removeSoundFolder: gmOnly(),
+  moveSoundToFolder: gmOnly(),
 
   // Tokens
   placeToken: (p, ctx) => {

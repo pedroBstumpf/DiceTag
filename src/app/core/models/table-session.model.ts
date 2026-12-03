@@ -191,6 +191,14 @@ export interface SceneFolder {
   name: string;
 }
 
+/** Pasta da aba Sons (pode ficar dentro de outra, como no explorador da Lore). */
+export interface SoundFolder {
+  id: string;
+  name: string;
+  /** Pasta de cima (ausente = raiz). */
+  parentId?: string;
+}
+
 // --- Anotações ---------------------------------------------------------------
 
 /** Anotação presa a um ponto do mapa (marcador com título e texto). */
@@ -289,6 +297,8 @@ export interface TableEntry {
   volume?: number;
   /** sound: repetir ao terminar. Padrão: true. */
   loop?: boolean;
+  /** sound: pasta da aba Sons (ausente, ou pasta que não existe mais = raiz). */
+  folderId?: string;
   /** automation (legado): papel antigo da ação. Hoje o papel vem do dono (`ownerEntryId`). */
   role?: TableRole;
   /** automation: ícone exibido na barra de ações. */
@@ -856,6 +866,8 @@ export interface TableState {
   chat?: ChatMessage[];
   /** Pastas da barra de cenas. Padrão: []. */
   sceneFolders?: SceneFolder[];
+  /** Pastas da aba Sons (só o mestre organiza). Padrão: []. */
+  soundFolders?: SoundFolder[];
   /** Itens criados na mesa (ex.: por um jogador no inventário), fora do Worldbuild. Padrão: []. */
   items?: TableItem[];
   /**
