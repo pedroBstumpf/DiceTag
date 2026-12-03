@@ -86,7 +86,7 @@ src/
             ├── game-table.ts           # página: orquestra barras, janelas e atalhos
             ├── services/
             │   ├── table-session.service.ts  # FACHADA da mesa: signals, Blobs, sessão; toda mutação via dispatch + spec
-            │   ├── table-room.ts             # conexão WebSocket com a sala da mesa online (seq, reconexão)
+            │   ├── table-room.ts (+ spec)    # conexão WebSocket com a sala da mesa online (seq, reconexão)
             │   ├── sound-mixer.service.ts    # um HTMLAudioElement por som
             │   ├── ambient-sound.service.ts  # som ambiente: áreas do mapa, pela posição dos tokens
             │   └── voice.service.ts          # voz da mesa online: microfone → Opus → sala; vozes recebidas → worklet

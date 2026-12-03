@@ -10,6 +10,7 @@ import {
   rejectCommand,
   remoteCommand,
   replaceState,
+  replayAfterReconnect,
   squashPending,
   startSync,
 } from './sync';
@@ -201,6 +202,31 @@ describe('rajadas de comandos (arrastar, WASD, memória da névoa)', () => {
       let sync = localCommand(startSync(base(), 1), 1, move(70));
       sync = ackCommand(sync, 1, move(70), 2);
       expect(pendingMoveIds(sync).size).toBe(0);
+    });
+  });
+
+  describe('reconexão: o que é enviado de novo depois do welcome', () => {
+    const notes = (content: string): TableCommand => ({ type: 'patchSheet', payload: { sheetId: 'pc', patch: { notes: [{ id: 'j', title: 'J', content }] } } });
+    const pending = (...commands: TableCommand[]) => commands.map((command, i) => ({ seq: i + 1, command }));
+
+    it('só os valores absolutos em rajada, uma vez por chave, com o último valor', () => {
+      const replay = replayAfterReconnect(pending(notes('a'), move(10), rename('Taverna'), notes('ab'), move(30)));
+      expect(replay).toEqual([notes('ab'), { type: 'moveTokens', payload: { moves: [{ placementId: 't', x: 30, y: 0 }] } }]);
+    });
+
+    it('a memória da névoa não volta (online, quem marca é o servidor)', () => {
+      expect(replayAfterReconnect(pending(explored('1')))).toEqual([]);
+    });
+
+    it('sem pendentes, nada', () => {
+      expect(replayAfterReconnect([])).toEqual([]);
+    });
+
+    it('reaplicado sobre o estado novo do servidor, o texto volta à tela', () => {
+      let sync = startSync(base(), 5);
+      for (const [i, command] of replayAfterReconnect(pending(move(70))).entries()) sync = localCommand(sync, i + 1, command);
+      expect(tokenX(sync.view)).toBe(70);
+      expect(sync.pending).toHaveLength(1);
     });
   });
 });

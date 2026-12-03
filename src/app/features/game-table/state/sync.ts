@@ -149,6 +149,28 @@ export function squashPending(sync: SyncState, seqs: readonly number[], seq: num
   return withView({ ...sync, pending });
 }
 
+// --- Reconexão ---------------------------------------------------------------
+
+/**
+ * Depois de uma queda, o `welcome` traz o estado do servidor e os pendentes desta tela somem. O que
+ * pode voltar com segurança são os valores absolutos em rajada (digitação na ficha, mover tokens,
+ * volume): reenviar o último valor dá o mesmo resultado mesmo que o servidor já o tenha aplicado.
+ * Os demais (criar, apagar, mensagens) poderiam duplicar e ficam de fora. A memória da névoa também:
+ * na mesa online quem a marca é o servidor, e uma máscara antiga apagaria o que foi explorado depois.
+ * Devolve um comando por rajada (`mergeBurst`), na ordem em que cada uma começou.
+ */
+export function replayAfterReconnect(pending: readonly PendingCommand[]): TableCommand[] {
+  const bursts = new Map<string, TableCommand[]>();
+  for (const { command } of pending) {
+    const key = burstKey(command);
+    if (!key || key.startsWith('explored:')) continue;
+    const list = bursts.get(key) ?? [];
+    list.push(command);
+    bursts.set(key, list);
+  }
+  return [...bursts.values()].map(mergeBurst);
+}
+
 // --- Movimento suave dos outros ----------------------------------------------
 
 /**
