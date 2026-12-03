@@ -73,6 +73,14 @@ describe('normalizeQuickbars', () => {
     expect(out['ana'][0].slice(0, 4)).toEqual([fx, null, null, ref('lore', 'x')]);
   });
 
+  it('chaves reservadas (mesa importada maliciosa) são descartadas, sem mexer no protótipo', () => {
+    const raw = JSON.parse('{"__proto__": [[{"kind":"lore","id":"x"}]], "constructor": [[]], "ana": [[]]}') as unknown;
+    const out = normalizeQuickbars(raw);
+    expect(Object.keys(out)).toEqual(['ana']);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(setQuickbar(state(), { userId: '__proto__', bar: 0, slots: [fx] }).quickbars).toBeUndefined();
+  });
+
   it('mesa antiga abre sem quickbars; com quickbars, normaliza', () => {
     expect(normalizeState(state()).quickbars).toBeUndefined();
     const s = normalizeState({ ...state(), quickbars: { ana: [] } });

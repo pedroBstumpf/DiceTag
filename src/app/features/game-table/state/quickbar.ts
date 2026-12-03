@@ -50,15 +50,23 @@ function fitBar(slots: readonly unknown[] | undefined): Quickbar {
   return Array.from({ length: QUICKBAR_SLOTS }, (_, i) => validRef(slots?.[i]));
 }
 
-/** Quickbars salvas, com a forma corrigida (mesas antigas não têm; formas inválidas não impedem abrir). */
+/** Nomes que, como chave de objeto, mexeriam no protótipo: nunca são id de conta. */
+const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Quickbars salvas, com a forma corrigida (mesas antigas não têm; formas inválidas não impedem abrir).
+ * Os dados vêm de fora (mesa salva ou importada): o resultado é montado com `Object.fromEntries`
+ * (só propriedades próprias) e chaves reservadas são descartadas.
+ */
 export function normalizeQuickbars(raw: unknown): Record<string, Quickbar[]> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  const out: Record<string, Quickbar[]> = {};
-  for (const [userId, bars] of Object.entries(raw as Record<string, unknown>)) {
-    if (!Array.isArray(bars)) continue;
-    out[userId] = Array.from({ length: QUICKBAR_COUNT }, (_, i) => fitBar(Array.isArray(bars[i]) ? (bars[i] as unknown[]) : undefined));
-  }
-  return out;
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter((pair): pair is [string, unknown[]] => !RESERVED_KEYS.has(pair[0]) && Array.isArray(pair[1]))
+    .map(([userId, bars]): [string, Quickbar[]] => [
+      userId,
+      Array.from({ length: QUICKBAR_COUNT }, (_, i) => fitBar(Array.isArray(bars[i]) ? (bars[i] as unknown[]) : undefined)),
+    ]);
+  return Object.fromEntries(entries);
 }
 
 /** As duas referências apontam para a mesma coisa? */
@@ -92,7 +100,7 @@ export function addedRefs(saved: Quickbar | undefined, next: Quickbar): Quickbar
  * são um comando só). A primeira barra gravada cria as outras vazias. Igual = mesmo estado.
  */
 export function setQuickbar(state: TableState, { userId, bar, slots }: { userId: string; bar: number; slots: Quickbar }): TableState {
-  if (!userId || !Number.isInteger(bar) || bar < 0 || bar >= QUICKBAR_COUNT) return state;
+  if (!userId || RESERVED_KEYS.has(userId) || !Number.isInteger(bar) || bar < 0 || bar >= QUICKBAR_COUNT) return state;
   const saved = state.quickbars?.[userId];
   const current = saved ?? emptyQuickbars();
   const next = fitBar(slots);
