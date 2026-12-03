@@ -116,9 +116,12 @@
     [cdkConnectedOverlayOrigin]="rollOrigin"
     [cdkConnectedOverlayOpen]="rollOpen()"
     [cdkConnectedOverlayPositions]="rollPositions"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="16"
     (overlayOutsideClick)="onRollOutside($event, rollButton)"
     (detach)="rollOpen.set(false)"
   >
+    <!-- Janela larga (colunas): empurrada para dentro da tela se passar da borda -->
     <app-quick-roll (done)="rollOpen.set(false)" />
   </ng-template>
 
