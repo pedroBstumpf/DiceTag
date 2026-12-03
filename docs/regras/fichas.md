@@ -51,10 +51,24 @@ atualize aqui quando a regra mudar.
     (`utils/inventory.ts`; as fontes vêm de `itemSources` em `sheet-inventory`). Transferir um item (`addOne`) não leva
     o "equipado".
   - **Estudos e Treinos** (só personagem, abaixo dos Equipados): `CharacterSheet.studies`, sempre `SHEET_STUDY_COUNT` = 3
-    (`CharacterStudy { text, sa, sn }`; etiqueta sem cor). SN só o mestre edita. Ligado a uma rolagem (painel "Rolar" ou
-    ação, via `studyTagsOf` em `rollTagsOf`, nível 0 = sem modificador): `studyGain` (só 2d12: 12+ → 1 SA, sucesso crítico → 2, **falha crítica → −1**, SA nunca abaixo de 0) e
-    `trainStudy` (`utils/dice.ts`); `session.trainStudies` grava e, ao alcançar o SN, avisa no chat e devolve os nomes
-    (`levelUps`) para o aviso "⭐ … subiu de nível!" de quem rolou.
+    (`CharacterStudy { text, sa, sn, tagId? }`; etiqueta sem cor). Ganho de SA: `studyGain` (só 2d12: 12+ → 1 SA,
+    sucesso crítico → 2, **falha crítica → −1**, SA nunca abaixo de 0). Regras em `utils/studies.ts` (+ spec), as
+    mesmas no servidor (`rolls.ts`):
+    - **Ligado** (`tagId` = id de um Aspecto ou Defeito da ficha; o nome do estudo sugere os da ficha com
+      `mat-autocomplete`, e digitar exatamente o nome de um livre liga ao sair do campo; um já ligado a outro estudo não
+      aparece): usar a tag numa rolagem (painel "Rolar" ou ação, via `attributes`) já treina; **SN = |nível| × 6**
+      (`studyGoal`, calculado, ninguém edita). Ao completar (`trainSheetStudies`, em laço): o Aspecto sobe 1 (até 6;
+      no 6 não treina mais: "nível máximo"), o Defeito perde 1 de ônus (−2 → −1; −1 completo: o Defeito sai e o card
+      fica vazio); a **sobra de SA continua**. Não aparece para marcar na rolagem (`studyTagsOf` o tira); a coluna Temas
+      da janela de rolagem mostra o ícone `school` na tag treinada (`trainedTagIdsOf`). Tag apagada: o estudo volta a
+      ser livre. Ligar/desligar é do jogador (só muda `tagId`/`text`).
+    - **Livre (Aspecto novo):** SN só o mestre edita; marcado na rolagem; ao completar, o Aspecto nasce no nível 1 no
+      **tema da mesma posição** (estudo 1 → tema 1…) e o estudo passa a treiná-lo (SN 6, com a sobra). Tema com
+      `SHEET_MAX_THEME_TAGS` (30) Aspectos: não cria e avisa.
+    - `session.trainStudies` grava temas e estudos, avisa no chat (`studyEventsText`: "⭐ Lâmina subiu para o nível
+      3!", "⭐ Defeito Raiva diminuiu para −1!", "⭐ Defeito Raiva superado!", "⭐ Novo Aspecto: Fogo (nível 1)!") e
+      devolve as linhas (`levelUps`) para a notificação de quem rolou. Guilda (pesquisas): como antes, só o aviso
+      "⭐ … subiu de nível!" (`trainStudy`).
 - **Aba Inventário** (`SheetInventory`): `InventoryEntry { itemId, table? }` referencia um item do mundo (Worldbuild do
   mundo da mesa) ou da mesa (`TableState.items`); a lista mostra os nomes e, ao lado, o cartão **editável** (`ItemCardView`). Editar ali é
   **cópia sob demanda**: só o que mudou vai para a entrada (`name`, `tags`, `blobId`) e vale no lugar do original —

@@ -7,7 +7,7 @@ import { Tag } from '../../../../core/models/tag.model';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { SkillReminder } from '../skill-reminder/skill-reminder';
 import { SheetTagOption, TableSessionService } from '../../services/table-session.service';
-import { NEGATED_TAG_PREFIX, StatusPick, formatModifier, levelUpText, powerOf, quickModifier, rollUsesTags } from '../../utils/dice';
+import { NEGATED_TAG_PREFIX, StatusPick, formatModifier, powerOf, quickModifier, rollUsesTags } from '../../utils/dice';
 
 /** Tags e defeitos de um tema (ou etiquetas de um item equipado), para agrupar no painel. */
 interface ThemeGroup {
@@ -79,6 +79,8 @@ export class QuickRoll {
   readonly itemGroups = computed(() => groupByTheme(this.session.itemTagsOf(this.sheetId() ?? undefined)));
   /** Etiquetas de status da ficha (as mesmas do token). */
   readonly statusTags = computed<Tag[]>(() => this.data()?.tags ?? []);
+  /** Aspectos e Defeitos treinados por um estudo (usar já treina): ganham um ícone na coluna Temas. */
+  readonly trainedTags = computed(() => this.session.trainedTagIdsOf(this.sheetId()));
   /** Estudos e Treinos do personagem (ligados sem modificador; acumulam SA ao rolar). */
   readonly studies = computed(() => this.session.studyTagsOf(this.sheetId() ?? undefined));
   private readonly studyPicks = signal(new Set<string>());
@@ -121,6 +123,12 @@ export class QuickRoll {
 
   /** Habilidades dos Aspectos ligados nesta rolagem (lembrete; o 3d6 não usa Aspectos). */
   readonly skillNames = computed(() => (this.usesTags() ? this.session.aspectSkillNames(this.sheetId(), this.themePicks()) : []));
+
+  /** Dica do botão de um Aspecto/Defeito (com o aviso de treino, se um estudo o treina). */
+  themeTip(tag: SheetTagOption): string {
+    const base = tag.flaw ? 'Defeito' : tag.magic ? 'Tag mágica: escolha o Poder abaixo; gasta essa quantidade de Espírito' : 'Tag';
+    return this.trainedTags().has(tag.id) ? `${base} · treinado por um estudo: usar já treina` : base;
+  }
 
   isPicked(tag: SheetTagOption): boolean {
     return this.themePicks().has(tag.id);
@@ -277,7 +285,7 @@ export class QuickRoll {
     const text = `${author} · ${roll.dice}${formatModifier(roll.modifier)} = ${roll.total} — ${ROLL_OUTCOMES[roll.outcome].label}${mana}`;
     this.snackBar.open(text, undefined, { duration: 3500 });
     // Estudo que alcançou o SN: notificação em destaque (também vai para o chat)
-    if (levelUps.length) this.snackBar.open(levelUpText(levelUps), 'OK', { duration: 8000 });
+    if (levelUps.length) this.snackBar.open(levelUps.join('\n'), 'OK', { duration: 8000 });
     this.done.emit();
   }
 }

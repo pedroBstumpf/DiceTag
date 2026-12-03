@@ -23,6 +23,11 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
 - Imagens de token substituídas durante a sessão só liberam a URL antiga ao sair da mesa (`BlobUrlService`).
 - Névoa: visão só por token; portas sem tranca nem permissão (qualquer papel abre/fecha).
 - Paredes bloqueiam o movimento só pelo centro do token (o corpo do token pode encostar/sobrepor a parede).
+- **Estudos ligados x edição simultânea:** a rolagem online regrava `themes` e `studies` inteiros (subida de nível,
+  Aspecto novo). Se o **mestre** estiver editando os temas da mesma ficha nessa hora, o patch dele (array inteiro,
+  enviado depois) desfaz a subida. O próprio jogador já está coberto (as rajadas saem antes da rolagem). Pequenos
+  ajustes adiados da revisão: o aviso de tema cheio se repete a cada rolagem; desligar um estudo que nasceu livre
+  mantém o SN do mestre e pode recriar o Aspecto; faltam testes de `flaw-gone` no servidor e do ligar/desligar na ficha.
 - Ctrl+Z não cobre fichas, cenas, camadas nem remoções que apagam imagens; desfazer o "colar" de um token de NPC com
   imagens próprias deixa as cópias das imagens sem uso. **Ctrl+Z da ficha é prioridade** (o dono do projeto esperava
   que já existisse).

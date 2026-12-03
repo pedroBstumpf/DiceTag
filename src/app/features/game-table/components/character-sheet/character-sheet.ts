@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -46,6 +47,7 @@ import { WorldbuildService } from '../../../worldbuild/services/worldbuild.servi
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
 import { formatRoll } from '../../utils/dice';
 import { inventoryRow } from '../../utils/inventory';
+import { StudyLink, linkedTagOf, studyGoal, studyMaxed, studyName } from '../../utils/studies';
 import { applyRace, raceKey } from '../../utils/race';
 import { typingText } from '../../utils/typing';
 import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory';
@@ -53,6 +55,21 @@ import { SheetNotes } from '../sheet-notes/sheet-notes';
 
 /** Campos da ficha com lista fixa de 1 a 6 (Tamanho e Idade). */
 type ScaleField = 'size' | 'age';
+
+/** Sugestão do nome de um estudo: Aspecto ou Defeito da ficha. */
+interface StudyOption {
+  id: string;
+  text: string;
+  level: number;
+  theme: string;
+  flaw: boolean;
+}
+
+/** Grupo de sugestões ("Aspectos" ou "Defeitos"). */
+interface StudyOptionGroup {
+  label: string;
+  options: StudyOption[];
+}
 
 /** Abas da ficha. */
 type SheetTab = 'sheet' | 'inventory' | 'notes' | 'automations';
@@ -82,7 +99,7 @@ const TAB_META: Record<SheetTab, { icon: string; label: string }> = {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-character-sheet',
-  imports: [NgTemplateOutlet, MatIconModule, MatMenuModule, MatTooltipModule, TagEditor, LevelPips, LevelDiamond, SkillCard, SheetInventory, SheetNotes],
+  imports: [NgTemplateOutlet, MatAutocompleteModule, MatIconModule, MatMenuModule, MatTooltipModule, TagEditor, LevelPips, LevelDiamond, SkillCard, SheetInventory, SheetNotes],
   templateUrl: './character-sheet.html',
   host: { class: 'flex h-full flex-col' },
 })
@@ -475,7 +492,12 @@ export class CharacterSheetView {
   readonly gmRole = computed(() => this.session?.role() === 'gm');
 
   updateStudy(id: string, patch: Partial<CharacterStudy>): void {
-    this.update({ studies: (this.sheet()?.studies ?? []).map((s) => (s.id === id ? { ...s, ...patch } : s)) });
+    this.replaceStudy(id, (s) => ({ ...s, ...patch }));
+  }
+
+  /** Troca um estudo inteiro (para tirar campos, como o vínculo). */
+  private replaceStudy(id: string, fn: (study: CharacterStudy) => CharacterStudy): void {
+    this.update({ studies: (this.sheet()?.studies ?? []).map((s) => (s.id === id ? fn(s) : s)) });
   }
 
   /** SA ou SN digitado (inteiro ≥ 0; texto inválido é ignorado; SN vazio = 0, sem definir). */
@@ -484,9 +506,88 @@ export class CharacterSheetView {
     if (Number.isFinite(n)) this.updateStudy(id, { [field]: Math.max(0, Math.round(n)) });
   }
 
-  /** Avanço do estudo em % (SA de SN; sem SN = 0). */
+  /** Avanço do estudo em % (SA do SN; ligado: SN = |nível| × 6; sem SN = 0). */
   studyPercent(study: CharacterStudy): number {
-    return study.sn > 0 ? Math.min(100, (study.sa / study.sn) * 100) : 0;
+    const goal = this.studyGoalOf(study);
+    return goal > 0 ? Math.min(100, (study.sa / goal) * 100) : 0;
+  }
+
+  // --- Estudos ligados a Aspectos e Defeitos ---------------------------------
+
+  /** Aspecto ou Defeito que o estudo treina (null = estudo livre: Aspecto novo). */
+  studyLink(study: CharacterStudy): StudyLink | null {
+    return linkedTagOf(study, this.sheet()?.themes ?? []);
+  }
+
+  /** SN do estudo: ligado, |nível| × 6; livre, o do mestre. */
+  studyGoalOf(study: CharacterStudy): number {
+    return studyGoal(study, this.sheet()?.themes ?? []);
+  }
+
+  /** Treina um Aspecto já no nível máximo. */
+  studyMaxedOf(study: CharacterStudy): boolean {
+    return studyMaxed(study, this.sheet()?.themes ?? []);
+  }
+
+  /** Nível como texto (Defeito com o sinal "−"). */
+  studyLevelText(level: number): string {
+    return level < 0 ? `−${Math.abs(level)}` : String(level);
+  }
+
+  /** Aspectos e Defeitos da ficha que podem ser ligados (com texto, e não ligados a outro estudo). */
+  private linkableTags(study: CharacterStudy): StudyOption[] {
+    const sheet = this.sheet();
+    if (!sheet) return [];
+    const taken = new Set(sheet.studies.filter((s) => s.id !== study.id).flatMap((s) => linkedTagOf(s, sheet.themes)?.tag.id ?? []));
+    return sheet.themes.flatMap((theme, i) => {
+      const themeName = theme.name.trim() || `Tema ${i + 1}`;
+      const option = (t: ThemeTag, flaw: boolean): StudyOption => ({ id: t.id, text: t.text.trim(), level: t.level, theme: themeName, flaw });
+      return [...theme.tags.map((t) => option(t, false)), ...theme.flaws.map((t) => option(t, true))].filter((o) => o.text && !taken.has(o.id));
+    });
+  }
+
+  /** Sugestões do nome do estudo: Aspectos e Defeitos que contêm o texto digitado. */
+  studyOptions(study: CharacterStudy): StudyOptionGroup[] {
+    if (this.studyLink(study)) return [];
+    const typed = study.text.trim().toLowerCase();
+    const options = this.linkableTags(study).filter((o) => !typed || o.text.toLowerCase().includes(typed));
+    return [
+      { label: 'Aspectos', options: options.filter((o) => !o.flaw) },
+      { label: 'Defeitos', options: options.filter((o) => o.flaw) },
+    ].filter((g) => g.options.length);
+  }
+
+  /** Texto mostrado no campo ao escolher uma sugestão. */
+  readonly studyOptionText = (option: StudyOption | string | null): string => (typeof option === 'string' ? option : (option?.text ?? ''));
+
+  /** Liga o estudo à tag escolhida (o nome vira o dela). */
+  linkStudy(id: string, option: StudyOption): void {
+    this.updateStudy(id, { tagId: option.id, text: option.text });
+  }
+
+  /** Desfaz o vínculo: volta a ser estudo livre (Aspecto novo), com o mesmo nome. */
+  unlinkStudy(id: string): void {
+    this.replaceStudy(id, ({ tagId: _tag, ...free }) => free);
+  }
+
+  /** Nome mostrado no campo: ligado, o nome atual da tag (acompanha o Aspecto renomeado); livre, o próprio. */
+  studyNameOf(study: CharacterStudy): string {
+    return studyName(study, this.sheet()?.themes ?? []);
+  }
+
+  /** Nome digitado: diferente do nome atual da tag ligada, o estudo deixa de treiná-la. */
+  onStudyText(study: CharacterStudy, text: string): void {
+    const link = this.studyLink(study);
+    if (link && text.trim() !== link.tag.text.trim()) this.replaceStudy(study.id, ({ tagId: _tag, ...free }) => ({ ...free, text }));
+    else this.updateStudy(study.id, { text });
+  }
+
+  /** Ao sair do campo: nome igual ao de um Aspecto/Defeito livre liga sozinho (evita duplicar o Aspecto). */
+  onStudyBlur(study: CharacterStudy): void {
+    if (this.studyLink(study)) return;
+    const typed = study.text.trim().toLowerCase();
+    const match = typed && this.linkableTags(study).find((o) => o.text.toLowerCase() === typed);
+    if (match) this.linkStudy(study.id, match);
   }
 
   // --- Equipados (personagem) ----------------------------------------------

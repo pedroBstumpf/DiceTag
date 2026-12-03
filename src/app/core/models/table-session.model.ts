@@ -354,19 +354,28 @@ export const GOAL_STEPS = 5;
 /**
  * Estudo ou treino do personagem: uma etiqueta (sem cor) que ele desenvolve rolando.
  * Ligada a uma rolagem de 2d12 (sem modificador), soma 1 SA com 12+ e 2 com sucesso crítico,
- * e tira 1 SA na falha crítica (nunca abaixo de 0); ao chegar no SN (definido pelo mestre), sobe de nível.
+ * e tira 1 SA na falha crítica (nunca abaixo de 0). Pode treinar um Aspecto ou Defeito da ficha
+ * (`tagId`): aí usar a tag já treina, o SN é |nível| × 6 e, ao completar, o nível muda sozinho.
+ * Estudo livre (Aspecto novo): SN do mestre; ao completar, o Aspecto nasce no tema da mesma posição.
+ * Regras em `game-table/utils/studies.ts`.
  */
 export interface CharacterStudy {
   id: string;
   text: string;
   /** Sucessos Acumulados. */
   sa: number;
-  /** Sucessos Necessários (0 = ainda não definido pelo mestre). */
+  /** Sucessos Necessários do estudo livre (0 = ainda não definido pelo mestre). O ligado calcula o seu. */
   sn: number;
+  /** Aspecto ou Defeito (`ThemeTag.id`) que o estudo treina. Ausente = estudo livre (Aspecto novo). */
+  tagId?: string;
 }
 
 /** Quantidade fixa de cards de "Estudos e Treinos". */
 export const SHEET_STUDY_COUNT = 3;
+/** SN de um estudo ligado: |nível| × 6. */
+export const STUDY_SN_PER_LEVEL = 6;
+/** Aspectos (e Defeitos) por tema, no máximo. */
+export const SHEET_MAX_THEME_TAGS = 30;
 
 /** Lista de tags de um tema: positivas ou defeitos. */
 export type ThemeTagList = 'tags' | 'flaws';

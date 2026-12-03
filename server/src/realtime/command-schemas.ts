@@ -10,6 +10,7 @@ import {
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
   SHEET_MAX_LEVEL,
+  SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
   SHEET_THEME_COUNT,
   SKILL_NAME_MAX,
@@ -89,8 +90,8 @@ const flaw = z.strictObject({ id, text: text(100), level: z.int().min(-SHEET_MAX
 const theme = z.strictObject({
   id,
   name: text(100),
-  tags: z.array(themeTag).max(30),
-  flaws: z.array(flaw).max(30).optional(),
+  tags: z.array(themeTag).max(SHEET_MAX_THEME_TAGS),
+  flaws: z.array(flaw).max(SHEET_MAX_THEME_TAGS).optional(),
   goal: text(1000).optional(),
   goalProgress: goalSteps.optional(),
   goalAbandon: goalSteps.optional(),
@@ -103,7 +104,8 @@ const relation = z.strictObject({
   description: text(4000),
 });
 const notePage = z.strictObject({ id, title: text(100), content: text(200_000) });
-const study = z.strictObject({ id, text: text(200), sa: z.int().min(0).max(1e6), sn: z.int().min(0).max(1e6) });
+/** Estudo/Treino; `tagId` = Aspecto ou Defeito que ele treina (ausente = estudo livre). */
+const study = z.strictObject({ id, text: text(200), sa: z.int().min(0).max(1e6), sn: z.int().min(0).max(1e6), tagId: id.optional() });
 const statusMods = z.partialRecord(z.enum(STATUS_BARS.map((s) => s.id) as [string, ...string[]]), z.int().min(-1000).max(1000));
 const appliedRace = z.strictObject({ labels: z.array(text(100)).max(50), mods: statusMods });
 const raceRef = z.strictObject({ id });

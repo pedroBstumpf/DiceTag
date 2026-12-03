@@ -458,16 +458,57 @@
               </h3>
               <fieldset class="grid min-w-0 gap-3 @2xl:grid-cols-3" [disabled]="!canEdit()">
                 @for (study of s.studies; track study.id; let i = $index) {
-                  @let done = study.sn > 0 && study.sa >= study.sn;
+                  @let link = studyLink(study);
+                  @let goal = studyGoalOf(study);
+                  @let maxed = studyMaxedOf(study);
+                  @let done = !maxed && goal > 0 && study.sa >= goal;
                   <div class="rounded-lg p-2 ring-1" [class]="done ? 'bg-amber-400/10 ring-amber-300/40' : 'bg-white/[0.03] ring-white/5'">
+                    <!-- Nome: sugere os Aspectos e Defeitos da ficha; escolher um liga o estudo a ele -->
                     <input
                       #studyText
                       class="sheet-input w-full"
-                      [placeholder]="'Etiqueta ' + (i + 1)"
-                      [attr.aria-label]="'Etiqueta do estudo ' + (i + 1)"
-                      [value]="study.text"
-                      (input)="updateStudy(study.id, { text: studyText.value })"
+                      [placeholder]="'Aspecto ' + (i + 1)"
+                      [attr.aria-label]="'Aspecto treinado pelo estudo ' + (i + 1)"
+                      [value]="studyNameOf(study)"
+                      [matAutocomplete]="studyAuto"
+                      [matAutocompleteDisabled]="!canEdit()"
+                      (input)="onStudyText(study, studyText.value)"
+                      (blur)="onStudyBlur(study)"
                     />
+                    <mat-autocomplete #studyAuto="matAutocomplete" [displayWith]="studyOptionText" (optionSelected)="linkStudy(study.id, $event.option.value)">
+                      @for (group of studyOptions(study); track group.label) {
+                        <mat-optgroup [label]="group.label">
+                          @for (option of group.options; track option.id) {
+                            <mat-option [value]="option">
+                              <span class="font-book">{{ option.text }}</span>
+                              <span class="ml-1 text-xs text-slate-500">· {{ option.theme }} · {{ studyLevelText(option.level) }}</span>
+                            </mat-option>
+                          }
+                        </mat-optgroup>
+                      }
+                    </mat-autocomplete>
+                    <!-- Vínculo: qual Aspecto/Defeito o estudo treina (ou onde nasce o Aspecto novo) -->
+                    @if (link) {
+                      <p class="mt-1.5 flex items-center gap-1 text-[11px]" [class]="link.flaw ? 'text-red-300' : 'text-astral-300'">
+                        <mat-icon class="!size-3.5 shrink-0 !text-[14px]">link</mat-icon>
+                        <span class="min-w-0 flex-1 truncate">
+                          Treina: {{ link.flaw ? 'Defeito ' : '' }}{{ link.tag.text }} · nível {{ studyLevelText(link.tag.level) }}
+                        </span>
+                        @if (canEdit()) {
+                          <button
+                            type="button"
+                            class="grid size-5 place-items-center rounded text-slate-500 hover:bg-white/10 hover:text-white"
+                            aria-label="Desfazer vínculo"
+                            matTooltip="Desfazer vínculo (vira Aspecto novo)"
+                            (click)="unlinkStudy(study.id)"
+                          >
+                            <mat-icon class="!size-3.5 !text-[14px]">close</mat-icon>
+                          </button>
+                        }
+                      </p>
+                    } @else if (study.text.trim()) {
+                      <p class="mt-1.5 text-[11px] text-slate-500">Aspecto novo: nasce no Tema {{ i + 1 }} ao completar</p>
+                    }
                     <div class="mt-2 grid grid-cols-2 gap-2">
                       <label class="sheet-label" title="Sucessos Acumulados">
                         SA
@@ -480,36 +521,52 @@
                           (change)="setStudyNumber(study.id, 'sa', saInput.value)"
                         />
                       </label>
-                      <label class="sheet-label" [title]="gmRole() ? 'Sucessos Necessários' : 'Sucessos Necessários (definido pelo mestre)'">
-                        SN
-                        <input
-                          #snInput
-                          type="number"
-                          min="0"
-                          class="sheet-input w-full text-center tabular-nums disabled:opacity-60"
-                          [disabled]="!gmRole()"
-                          [value]="study.sn || ''"
-                          placeholder="—"
-                          (change)="setStudyNumber(study.id, 'sn', snInput.value)"
-                        />
-                      </label>
+                      @if (link) {
+                        <!-- Ligado: SN calculado (nível × 6), ninguém edita -->
+                        <label class="sheet-label" title="Sucessos Necessários: nível × 6">
+                          SN
+                          <input type="number" class="sheet-input w-full text-center tabular-nums disabled:opacity-60" disabled [value]="maxed ? '' : goal" placeholder="—" />
+                        </label>
+                      } @else {
+                        <label class="sheet-label" [title]="gmRole() ? 'Sucessos Necessários' : 'Sucessos Necessários (definido pelo mestre)'">
+                          SN
+                          <input
+                            #snInput
+                            type="number"
+                            min="0"
+                            class="sheet-input w-full text-center tabular-nums disabled:opacity-60"
+                            [disabled]="!gmRole()"
+                            [value]="study.sn || ''"
+                            placeholder="—"
+                            (change)="setStudyNumber(study.id, 'sn', snInput.value)"
+                          />
+                        </label>
+                      }
                     </div>
                     <!-- Avanço: SA de SN -->
                     <div class="mt-2 h-1.5 overflow-hidden rounded-sm bg-white/10">
                       <div class="h-full bg-amber-300 transition-[width] duration-200" [style.width.%]="studyPercent(study)"></div>
                     </div>
-                    @if (done) {
+                    @if (maxed) {
                       <p class="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-200">
                         <mat-icon class="!size-3.5 !text-[14px]">star</mat-icon>
-                        Subiu de nível!
+                        Nível máximo
+                      </p>
+                    } @else if (done) {
+                      <p class="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-200">
+                        <mat-icon class="!size-3.5 !text-[14px]">star</mat-icon>
+                        Completo: sobe na próxima rolagem que treinar
                       </p>
                     }
                   </div>
                 }
               </fieldset>
               <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
-                Ligue um estudo numa rolagem de 2d12 (botão Rolar ou numa automação): sem modificador, 12+ soma 1 SA,
-                sucesso crítico soma 2 e falha crítica tira 1. O mestre define o SN; ao alcançá-lo, a etiqueta sobe de nível.
+                Dê ao estudo o nome de um Aspecto ou Defeito da ficha para treiná-lo: usar a tag numa rolagem de 2d12 já
+                treina (12+ soma 1 SA, sucesso crítico soma 2, falha crítica tira 1), o SN é o nível × 6 e, ao completar, o
+                Aspecto sobe um nível ou o Defeito perde um de ônus (a sobra de SA continua). Com um nome novo, o mestre
+                define o SN e, ao completar, o Aspecto nasce no tema da mesma posição. Estudos sem vínculo se marcam na
+                rolagem.
               </p>
             </section>
           }

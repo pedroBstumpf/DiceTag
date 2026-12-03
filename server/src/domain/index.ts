@@ -63,6 +63,7 @@ export {
   type VisionSource,
 } from '../../../src/app/features/game-table/state/player-view';
 export { baseTagId, levelUpText, manaCost, studyGain, trainStudy, withPowers, type TagLevels } from '../../../src/app/features/game-table/utils/dice';
+export { studyEventsText, trainSheetStudies } from '../../../src/app/features/game-table/utils/studies';
 export { movePathBlocked } from '../../../src/app/features/game-table/utils/walls';
 export { doorSeen, wallsToSegments, type Segment } from '../../../src/app/features/game-table/utils/visibility';
 export { decodeMask, nextExplored, type ExploredMask } from '../../../src/app/features/game-table/utils/fog-memory';
@@ -92,6 +93,7 @@ export {
   MIN_TOKEN_SIZE,
   NPC_TOKEN_SHEET,
   SHEET_MAX_LEVEL,
+  SHEET_MAX_THEME_TAGS,
   SHEET_STUDY_COUNT,
   SHEET_THEME_COUNT,
   STATUS_BARS,

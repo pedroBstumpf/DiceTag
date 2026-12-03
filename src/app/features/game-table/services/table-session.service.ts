@@ -73,6 +73,7 @@ import {
   withPowers,
 } from '../utils/dice';
 import { inventoryRow, itemTagId, itemTagLevel, quantityOf } from '../utils/inventory';
+import { linkedTagOf, studyEventsText, trainSheetStudies, trainedTagIds } from '../utils/studies';
 import { TYPING_SHOW_MS, canNotifyTyping } from '../utils/typing';
 import { SheetData, SheetStore } from '../../../core/services/sheet-store';
 import { FxDrawing, buildFx, seededRandom } from '../utils/effects';
@@ -171,7 +172,7 @@ export interface ActionUse {
   roll: RollResult;
   /** A ação tinha efeito especial (agora armado no mouse). */
   armed: boolean;
-  /** Estudos e Treinos que subiram de nível nesta rolagem (nomes das etiquetas). */
+  /** Avisos dos Estudos e Treinos que completaram nesta rolagem (uma linha cada, os mesmos do chat). */
   levelUps: string[];
 }
 
@@ -906,7 +907,9 @@ export class TableSessionService extends SheetStore {
     const author = (sheetId && this.sheetData(sheetId)?.name) || this.userName();
     this.spendMana(sheetId, spent);
     this.pushChat({ author, roll });
-    return { author, roll, levelUps: this.trainStudies(sheetId, studies, roll) };
+    // Treinam os estudos marcados e os ligados às tags usadas (como no servidor)
+    const trained = [...studies, ...(config?.attributes ?? []).map(baseTagId)];
+    return { author, roll, levelUps: this.trainStudies(sheetId, trained, roll) };
   }
 
   // --- Chat ----------------------------------------------------------------
@@ -1425,6 +1428,9 @@ export class TableSessionService extends SheetStore {
   }
 
   private sendRoll(roll: RoomRoll): boolean {
+    // Edições em espera (rajadas) saem antes: senão o servidor rola com a ficha velha, e o patch atrasado
+    // desfaz o que a rolagem mudou (SA, nível do Aspecto, Aspecto novo)
+    this.sendBursts();
     return !!this.room?.sendRoll(this.room.nextSeq(), roll);
   }
 
@@ -1975,8 +1981,15 @@ export class TableSessionService extends SheetStore {
     if (data?.kind !== 'character' && data?.kind !== 'guild') return [];
     const theme = data.kind === 'guild' ? 'Pesquisas e Construções' : 'Estudos e Treinos';
     return data.sheet.studies
-      .filter((s) => s.text.trim())
+      // Ligado a um Aspecto/Defeito: treina sozinho quando a tag é usada (não se marca)
+      .filter((s) => s.text.trim() && !(data.kind === 'character' && linkedTagOf(s, data.sheet.themes)))
       .map((s) => ({ id: s.id, text: s.text.trim(), level: 0, theme, flaw: false, study: true }));
+  }
+
+  /** Aspectos e Defeitos treinados por um estudo do personagem (usar a tag já treina). */
+  trainedTagIdsOf(sheetId: string | null | undefined): Set<string> {
+    const data = sheetId ? this.sheetData(sheetId) : null;
+    return data?.kind === 'character' ? trainedTagIds(data.sheet) : new Set();
   }
 
   /** Tudo o que pode ser ligado a uma rolagem: tags dos temas, etiquetas dos itens equipados e estudos. */
@@ -1985,15 +1998,29 @@ export class TableSessionService extends SheetStore {
   }
 
   /**
-   * Aplica uma rolagem aos estudos ligados a ela (`studyIds`): 12+ soma 1 SA, sucesso crítico
-   * soma 2, falha crítica tira 1 (regra em `studyGain`/`trainStudy`). Quem alcança o SN sobe de nível: aviso no chat (mestre e jogadores veem) e o
-   * nome volta para quem rolou mostrar a notificação.
+   * Aplica uma rolagem aos estudos treinados nela: `trainedIds` traz os estudos marcados e as tags
+   * usadas (estudo ligado a uma delas treina sozinho). 12+ soma 1 SA, sucesso crítico soma 2, falha
+   * crítica tira 1 (`studyGain`). Personagem: ao completar, o Aspecto/Defeito muda de nível ou o
+   * Aspecto novo nasce (`trainSheetStudies`); guilda: só o aviso, como antes (`trainStudy`).
+   * Devolve as linhas do aviso (também no chat) para quem rolou mostrar a notificação.
    */
-  private trainStudies(sheetId: string | null | undefined, studyIds: readonly string[], roll: RollResult): string[] {
+  private trainStudies(sheetId: string | null | undefined, trainedIds: readonly string[], roll: RollResult): string[] {
     const data = sheetId ? this.sheetData(sheetId) : null;
-    const ids = new Set(studyIds);
     const gain = studyGain(roll.total, roll.outcome);
-    if (!sheetId || !data || !gain || !data.sheet.studies.some((s) => ids.has(s.id) && s.text.trim())) return [];
+    if (!sheetId || !data || !gain) return [];
+    const ids = new Set(trainedIds);
+
+    if (data.kind === 'character') {
+      const { sheet, events } = trainSheetStudies(data.sheet, ids, gain, () => newId());
+      if (sheet === data.sheet) return [];
+      this.updateSheet(sheetId, { themes: sheet.themes, studies: sheet.studies });
+      const text = studyEventsText(events);
+      if (text) this.pushChat({ author: data.name, text });
+      return text ? text.split('\n') : [];
+    }
+
+    // Guilda (pesquisas): sem vínculo; ao alcançar o SN, só o aviso
+    if (!data.sheet.studies.some((s) => ids.has(s.id) && s.text.trim())) return [];
     const levelUps: string[] = [];
     const studies = data.sheet.studies.map((s) => {
       if (!ids.has(s.id) || !s.text.trim()) return s;
@@ -2002,8 +2029,10 @@ export class TableSessionService extends SheetStore {
       return trained.study;
     });
     this.updateSheet(sheetId, { studies });
-    if (levelUps.length) this.pushChat({ author: data.name, text: levelUpText(levelUps) });
-    return levelUps;
+    if (!levelUps.length) return [];
+    const text = levelUpText(levelUps);
+    this.pushChat({ author: data.name, text });
+    return text.split('\n');
   }
 
   /** Nível atual de cada tag do personagem (somado ao modificador das ações que a usam). */
