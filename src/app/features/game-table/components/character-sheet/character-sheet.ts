@@ -47,7 +47,7 @@ import { WorldbuildService } from '../../../worldbuild/services/worldbuild.servi
 import { equippedWindowId } from '../equipped-item-window/equipped-item-window';
 import { formatRoll } from '../../utils/dice';
 import { inventoryRow } from '../../utils/inventory';
-import { StudyLink, linkedTagOf, studyGoal, studyMaxed } from '../../utils/studies';
+import { StudyLink, linkedTagOf, studyGoal, studyMaxed, studyName } from '../../utils/studies';
 import { applyRace, raceKey } from '../../utils/race';
 import { typingText } from '../../utils/typing';
 import { SheetInventory, itemSources } from '../sheet-inventory/sheet-inventory';
@@ -570,7 +570,12 @@ export class CharacterSheetView {
     this.replaceStudy(id, ({ tagId: _tag, ...free }) => free);
   }
 
-  /** Nome digitado: diferente do nome da tag ligada, o estudo deixa de treiná-la. */
+  /** Nome mostrado no campo: ligado, o nome atual da tag (acompanha o Aspecto renomeado); livre, o próprio. */
+  studyNameOf(study: CharacterStudy): string {
+    return studyName(study, this.sheet()?.themes ?? []);
+  }
+
+  /** Nome digitado: diferente do nome atual da tag ligada, o estudo deixa de treiná-la. */
   onStudyText(study: CharacterStudy, text: string): void {
     const link = this.studyLink(study);
     if (link && text.trim() !== link.tag.text.trim()) this.replaceStudy(study.id, ({ tagId: _tag, ...free }) => ({ ...free, text }));

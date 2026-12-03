@@ -1,5 +1,5 @@
 import { CharacterSheet, CharacterStudy, ThemeTag, defaultSheet } from '../../../core/models/table-session.model';
-import { linkedTagOf, studyEventsText, studyGoal, studyMaxed, trainSheetStudies, trainedTagIds } from './studies';
+import { linkedTagOf, studyEventsText, studyGoal, studyMaxed, studyName, trainSheetStudies, trainedTagIds } from './studies';
 
 /** Ficha de teste: tema 1 com o Aspecto Lâmina (2) e o Defeito Raiva (−2); estudos vazios. */
 function sheetWith(studies: Partial<CharacterStudy>[] = [], lamina = 2, raiva = -2): CharacterSheet {
@@ -100,6 +100,20 @@ describe('estudos ligados a aspectos', () => {
     const out = train(sheetWith([{ text: 'Velha', sa: 0, sn: 0, tagId: 'apagada' }]), ['study-1', 'apagada'], 1);
     expect(out.sheet.studies[0].sa).toBe(1);
     expect(out.events).toEqual([]);
+  });
+
+  it('falha crítica nunca completa: estudo já completo (SA ≥ SN) só perde SA', () => {
+    const out = train(sheetWith([{ text: 'Fogo', sa: 5, sn: 4 }]), ['study-1'], -1);
+    expect(out.sheet.studies[0]).toMatchObject({ sa: 4, sn: 4 });
+    expect(out.sheet.studies[0].tagId).toBeUndefined();
+    expect(out.sheet.themes[0].tags).toHaveLength(1);
+    expect(out.events).toEqual([]);
+  });
+
+  it('nome do estudo: o da tag ligada (renomear o Aspecto renomeia o estudo); livre ou órfão, o próprio', () => {
+    const sheet = sheetWith([{ text: 'Lâmina', tagId: 'lamina' }, { text: 'Fogo' }, { text: 'Velha', tagId: 'apagada' }]);
+    sheet.themes[0].tags[0] = { ...sheet.themes[0].tags[0], text: 'Lâmina Curta' };
+    expect(sheet.studies.map((s) => studyName(s, sheet.themes))).toEqual(['Lâmina Curta', 'Fogo', 'Velha']);
   });
 
   it('trainedTagIds: só as tags com vínculo válido', () => {

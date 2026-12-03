@@ -1428,6 +1428,9 @@ export class TableSessionService extends SheetStore {
   }
 
   private sendRoll(roll: RoomRoll): boolean {
+    // Edições em espera (rajadas) saem antes: senão o servidor rola com a ficha velha, e o patch atrasado
+    // desfaz o que a rolagem mudou (SA, nível do Aspecto, Aspecto novo)
+    this.sendBursts();
     return !!this.room?.sendRoll(this.room.nextSeq(), roll);
   }
 

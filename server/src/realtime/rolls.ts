@@ -216,8 +216,10 @@ export function performRoll(
       if (studies.some((s, i) => s !== source.sheet.studies[i])) commands.push(source.saveSheet({ ...source.sheet, studies }));
       if (levelUps.length) text = levelUpText(levelUps);
     } else {
-      // Id do Aspecto novo: único por rolagem e estudo (a regra pura não sorteia)
-      const trained = trainSheetStudies(source.sheet, trainedIds, gain, (studyId) => `${messageId}-${studyId}`);
+      // Id do Aspecto novo: único por rolagem e posição do estudo (a regra pura não sorteia). A posição, e
+      // não o id do estudo (vem do cliente, até 64 caracteres), mantém o id dentro do limite do esquema
+      const studyIndex = (studyId: string) => source.sheet.studies.findIndex((s) => s.id === studyId);
+      const trained = trainSheetStudies(source.sheet, trainedIds, gain, (studyId) => `${messageId}-a${studyIndex(studyId)}`);
       if (trained.sheet !== source.sheet) commands.push(source.saveSheet(trained.sheet));
       text = studyEventsText(trained.events);
     }

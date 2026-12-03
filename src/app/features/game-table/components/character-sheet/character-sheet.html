@@ -469,7 +469,7 @@
                       class="sheet-input w-full"
                       [placeholder]="'Aspecto ' + (i + 1)"
                       [attr.aria-label]="'Aspecto treinado pelo estudo ' + (i + 1)"
-                      [value]="study.text"
+                      [value]="studyNameOf(study)"
                       [matAutocomplete]="studyAuto"
                       [matAutocompleteDisabled]="!canEdit()"
                       (input)="onStudyText(study, studyText.value)"

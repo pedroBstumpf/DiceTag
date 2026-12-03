@@ -42,6 +42,11 @@ export function linkedTagOf(study: CharacterStudy, themes: readonly CharacterThe
   return null;
 }
 
+/** Nome do estudo: ligado, o nome atual da tag (renomear o Aspecto renomeia o estudo); livre, o próprio. */
+export function studyName(study: CharacterStudy, themes: readonly CharacterTheme[]): string {
+  return linkedTagOf(study, themes)?.tag.text ?? study.text;
+}
+
 /** SN do estudo: ligado, |nível| × 6; livre, o definido pelo mestre (0 = sem SN). */
 export function studyGoal(study: CharacterStudy, themes: readonly CharacterTheme[]): number {
   const link = linkedTagOf(study, themes);
@@ -104,7 +109,8 @@ export function trainSheetStudies(
     if (sa === study.sa) return study;
 
     let current: CharacterStudy = { ...study, sa };
-    for (;;) {
+    // Só um ganho completa: a falha crítica (−1) nunca sobe nível nem cria Aspecto
+    while (gain > 0) {
       const goal = studyGoal(current, themes);
       if (goal <= 0 || current.sa < goal) break;
       const now = linkedTagOf(current, themes);

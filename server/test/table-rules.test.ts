@@ -870,6 +870,15 @@ describe('rolagem no servidor', () => {
       expect(chatOf(out)).toContain('⭐ Novo Aspecto: Esgrima (nível 1)!');
     });
 
+    it('id do Aspecto novo é curto mesmo com id de estudo longo (vindo do cliente)', () => {
+      const state = armed();
+      const longId = 'e'.repeat(64);
+      (state.entries[0].sheet as { studies: object[] }).studies = [{ id: longId, text: 'Esgrima', sa: 2, sn: 3 }];
+      const created = savedSheet(go({ sheetId: 'pc-ana', roll: roll(), label: '', icon: '', studies: [longId] }, state))?.themes[0].tags.at(-1);
+      expect(created?.text).toBe('Esgrima');
+      expect(created?.id.length).toBeLessThanOrEqual(64);
+    });
+
     it('estudo ligado treina só por usar o Aspecto, e o Aspecto sobe de nível', () => {
       const state = armed();
       // Força (nível 3): SN 18; com SA 17, um sucesso basta
