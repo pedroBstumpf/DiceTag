@@ -15,6 +15,8 @@ import type { PresencePerson } from './presence';
  * - `event` { event }  evento efêmero (ping, efeito, "digitando"): repassado, não salvo;
  * - `sync`  {}  pede o estado completo de novo;
  * - `mic`   { on }  liga/desliga o microfone desta conexão (voz da mesa);
+ * - `kick`  { userId }  só o mestre: tira o jogador desta sessão (as conexões dele fecham com
+ *   4410 e ele não entra de novo enquanto a sala estiver aberta; continua membro da mesa);
  * - quadro BINÁRIO de voz: `[1][seq u16][opus]` (formato em `utils/voice-frame.ts`), só com o
  *   microfone ligado; qualquer outro binário conta como mensagem inválida.
  *
@@ -26,7 +28,8 @@ import type { PresencePerson } from './presence';
  * - `state`   { version, state, vision }  estado projetado (jogadores, quando a visão deles muda; ou após `sync`);
  * - `event`   { event, by }  evento efêmero de outra pessoa (só se ela pode vê-lo);
  * - `world`   {}  o Worldbuild da mesa mudou: o jogador busca de novo o que pode ver (`/tables/:id/lore`);
- * - `presence` { people }  quem está na sala (conta, nome, papel), a todos, quando alguém entra ou sai;
+ * - `presence` { people }  quem está na sala (conta, nome, papel, ping em ms), a todos, quando alguém
+ *   entra ou sai e quando o ping de alguém muda (medido a cada 5 s pelo ping/pong do WebSocket);
  * - `voices`  { speakers }  conexões com o microfone ligado ({ voiceId, userId }), a todos, quando muda;
  * - quadro BINÁRIO de voz de outra conta: `[1][voiceId u16][seq u16][opus]`;
  * - `error`   { code, message }  mensagem inválida, limite de taxa…
@@ -93,6 +96,7 @@ export const clientMessage = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('event'), event: eventSchema }),
   z.strictObject({ t: z.literal('sync') }),
   z.strictObject({ t: z.literal('mic'), on: z.boolean() }),
+  z.strictObject({ t: z.literal('kick'), userId: id }),
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessage>;
@@ -144,6 +148,8 @@ export const CLOSE = {
   unauthorized: 4401,
   forbidden: 4403,
   tableDeleted: 4404,
+  /** O mestre tirou a conta desta sessão (vale até a sala fechar). */
+  kicked: 4410,
   policy: 1008,
   tooBig: 1009,
   goingAway: 1001,

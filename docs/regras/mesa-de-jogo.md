@@ -90,6 +90,9 @@ atualize aqui quando a regra mudar.
 - Texto em nome da conta ("Mestre" no papel de mestre); rolagens em nome do personagem/NPC que agiu.
 - Aba à esquerda de Fichas, aberta por padrão; ponto dourado quando chega mensagem com outra aba aberta.
   Enter envia, Shift+Enter quebra linha; o mestre pode limpar o chat.
+- **Mensagem privada** (só na mesa online; regra em `docs/regras/mesa-online.md`): `ChatMessage.to`/`toName`. Acima do
+  campo, "Para" escolhe Todos ou uma pessoa que está na mesa; a privada aparece com fundo de pergaminho (amarelado),
+  cadeado e "em particular para …".
 
 ## Efeitos especiais (ferramenta `fx`, tecla E)
 - 20 formas em `FX_KINDS` (grupos `FX_GROUPS`): **Golpes** corte, garras, estocada, impacto · **Disparos** flecha,

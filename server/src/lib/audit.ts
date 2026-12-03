@@ -28,10 +28,11 @@ export type SecurityEvent =
   | 'mesa.importada'
   | 'ws.recusado'
   | 'ws.mensagem_invalida'
-  | 'ws.comando_negado';
+  | 'ws.comando_negado'
+  | 'ws.expulso_da_sessao';
 
 /** Eventos esperados no uso normal (nível info); os demais são suspeitos ou recusas (warn). */
-const ROUTINE: ReadonlySet<SecurityEvent> = new Set(['conta.criada', 'convite.usado', 'login.ok', 'sessao.encerrada', 'sessoes.encerradas', 'senha.trocada', 'senha.recuperacao_pedida', 'senha.redefinida', 'senha.criada', 'senha.redefinida_por_link', 'conta.excluida']);
+const ROUTINE: ReadonlySet<SecurityEvent> = new Set(['conta.criada', 'convite.usado', 'login.ok', 'sessao.encerrada', 'sessoes.encerradas', 'senha.trocada', 'senha.recuperacao_pedida', 'senha.redefinida', 'senha.criada', 'senha.redefinida_por_link', 'conta.excluida', 'ws.expulso_da_sessao']);
 
 export function audit(log: FastifyBaseLogger, event: SecurityEvent, data: Record<string, unknown> = {}): void {
   const entry = { security: event, ...data };

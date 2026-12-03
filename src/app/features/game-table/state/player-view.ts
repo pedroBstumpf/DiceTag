@@ -1,5 +1,5 @@
 import { Point } from '../../../core/models/geometry.model';
-import { DoorWall, DroppedItem, METERS_PER_SQUARE, MapNote, TableRole } from '../../../core/models/table-session.model';
+import { ChatMessage, DoorWall, DroppedItem, METERS_PER_SQUARE, MapNote, TableRole } from '../../../core/models/table-session.model';
 import { ExploredMask, isExploredAt } from '../utils/fog-memory';
 import { Segment, circleTouchesPolygon, computeVisibilityPolygon, pointInPolygon } from '../utils/visibility';
 import { levelOf } from './helpers';
@@ -103,6 +103,22 @@ export function visibleDoorsFor(
 ): DoorWall[] {
   if (role !== 'player' || !fog.enabled) return doors;
   return doors.filter((d) => seenNow(d) || (!!fog.explored && isExploredAt(fog.explored, midpoint(d.points))));
+}
+
+// --- Chat --------------------------------------------------------------------
+
+/**
+ * Mensagem do chat que a conta vê: a pública, a que ela mandou e a privada para ela. A privada
+ * (`to`) fica escondida de todos os outros, inclusive do mestre quando ele não é parte dela e
+ * da visão do streamer (conta fictícia). Vale para o mestre também: o servidor reaplica.
+ */
+export function chatVisibleTo(message: ChatMessage, userId: string | undefined): boolean {
+  return !message.to || message.userId === userId || message.to === userId;
+}
+
+/** Chat que a conta vê (o mesmo array se nada for escondido). */
+export function visibleChat(chat: ChatMessage[], userId: string | undefined): ChatMessage[] {
+  return chat.every((m) => chatVisibleTo(m, userId)) ? chat : chat.filter((m) => chatVisibleTo(m, userId));
 }
 
 function midpoint([a, b]: Point[]): Point {

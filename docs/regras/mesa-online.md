@@ -39,6 +39,25 @@ atualize aqui quando a regra mudar.
   Na tela, `OnlinePlayers` (`components/online-players`):
   cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
   escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7, ainda pendentes).
+- **Ping:** o `RealtimeHub` manda a cada `LATENCY_MS` = 5 s (e ao entrar) um ping do WebSocket com o horário; o pong
+  que devolve o mesmo horário dá `Client.ping` (pong com outro conteúdo não vale; sem resposta numa rodada inteira, o
+  ping passa a ser o tempo esperado). Vai em `presence` (`ping`, ms, arredondado em 10 ms, o melhor entre as abas da
+  conta; `presenceOf` + teste) e a lista só é reenviada quando muda (`Room.refreshPresence`). Na tela, o ponto no
+  canto do círculo do card fica verde (< 100 ms), amarelo (< 250 ms) ou vermelho; cinza = medindo (`utils/ping.ts` +
+  spec), com o valor na dica. Na mesa local, o ponto fica verde ("conectado").
+- **Opções do jogador (mestre):** três pontos em cada jogador do card (`canManage`), com um menu (`playerMenu`) onde
+  entram as opções novas. Hoje: **Expulsar da sessão** (confirma antes) → mensagem `kick { userId }` (só do mestre;
+  não tira o mestre nem quem não está na sala). O servidor fecha as conexões do jogador com **4410** e guarda a conta em
+  `Room.kicked`: quem tenta voltar é aberto e fechado na hora com o mesmo motivo, até a sala fechar (todos saírem).
+  Continua membro da mesa ("Jogadores" em Minhas mesas é que tira da mesa). Auditoria: `ws.expulso_da_sessao`. No
+  `TableRoom`, 4410 é fechamento definitivo, com o aviso.
+- **Mensagem privada no chat:** `addChatMessage` com `message.to` (conta de quem recebe). A regra do servidor exige que
+  o destino esteja na sala agora e não seja quem envia (`RuleContext.people`) e carimba `toName` ("Mestre" para o
+  mestre). Só quem envia e quem recebe a veem (`chatVisibleTo`/`visibleChat` em `state/player-view.ts` + spec): a
+  projeção filtra o chat de todos, **inclusive o do mestre** (que não lê as privadas entre jogadores; ficam só no
+  banco), o `Room.apply` não manda o comando cru ao mestre de fora, e a visão do streamer não vê nenhuma. A
+  exportação de dados da conta também usa a projeção. Na tela: "Para" acima do campo (Todos ou uma pessoa da mesa;
+  quem sai da mesa volta a ser Todos), campo e mensagem com fundo de pergaminho. O "digitando" não é enviado na privada.
 - **Voz na mesa** (`VoiceService`, nos `providers` da `GameTablePage`; desenho em
   `docs/superpowers/specs/2026-12-01-voz-pelo-servidor-design.md`): vai **pelo servidor**, sem STUN/TURN nem ligação
   direta entre navegadores (decisão do dono: ninguém vê o IP de ninguém, sem serviço externo).

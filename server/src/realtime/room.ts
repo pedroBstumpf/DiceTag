@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import {
   MAX_VOICE_ID,
   applyCommand,
+  chatVisibleTo,
   encodeRelayFrame,
   findPlacement,
   nextExplored,
@@ -25,7 +26,7 @@ import { COMMAND_RULES, type RuleContext, type RuleResult } from './command-rule
 import { COMMAND_SCHEMAS } from './command-schemas';
 import { presenceOf } from './presence';
 import { eventVisibleTo, playerVision, projectState, withPresented, withShowcase } from './projection';
-import type { PresentEvent, SceneEvent, ServerMessage, ShowcaseEvent, StreamerViewEvent, TypingEvent, VoiceSpeaker } from './protocol';
+import { CLOSE, type PresentEvent, type SceneEvent, type ServerMessage, type ShowcaseEvent, type StreamerViewEvent, type TypingEvent, type VoiceSpeaker } from './protocol';
 import { VisionCache, type PlayerScene } from './vision';
 import type { WorldView } from './world';
 
@@ -42,6 +43,10 @@ export interface Client {
   events: TokenBucket;
   /** Respondeu ao último ping? */
   alive: boolean;
+  /** Último tempo de ida e volta medido (ms), mostrado na lista de quem está na mesa. */
+  ping?: number;
+  /** Horário do último ping de medida: só o pong que o devolve igual vale (não dá para inventar o ping). */
+  pingSentAt?: number;
   /** Crédito de mensagens inválidas/acima do limite (esgotado = conexão fechada; recarrega devagar). */
   invalid: TokenBucket;
   /** Jogador: último estado projetado enviado (estado igual não é reenviado). */
@@ -180,7 +185,16 @@ export class Room {
 
   /** O que as regras precisam saber para julgar um pedido desta conta nesta mesa. */
   ruleContext(viewer: RuleContext['viewer'], userName: string): RuleContext {
-    return { state: this.state, viewer, userName, now: this.now(), full: this.full, world: this.world, playerScene: () => this.playerScene() };
+    return {
+      state: this.state,
+      viewer,
+      userName,
+      now: this.now(),
+      full: this.full,
+      world: this.world,
+      playerScene: () => this.playerScene(),
+      people: () => presenceOf(this.clients),
+    };
   }
 
   /** Recusa o comando: `nack` para quem enviou e registro no log de segurança. */
@@ -200,9 +214,13 @@ export class Room {
     this.state = next;
     this.version++;
     this.scheduleSave();
+    // Mensagem privada entre outras pessoas: nem o mestre recebe (o estado dele também a esconde)
+    const hiddenChat = command.type === 'addChatMessage' && command.payload.message.to ? command.payload.message : null;
     for (const c of this.clients) {
       // Só o mestre recebe o comando cru (vê tudo); jogadores e a visão do streamer, o estado projetado
-      if (viewerOf(c).role === 'gm' && c !== origin) this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
+      if (viewerOf(c).role !== 'gm' || c === origin) continue;
+      if (hiddenChat && !chatVisibleTo(hiddenChat, c.userId)) continue;
+      this.send(c, { t: 'cmd', version: this.version, type: command.type, payload: command.payload, by });
     }
     this.schedulePlayerSync();
     this.scheduleExplore();
@@ -368,10 +386,41 @@ export class Room {
     return { sheet: { entry, bars: placement?.bars ?? this.world.tokenOf(entry).bars }, placement };
   }
 
+  // --- Expulsar da sessão ------------------------------------------------------------
+
+  /** Contas que o mestre tirou desta sessão: não entram de novo até a sala fechar (todos saírem). */
+  private readonly kicked = new Set<string>();
+
+  isKicked(userId: string): boolean {
+    return this.kicked.has(userId);
+  }
+
+  /**
+   * O mestre tira um jogador desta sessão: as conexões dele fecham na hora e ele fica de fora
+   * até a sala fechar. Só um jogador que está na sala; o mestre não se tira. false = recusado.
+   */
+  kick(userId: string): boolean {
+    const targets = [...this.clients].filter((c) => c.userId === userId && !c.streamer);
+    if (!targets.length || targets.some((c) => c.role === 'gm')) return false;
+    this.kicked.add(userId);
+    for (const c of targets) c.ws.close(CLOSE.kicked, 'O mestre tirou você desta sessão.');
+    return true;
+  }
+
+  /** Última lista de presença enviada (serializada), para só reenviar quando mudar. */
+  private lastPresence = '';
+
   /** Quem está na sala agora vai a todos (alguém entrou ou saiu). */
   broadcastPresence(): void {
-    const message: ServerMessage = { t: 'presence', people: presenceOf(this.clients) };
+    const people = presenceOf(this.clients);
+    this.lastPresence = JSON.stringify(people);
+    const message: ServerMessage = { t: 'presence', people };
     for (const c of this.clients) this.send(c, message);
+  }
+
+  /** Pings novos medidos: a lista vai de novo a todos, só se mudou (o ping vai arredondado). */
+  refreshPresence(): void {
+    if (JSON.stringify(presenceOf(this.clients)) !== this.lastPresence) this.broadcastPresence();
   }
 
   // --- Voz -------------------------------------------------------------------------

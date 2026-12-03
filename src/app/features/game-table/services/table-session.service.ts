@@ -1018,11 +1018,15 @@ export class TableSessionService extends SheetStore {
 
   readonly chat = computed(() => this.state().chat ?? NO_MESSAGES);
 
-  /** Envia uma mensagem de texto em nome da conta atual. */
-  sendChat(text: string): void {
+  /**
+   * Envia uma mensagem de texto em nome da conta atual. `to` (mesa online) = privada para essa
+   * conta: só ela e você a veem (o servidor confere que ela está na mesa e carimba o nome).
+   */
+  sendChat(text: string, to?: RoomIdentity): void {
     const trimmed = text.trim();
     if (!trimmed) return;
-    this.pushChat({ author: this.userName(), text: trimmed });
+    const target = to && this.room ? { to: to.userId, toName: to.role === 'gm' ? 'Mestre' : to.name } : {};
+    this.pushChat({ author: this.userName(), text: trimmed, ...target });
     // Quem viu "digitando" tira o aviso na hora (a mensagem chegou)
     if (this.room && this.typingSent.delete(CHAT_TYPING)) this.room.sendEvent({ kind: 'typing', done: true });
   }
@@ -1094,7 +1098,7 @@ export class TableSessionService extends SheetStore {
     this.dispatch('clearChat', {});
   }
 
-  private pushChat(message: Pick<ChatMessage, 'author' | 'text' | 'roll'>): void {
+  private pushChat(message: Pick<ChatMessage, 'author' | 'text' | 'roll' | 'to' | 'toName'>): void {
     const full: ChatMessage = { id: newId(), at: Date.now(), userId: this.me()?.id ?? '', role: this.role(), ...message };
     this.dispatch('addChatMessage', { message: full });
   }
@@ -1346,6 +1350,16 @@ export class TableSessionService extends SheetStore {
   sendStreamerView(view: StreamerView | null): void {
     const sceneId = this.activeSceneId();
     if (this.room && sceneId) this.room.sendEvent({ kind: 'streamerView', sceneId, view });
+  }
+
+  // --- Pessoas na mesa (mesa online) ------------------------------------------------
+
+  /**
+   * Só o mestre: tira o jogador desta sessão. Ele cai na hora e só volta quando a sala fechar
+   * (todos saírem); continua membro da mesa. A lista de quem está na mesa atualiza sozinha.
+   */
+  kickFromSession(userId: string): void {
+    if (this.role() === 'gm') this.room?.kick(userId);
   }
 
   // --- Voz (mesa online) ---------------------------------------------------------

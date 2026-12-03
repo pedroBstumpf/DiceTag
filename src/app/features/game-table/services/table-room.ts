@@ -13,6 +13,8 @@ export interface RoomIdentity {
   role: TableRole;
   /** `welcome` da visão do Modo Streamer (papel de jogador, só olhar). */
   streamer?: boolean;
+  /** Na `presence`: tempo de ida e volta até o servidor, em ms (sem medida ainda = ausente). */
+  ping?: number;
 }
 
 /** Vista do mapa mandada pelo mestre à visão do streamer: centro no mundo e zoom. */
@@ -80,6 +82,7 @@ const FINAL_CLOSE: Record<number, string> = {
   4401: 'Sua sessão no servidor terminou. Entre de novo em Minhas mesas.',
   4403: 'Você não participa mais desta mesa.',
   4404: 'A mesa foi excluída.',
+  4410: 'O Mestre tirou você desta sessão. Você poderá voltar na próxima.',
 };
 /** Tentativas de reconexão antes de desistir (espera dobra a cada uma: 1 s, 2 s, 4 s…). */
 const MAX_RETRIES = 5;
@@ -141,6 +144,11 @@ export class TableRoom {
   /** Avisa que o microfone desta conexão ligou ou desligou (só então a sala repassa a voz). */
   sendMic(on: boolean): boolean {
     return this.send({ t: 'mic', on });
+  }
+
+  /** Só o mestre: tira o jogador desta sessão (o servidor fecha as conexões dele com 4410). */
+  kick(userId: string): boolean {
+    return this.send({ t: 'kick', userId });
   }
 
   /** Envia um quadro de voz. Sem conexão ou com a fila de envio cheia, o quadro é descartado. */
