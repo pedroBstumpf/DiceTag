@@ -108,6 +108,7 @@ import { EMPTY_UNDO, UndoEntry, UndoStacks, extendLastUndo, inverseOf, inverseOf
 import { NO_SELECTION, TokenSelection, keepOnly, selectMany, selectOne, toggleInSelection, without } from '../utils/selection';
 import { TableCommand, TableCommandPayload, TableCommandType, applyCommand } from '../state/commands';
 import {
+  PendingCommand,
   SyncState,
   ackCommand,
   burstKey,
@@ -118,6 +119,7 @@ import {
   rejectCommand,
   remoteCommand,
   replaceState,
+  replayAfterReconnect,
   squashPending,
   startSync,
 } from '../state/sync';
@@ -1417,9 +1419,7 @@ export class TableSessionService extends SheetStore {
         this.online.set(message.you);
         this.applyRole(message.you.role);
         this.serverVision.set(message.vision);
-        // Reconexão também chega aqui: o que estava pendente é descartado (o servidor manda tudo de novo)
-        this.dropBursts();
-        this.applySync(startSync(normalizeState(message.state), message.version));
+        this.restartSync(normalizeState(message.state), message.version);
         this.loaded.set(true);
         // Reconectou falando: a conexão nova começa sem microfone na sala
         if (this.micOn) this.room?.sendMic(true);
@@ -1457,6 +1457,29 @@ export class TableSessionService extends SheetStore {
         this.onRoomEvent(message.event, message.by);
         return;
     }
+  }
+
+  /**
+   * Estado inicial do `welcome` (a reconexão também chega aqui). O estado do servidor substitui os
+   * pendentes, mas os valores absolutos em rajada (texto digitado, tokens movidos, volume) voltam por
+   * cima e são reenviados: o que foi feito durante a queda não se perde.
+   */
+  private restartSync(state: TableState, version: number): void {
+    const room = this.room;
+    const replay = room && this.sync ? replayAfterReconnect(this.sync.pending) : [];
+    this.dropBursts();
+    let sync = startSync(state, version);
+    const sent: PendingCommand[] = [];
+    for (const command of replay) {
+      const seq = room?.nextSeq() ?? 0;
+      const next = localCommand(sync, seq, command);
+      // Sem efeito no estado novo (ex.: o token foi removido por outra pessoa): fica de fora
+      if (next === sync) continue;
+      sync = next;
+      sent.push({ seq, command });
+    }
+    this.applySync(sync);
+    for (const { seq, command } of sent) this.sendToRoom(seq, command);
   }
 
   /**
@@ -1498,8 +1521,17 @@ export class TableSessionService extends SheetStore {
     if (this.room && sceneId) this.room.sendEvent({ kind: 'ping', sceneId, x: p.x, y: p.y });
   }
 
-  /** Envia as rajadas pendentes, cada uma como um comando só (troca os pendentes dela por ele). */
+  /**
+   * Envia as rajadas pendentes, cada uma como um comando só (troca os pendentes dela por ele). Sem
+   * conexão, elas ficam guardadas (e na tela) até o `welcome` da reconexão, que as reenvia.
+   */
   private sendBursts(): void {
+    if (this.room && !this.room.ready) {
+      clearTimeout(this.burstTimer);
+      clearTimeout(this.typingTimer);
+      this.burstTimer = this.typingTimer = this.typingSince = undefined;
+      return;
+    }
     const bursts = [...this.bursts.values()];
     this.dropBursts();
     if (!this.room || !this.sync) return;
