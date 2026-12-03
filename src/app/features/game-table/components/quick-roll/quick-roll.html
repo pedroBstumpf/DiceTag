@@ -1,5 +1,5 @@
-<div class="glass flex max-h-[70vh] flex-col rounded-xl shadow-2xl shadow-black/60 animate-fade-in">
-  <!-- ===== Cabeçalho: quem rola ===== -->
+<div class="glass flex max-h-[80vh] max-w-full flex-col rounded-xl shadow-2xl shadow-black/60 animate-fade-in" [class]="widthClass()">
+  <!-- ===== Topo: quem rola ===== -->
   <header class="flex items-center gap-2 border-b border-white/5 px-3 py-2">
     <mat-icon class="!size-5 !text-[20px] text-astral-300">casino</mat-icon>
     <div class="min-w-0 flex-1 leading-tight">
@@ -11,23 +11,24 @@
     </button>
   </header>
 
-  <div class="flex min-h-0 flex-col gap-3 overflow-y-auto p-3">
-    <!-- ===== Dado + modificador fixo ===== -->
-    <div class="flex items-center gap-2">
-      <div class="flex rounded-lg bg-ink-950/70 p-0.5 ring-1 ring-white/10">
-        @for (kind of diceKinds(); track kind) {
-          <button
-            type="button"
-            class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors"
-            [class]="dice() === kind ? 'bg-astral-500/25 text-astral-200' : 'text-slate-400 hover:text-slate-200'"
-            [attr.aria-pressed]="dice() === kind"
-            (click)="dice.set(kind)"
-          >
-            {{ kind }}
-          </button>
-        }
-      </div>
-      <div class="ml-auto flex items-center gap-0.5">
+  <!-- ===== Topo: dado + modificador fixo ===== -->
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/5 px-3 py-2">
+    <div class="flex rounded-lg bg-ink-950/70 p-0.5 ring-1 ring-white/10" role="group" aria-label="Dado">
+      @for (kind of diceKinds(); track kind) {
+        <button
+          type="button"
+          class="rounded-md px-3 py-1.5 text-xs font-semibold transition-colors"
+          [class]="dice() === kind ? 'bg-astral-500/25 text-astral-200' : 'text-slate-400 hover:text-slate-200'"
+          [attr.aria-pressed]="dice() === kind"
+          (click)="dice.set(kind)"
+        >
+          {{ kind }}
+        </button>
+      }
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Modificador</span>
+      <div class="flex items-center gap-0.5">
         <button type="button" class="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-white/10" aria-label="Diminuir modificador" (click)="step(-1)">
           <mat-icon class="!text-[16px]">remove</mat-icon>
         </button>
@@ -46,121 +47,117 @@
         </button>
       </div>
     </div>
+  </div>
 
-    <!-- ===== Etiquetas da ficha: só no 2d12/4d12 (o 3d6 usa só o modificador fixo) ===== -->
-    @if (usesTags()) {
-      <!-- ===== Tags e defeitos dos temas ===== -->
+  <!-- ===== Meio: uma coluna por assunto (só no 2d12/4d12; o 3d6 usa só o modificador fixo) ===== -->
+  @if (columnCount()) {
+    <div
+      class="grid min-h-0 flex-1 overflow-y-auto lg:grid-rows-[minmax(0,1fr)] lg:divide-x lg:divide-white/5 lg:overflow-hidden"
+      [class]="gridClass()"
+    >
+      <!-- ===== Temas: tags e defeitos; no pé, o Poder das tags mágicas escolhidas ===== -->
       @if (themeGroups().length) {
-        <section>
-          <h4 class="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Temas</h4>
-          <div class="flex flex-col gap-2">
-            @for (group of themeGroups(); track group.theme) {
-              <div>
-                <p class="mb-1 truncate text-[11px] text-star-400/80">{{ group.theme }}</p>
-                <div class="flex flex-wrap gap-1">
-                  @for (tag of group.tags; track tag.id) {
-                    @let on = isPicked(tag);
-                    <button
-                      type="button"
-                      class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 transition-colors"
-                      [class]="
-                        on
-                          ? tag.flaw
-                            ? 'bg-red-500/20 text-red-200 ring-red-400/50'
-                            : tag.magic
-                              ? 'bg-violet-500/25 text-violet-100 ring-violet-400/50'
-                              : 'bg-astral-500/25 text-astral-100 ring-astral-400/50'
-                          : 'bg-white/[0.03] text-slate-400 ring-white/10 hover:text-slate-200'
-                      "
-                      [attr.aria-pressed]="on"
-                      [matTooltip]="tag.flaw ? 'Defeito' : tag.magic ? 'Tag mágica: escolha o Poder abaixo; gasta essa quantidade de Espírito' : 'Tag'"
-                      (click)="toggleTheme(tag)"
-                    >
-                      @if (tag.magic) {
-                        <mat-icon class="icon-filled !size-3.5 !text-[14px] text-violet-300">auto_awesome</mat-icon>
-                      }
-                      {{ tag.text }}
-                      <span class="font-semibold tabular-nums" [class]="tag.flaw ? 'text-red-300' : tag.magic ? 'text-violet-300' : 'text-astral-300'">
-                        {{ tag.magic && on ? formatLevel(power(tag)) : formatLevel(tag.level) }}
-                      </span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        </section>
-      }
-
-      <!-- ===== Poder das tags mágicas escolhidas (gasta essa Mana do Espírito) ===== -->
-      @if (pickedMagic().length) {
-        <section class="flex flex-col gap-1.5 rounded-lg bg-violet-500/[0.07] p-2 ring-1 ring-violet-400/20">
-          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-violet-300/80">Poder das tags mágicas</h4>
-          @for (tag of pickedMagic(); track tag.id) {
-            <div class="flex items-center gap-2 text-xs text-violet-100">
-              <span class="min-w-0 flex-1 truncate">{{ tag.text }}</span>
-              <div class="flex items-center rounded-md bg-ink-950 ring-1 ring-white/10">
-                <button type="button" class="grid size-6 place-items-center rounded-l-md text-slate-400 hover:bg-white/10 disabled:opacity-30" aria-label="Diminuir Poder" [disabled]="power(tag) <= 1" (click)="stepPower(tag, -1)">
-                  <mat-icon class="!text-[14px]">remove</mat-icon>
-                </button>
-                <span class="w-10 text-center font-semibold tabular-nums">{{ power(tag) }}/{{ tag.level }}</span>
-                <button type="button" class="grid size-6 place-items-center rounded-r-md text-slate-400 hover:bg-white/10 disabled:opacity-30" aria-label="Aumentar Poder" [disabled]="power(tag) >= tag.level" (click)="stepPower(tag, 1)">
-                  <mat-icon class="!text-[14px]">add</mat-icon>
-                </button>
+        <section class="flex min-h-0 flex-col gap-2 px-3 py-2.5 lg:overflow-y-auto">
+          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500">Temas</h4>
+          @for (group of themeGroups(); track group.theme) {
+            <div>
+              <p class="mb-1 truncate text-[11px] text-star-400/80">{{ group.theme }}</p>
+              <div class="flex flex-wrap gap-1">
+                @for (tag of group.tags; track tag.id) {
+                  @let on = isPicked(tag);
+                  <button
+                    type="button"
+                    class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 transition-colors"
+                    [class]="
+                      on
+                        ? tag.flaw
+                          ? 'bg-red-500/20 text-red-200 ring-red-400/50'
+                          : tag.magic
+                            ? 'bg-violet-500/25 text-violet-100 ring-violet-400/50'
+                            : 'bg-astral-500/25 text-astral-100 ring-astral-400/50'
+                        : 'bg-white/[0.03] text-slate-400 ring-white/10 hover:text-slate-200'
+                    "
+                    [attr.aria-pressed]="on"
+                    [matTooltip]="tag.flaw ? 'Defeito' : tag.magic ? 'Tag mágica: escolha o Poder abaixo; gasta essa quantidade de Espírito' : 'Tag'"
+                    (click)="toggleTheme(tag)"
+                  >
+                    @if (tag.magic) {
+                      <mat-icon class="icon-filled !size-3.5 !text-[14px] text-violet-300">auto_awesome</mat-icon>
+                    }
+                    {{ tag.text }}
+                    <span class="font-semibold tabular-nums" [class]="tag.flaw ? 'text-red-300' : tag.magic ? 'text-violet-300' : 'text-astral-300'">
+                      {{ tag.magic && on ? formatLevel(power(tag)) : formatLevel(tag.level) }}
+                    </span>
+                  </button>
+                }
               </div>
             </div>
           }
-          @let short = manaShort();
-          <p class="text-[11px]" [class]="short ? 'font-semibold text-red-300' : 'text-violet-200/80'">
-            Gasta {{ manaCost() }} de Espírito{{ mana() !== null ? ' (tem ' + mana() + ')' : '' }}{{ short ? ' — insuficiente' : '' }}
-          </p>
+
+          @if (pickedMagic().length) {
+            <div class="flex flex-col gap-1.5 rounded-lg bg-violet-500/[0.07] p-2 ring-1 ring-violet-400/20">
+              <h5 class="text-[10px] font-semibold uppercase tracking-widest text-violet-300/80">Poder das tags mágicas</h5>
+              @for (tag of pickedMagic(); track tag.id) {
+                <div class="flex items-center gap-2 text-xs text-violet-100">
+                  <span class="min-w-0 flex-1 truncate">{{ tag.text }}</span>
+                  <div class="flex items-center rounded-md bg-ink-950 ring-1 ring-white/10">
+                    <button type="button" class="grid size-6 place-items-center rounded-l-md text-slate-400 hover:bg-white/10 disabled:opacity-30" aria-label="Diminuir Poder" [disabled]="power(tag) <= 1" (click)="stepPower(tag, -1)">
+                      <mat-icon class="!text-[14px]">remove</mat-icon>
+                    </button>
+                    <span class="w-10 text-center font-semibold tabular-nums">{{ power(tag) }}/{{ tag.level }}</span>
+                    <button type="button" class="grid size-6 place-items-center rounded-r-md text-slate-400 hover:bg-white/10 disabled:opacity-30" aria-label="Aumentar Poder" [disabled]="power(tag) >= tag.level" (click)="stepPower(tag, 1)">
+                      <mat-icon class="!text-[14px]">add</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </section>
       }
 
-      <!-- ===== Etiquetas dos itens equipados (bônus ou penalidade, como as de status) ===== -->
+      <!-- ===== Itens: etiquetas de todos os equipados (bônus ou penalidade); no pé, "Somar itens ao total" ===== -->
       @if (itemGroups().length) {
-        <section>
-          <h4 class="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Itens equipados · clique: + / − / fora</h4>
-          <div class="flex flex-col gap-2">
-            @for (group of itemGroups(); track group.theme) {
-              <div>
-                <p class="mb-1 flex items-center gap-1 truncate text-[11px] text-emerald-300/80">
-                  <mat-icon class="!size-3.5 !text-[14px]">shield</mat-icon>
-                  {{ group.theme }}
-                </p>
-                <div class="flex flex-wrap gap-1">
-                  @for (tag of group.tags; track tag.id) {
-                    @let sign = statusSign(tag);
-                    <button
-                      type="button"
-                      class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 transition-colors"
-                      [class]="
-                        sign > 0
-                          ? 'bg-emerald-500/15 text-emerald-100 ring-emerald-400/50'
-                          : sign < 0
-                            ? 'bg-red-500/15 text-red-100 ring-red-400/50'
-                            : 'bg-white/[0.03] text-slate-400 ring-white/10 hover:text-slate-200'
-                      "
-                      [matTooltip]="sign > 0 ? 'Bônus (clique: penalidade)' : sign < 0 ? 'Penalidade (clique: tirar)' : 'Fora da rolagem (clique: bônus)'"
-                      (click)="cycleStatus(tag)"
-                    >
-                      {{ tag.text }}
-                      @if (sign) {
-                        <span class="font-semibold tabular-nums">{{ sign > 0 ? '+' : '−' }}{{ tag.level }}</span>
-                      } @else {
-                        <span class="tabular-nums text-slate-500">{{ tag.level }}</span>
-                      }
-                    </button>
-                  }
-                </div>
+        <section class="flex min-h-0 flex-col gap-2 px-3 py-2.5 lg:overflow-y-auto">
+          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500" matTooltip="Clique: bônus, penalidade, fora">Itens</h4>
+          @for (group of itemGroups(); track group.theme) {
+            <div>
+              <p class="mb-1 flex items-center gap-1 truncate text-[11px] text-emerald-300/80">
+                <mat-icon class="!size-3.5 !text-[14px]">shield</mat-icon>
+                {{ group.theme }}
+              </p>
+              <div class="flex flex-wrap gap-1">
+                @for (tag of group.tags; track tag.id) {
+                  @let sign = statusSign(tag);
+                  <button
+                    type="button"
+                    class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 transition-colors"
+                    [class]="
+                      sign > 0
+                        ? 'bg-emerald-500/15 text-emerald-100 ring-emerald-400/50'
+                        : sign < 0
+                          ? 'bg-red-500/15 text-red-100 ring-red-400/50'
+                          : 'bg-white/[0.03] text-slate-400 ring-white/10 hover:text-slate-200'
+                    "
+                    [matTooltip]="sign > 0 ? 'Bônus (clique: penalidade)' : sign < 0 ? 'Penalidade (clique: tirar)' : 'Fora da rolagem (clique: bônus)'"
+                    (click)="cycleStatus(tag)"
+                  >
+                    {{ tag.text }}
+                    @if (sign) {
+                      <span class="font-semibold tabular-nums">{{ sign > 0 ? '+' : '−' }}{{ tag.level }}</span>
+                    } @else {
+                      <span class="tabular-nums text-slate-500">{{ tag.level }}</span>
+                    }
+                  </button>
+                }
               </div>
-            }
-          </div>
+            </div>
+          }
           <!-- Itens aparecem na rolagem; só entram no total se ligado (padrão: não) -->
           <button
             type="button"
             role="switch"
-            class="mt-2 flex items-center gap-2 text-[11px] text-slate-300"
+            class="mt-1 flex items-center gap-2 self-start text-[11px] text-slate-300"
             [attr.aria-checked]="addItems()"
             matTooltip="Desligado: o valor dos itens aparece no chat, mas não entra no total"
             (click)="addItems.set(!addItems())"
@@ -174,10 +171,10 @@
         </section>
       }
 
-      <!-- ===== Etiquetas de status (bônus ou penalidade) ===== -->
+      <!-- ===== Etiquetas: as condições da ficha (bônus ou penalidade) ===== -->
       @if (statusTags().length) {
-        <section>
-          <h4 class="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Etiquetas · clique: + / − / fora</h4>
+        <section class="flex min-h-0 flex-col gap-2 px-3 py-2.5 lg:overflow-y-auto">
+          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500" matTooltip="Clique: bônus, penalidade, fora">Etiquetas</h4>
           <div class="flex flex-wrap gap-1">
             @for (tag of statusTags(); track tag.id) {
               @let sign = statusSign(tag);
@@ -207,8 +204,8 @@
 
       <!-- ===== Estudos e Treinos (sem modificador: 12+ soma 1 SA, crítico soma 2, falha crítica tira 1) ===== -->
       @if (studies().length) {
-        <section>
-          <h4 class="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Estudos e Treinos · sem modificador</h4>
+        <section class="flex min-h-0 flex-col gap-2 px-3 py-2.5 lg:overflow-y-auto">
+          <h4 class="text-[10px] font-semibold uppercase tracking-widest text-slate-500" matTooltip="Sem modificador: só acumulam SA">Estudos e Treinos</h4>
           <div class="flex flex-wrap gap-1">
             @for (study of studies(); track study.id) {
               @let on = isStudying(study);
@@ -228,35 +225,41 @@
           </div>
         </section>
       }
-
-      @if (!themeGroups().length && !itemGroups().length && !statusTags().length && !studies().length) {
-        <p class="text-[11px] leading-relaxed text-slate-500">
-          Sem tags para somar: selecione o token de quem rola (ou escolha em "Agindo") para usar as tags e etiquetas da ficha.
-        </p>
-      }
-    } @else {
-      <p class="text-[11px] leading-relaxed text-slate-500">
+    </div>
+  } @else {
+    <p class="px-3 py-3 text-[11px] leading-relaxed text-slate-500">
+      @if (usesTags()) {
+        Sem tags para somar: selecione o token de quem rola (ou escolha em "Agindo") para usar as tags e etiquetas da ficha.
+      } @else {
         Rolagens de 3d6 (sorte) não usam etiquetas: só o modificador escolhido acima.
-      </p>
-    }
-  </div>
-
-  <!-- Lembrete: Habilidades dos Aspectos ligados (ainda não entram na conta) -->
-  @let reminded = skillNames();
-  @if (reminded.length) {
-    <app-skill-reminder class="mx-3 mb-2" [names]="reminded" />
+      }
+    </p>
   }
 
-  <!-- ===== Rolar ===== -->
-  <footer class="flex items-center gap-2 border-t border-white/5 p-3">
-    <span class="font-mono text-sm text-slate-300">{{ formula() }}</span>
-    <button
-      type="button"
-      class="ml-auto flex h-9 items-center gap-1.5 rounded-lg bg-astral-500/30 px-4 text-sm font-semibold text-astral-100 ring-1 ring-astral-400/50 transition-colors hover:bg-astral-500/40"
-      (click)="roll()"
-    >
-      <mat-icon class="!size-5 !text-[20px]">casino</mat-icon>
-      Rolar
-    </button>
+  <!-- ===== Base: gasto de Espírito, lembrete de Habilidades, fórmula e Rolar ===== -->
+  <footer class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/5 p-3">
+    @if (pickedMagic().length) {
+      @let short = manaShort();
+      <p class="flex items-center gap-1 text-[11px]" [class]="short ? 'font-semibold text-red-300' : 'text-violet-200/80'">
+        <mat-icon class="icon-filled !size-3.5 !text-[14px]">auto_awesome</mat-icon>
+        Gasta {{ manaCost() }} de Espírito{{ mana() !== null ? ' (tem ' + mana() + ')' : '' }}{{ short ? ' — insuficiente' : '' }}
+      </p>
+    }
+    <!-- Lembrete: Habilidades dos Aspectos ligados (ainda não entram na conta) -->
+    @let reminded = skillNames();
+    @if (reminded.length) {
+      <app-skill-reminder class="min-w-0 flex-1 basis-56" [names]="reminded" />
+    }
+    <div class="ml-auto flex items-center gap-2">
+      <span class="font-mono text-sm text-slate-300">{{ formula() }}</span>
+      <button
+        type="button"
+        class="flex h-9 items-center gap-1.5 rounded-lg bg-astral-500/30 px-4 text-sm font-semibold text-astral-100 ring-1 ring-astral-400/50 transition-colors hover:bg-astral-500/40"
+        (click)="roll()"
+      >
+        <mat-icon class="!size-5 !text-[20px]">casino</mat-icon>
+        Rolar
+      </button>
+    </div>
   </footer>
 </div>

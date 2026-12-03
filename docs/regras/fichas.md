@@ -217,6 +217,11 @@ atualize aqui quando a regra mudar.
   3d6 + modificador escolhido na hora, **não salvo**. No 2d12 (o 3d6 usa só o modificador fixo) soma tags/defeitos dos temas, etiquetas dos itens equipados (só com "Somar itens ao total") e etiquetas de status da ficha de
   quem age (`actorSheetId`); cada etiqueta (de status ou de item) vira bônus ou penalidade (clique: + → − → fora; sem nível vale 1), regra
   pura em `quickModifier` (`utils/dice.ts`). `session.quickRoll` grava no chat ("Rolagem", ícone `casino`).
+  **Janela em colunas:** no topo, o dado e o modificador; no meio, uma coluna por assunto, nesta ordem: Temas (tags e
+  defeitos; no pé, o Poder das tags mágicas), Itens (todos os equipados; no pé, "Somar itens ao total"), Etiquetas (as
+  condições) e Estudos e Treinos. Coluna vazia não aparece e cada uma rola por dentro; a largura acompanha o número de
+  colunas (`columnCount`), empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`. Na base,
+  o gasto de Espírito, o lembrete de Habilidades, a fórmula e o botão Rolar.
 - **Rolagem** (`RollConfig { dice: '2d12' | '3d6', modifier, attributes? }`, puro em `utils/dice.ts`):
   2d12 → total < 0 falha crítica · < 12 falha · 12–17 sucesso parcial · 18–23 sucesso · **24+ sucesso crítico**
   (4d12, só da guilda: as mesmas faixas em dobro);

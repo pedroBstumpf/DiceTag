@@ -30,13 +30,18 @@ function groupByTheme(tags: SheetTagOption[]): ThemeGroup[] {
  * somam ao total com "Somar itens ao total" ligado (padrão: não). Tags mágicas valem o Poder escolhido
  * (1 até o nível) e gastam essa Mana do Espírito. O 3d6 usa só o modificador fixo.
  * Nada é salvo: ao abrir de novo, começa do zero.
+ *
+ * Arranjo horizontal: no topo, o dado e o modificador; no meio, uma coluna por assunto (Temas,
+ * Itens, Etiquetas, Estudos e Treinos; a vazia não aparece, e cada uma rola por dentro); na base,
+ * o gasto de Espírito, o lembrete de Habilidades, a fórmula e o botão Rolar. A largura acompanha o
+ * número de colunas, e em telas estreitas elas se empilham.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-quick-roll',
   imports: [MatIconModule, MatTooltipModule, AutoFocus, SkillReminder],
   templateUrl: './quick-roll.html',
-  host: { class: 'block w-80 max-w-[calc(100vw-2rem)]', '(keydown.escape)': 'done.emit()' },
+  host: { class: 'block max-w-[calc(100vw-2rem)]', '(keydown.escape)': 'done.emit()' },
 })
 export class QuickRoll {
   private readonly session = inject(TableSessionService);
@@ -95,6 +100,19 @@ export class QuickRoll {
     const s = this.data()?.sheet.studies.find((x) => x.id === study.id);
     return s ? `${s.sa}/${s.sn || '?'}` : '';
   }
+
+  // --- Colunas (arranjo da janela) ------------------------------------------
+
+  /** Quantas colunas aparecem: uma por assunto com conteúdo (0 no 3d6, que não usa etiquetas). */
+  readonly columnCount = computed(() =>
+    this.usesTags()
+      ? [this.themeGroups(), this.itemGroups(), this.statusTags(), this.studies()].filter((list) => list.length).length
+      : 0,
+  );
+  /** Largura da janela pelo número de colunas (classes completas: o Tailwind lê o texto). */
+  readonly widthClass = computed(() => ['w-80', 'w-80', 'w-[34rem]', 'w-[50rem]', 'w-[64rem]'][this.columnCount()]);
+  /** Colunas da grade: empilhadas no celular, duas a partir de `sm` e todas lado a lado a partir de `lg`. */
+  readonly gridClass = computed(() => ['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 lg:grid-cols-3', 'sm:grid-cols-2 lg:grid-cols-4'][this.columnCount()]);
 
   // --- Escolhas (só desta rolagem) -----------------------------------------
 
