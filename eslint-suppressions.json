@@ -76,9 +76,6 @@
     }
   },
   "src/app/core/utils/browser-copy.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     }
