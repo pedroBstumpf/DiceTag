@@ -55,7 +55,7 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
           <span
             class="flex items-center gap-1"
             [class]="added ? 'text-emerald-200' : 'text-slate-300'"
-            [matTooltip]="added ? 'Etiquetas dos itens equipados (somadas ao total)' : 'Etiquetas dos itens equipados (fora do total)'"
+            [matTooltip]="added ? 'Etiquetas dos itens equipados (somadas ao total)' : 'Etiquetas dos itens equipados (fora do total, somadas ao Poder Final)'"
           >
             <mat-icon class="!size-4 !text-[16px]" [class]="added ? 'text-emerald-300' : 'text-slate-500'">shield</mat-icon>
             {{ itemModifier() }}
@@ -68,7 +68,7 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
           }
         </div>
 
-        <!-- Poder Final (só 2d12): modificador ajustado pelo resultado + itens somados -->
+        <!-- Poder Final (só 2d12): modificador ajustado pelo resultado + itens (sempre) -->
         @if (power(); as p) {
           <div class="flex items-center gap-2 rounded-lg bg-astral-400/10 px-3 py-1 ring-1 ring-astral-400/50" [matTooltip]="powerHint()">
             <span class="inscription text-astral-300" [class]="big ? 'text-xs' : 'text-[10px]'">Poder Final</span>
@@ -116,13 +116,13 @@ export class RollCard {
     return power < 0 ? `−${Math.abs(power)}` : `${power}`;
   });
 
-  /** Dica do Poder Final: a regra do resultado, a conta do modificador e os itens, se somados. */
+  /** Dica do Poder Final: a regra do resultado, a conta do modificador e os itens (sempre somados). */
   readonly powerHint = computed(() => {
     const roll = this.roll();
     if (!roll) return '';
     const modifier = characterModifier(roll);
     const sign = (n: number) => formatModifier(n) || '±0';
-    const items = roll.itemsAdded !== false && roll.itemModifier ? ` + itens (${sign(roll.itemModifier)})` : '';
+    const items = roll.itemModifier ? ` + itens (${sign(roll.itemModifier)})` : '';
     const rule = modifier === 0 ? 'Modificador 0: valor fixo pelo resultado' : (POWER_RULES[roll.outcome] ?? '');
     return `${rule} (${sign(modifier)} → ${sign(powerModifier(modifier, roll.outcome))})${items}`;
   });

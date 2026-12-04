@@ -132,15 +132,14 @@ export function powerModifier(modifier: number, outcome: RollOutcome): number {
 
 /**
  * Poder Final de uma rolagem de 2d12: o modificador da rolagem ajustado pelo resultado
- * (`powerModifier`) + o modificador dos itens, que só conta se entrou no total
- * ("Somar itens ao total"; rolagens antigas, sem `itemsAdded`, somavam). 3d6 = null.
+ * (`powerModifier`) + o modificador dos itens, que soma sempre: "Somar itens ao total" decide
+ * só o total dos dados, não o Poder Final. 3d6 = null.
  */
 export function finalPower(
   roll: Pick<RollResult, 'dice' | 'outcome' | 'modifier' | 'itemModifier' | 'itemsAdded'>,
 ): number | null {
   if (!rollUsesTags(roll.dice)) return null;
-  const items = roll.itemsAdded === false ? 0 : (roll.itemModifier ?? 0);
-  return powerModifier(characterModifier(roll), roll.outcome) + items;
+  return powerModifier(characterModifier(roll), roll.outcome) + (roll.itemModifier ?? 0);
 }
 
 // --- Aspectos mágicos: Custo de Espírito ---------------------------------------
