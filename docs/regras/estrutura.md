@@ -102,6 +102,7 @@ src/
             │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
+            │   ├── sheet-lists.ts      # listas da ficha/guilda por item (lists: diferença, aplicação, rajadas) + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
             │   ├── permissions.ts      # canEdit, sheetAccess, canSeeLoreItem… com Viewer { role, userId }
             │   ├── player-view.ts      # o que o jogador vê sob a névoa (tokens, anotações, portas)
