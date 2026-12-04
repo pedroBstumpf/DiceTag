@@ -1,5 +1,5 @@
-import { GuildSheet } from '../../../core/models/guild.model';
-import { CharacterSheet } from '../../../core/models/table-session.model';
+import { GuildSheet } from '../models/guild.model';
+import { CharacterSheet } from '../models/table-session.model';
 
 /**
  * Listas da ficha por item (issue #77) — funções puras, usadas pelo navegador e pelo servidor.
@@ -310,7 +310,7 @@ function definedLists(lists: Readonly<Record<string, ListPatch | undefined>> | u
 }
 
 /** Mesmo valor (JSON: objetos, listas e primitivos), campo ausente = `undefined`. */
-function sameValue(a: unknown, b: unknown): boolean {
+export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a)) {

@@ -103,7 +103,7 @@ import { findDrop } from '../state/drops';
 import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
 import { guildPatchOf } from '../state/guilds';
-import { GUILD_LISTS, SHEET_LISTS, splitListFields } from '../state/sheet-lists';
+import { GUILD_LISTS, SHEET_LISTS, splitListFields } from '../../../core/utils/sheet-lists';
 import { sheetPatchOf } from '../state/sheets';
 import { EMPTY_UNDO, UndoEntry, UndoStacks, extendLastUndo, inverseOf, inverseOfAll, recordUndo, undoKey } from '../state/undo';
 import { NO_SELECTION, TokenSelection, keepOnly, selectMany, selectOne, toggleInSelection, without } from '../utils/selection';

@@ -7,7 +7,7 @@ atualize aqui quando a regra mudar.
 - Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, size?, age?, labels,
   relations, themes, inventory, notes, eiros, storyPoints? }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
   gravados por `updateSheet(entryId, patch)`, que manda só os campos alterados (comando `patchSheet`, `state/sheets.ts`;
-  quem aplica junta com a ficha atual). **Listas com `id` vão por item** (`state/sheet-lists.ts` + spec): o serviço
+  quem aplica junta com a ficha atual). **Listas com `id` vão por item** (`core/utils/sheet-lists.ts` + spec): o serviço
   compara a lista da tela com a ficha atual (`splitListFields`) e manda em `patchSheet.lists` só os itens novos, os
   campos alterados de cada item, os removidos e a ordem final (só se mudou). Listas por item: `SHEET_LISTS` (relações,
   temas — e, dentro deles, Aspectos e Defeitos —, estudos, inventário, anotações) e `GUILD_LISTS` (as mesmas da guilda,

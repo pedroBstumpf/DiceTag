@@ -8,7 +8,7 @@ import {
   withStatusBars,
 } from '../../../core/models/table-session.model';
 import { findPlacement, mapPlacement, tokenSheetPlacement } from './helpers';
-import { SheetLists, applyListPatches, hasListPatches } from './sheet-lists';
+import { SheetLists, applyListPatches, hasListPatches } from '../../../core/utils/sheet-lists';
 
 /**
  * Ficha gravada por campo (SPEC §1): o comando leva só os campos alterados, e quem aplica (o

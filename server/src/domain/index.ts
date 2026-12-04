@@ -42,7 +42,7 @@ export {
   applyListPatch,
   splitListFields,
   type ListPatch,
-} from '../../../src/app/features/game-table/state/sheet-lists';
+} from '../../../src/app/core/utils/sheet-lists';
 export { skillSlotsChangeAllowed } from '../../../src/app/features/game-table/state/skills';
 export { addedRefs, canPinToQuickbar, ownQuickbars } from '../../../src/app/features/game-table/state/quickbar';
 export { MAX_SKILLS, SKILL_NAME_MAX, SKILL_TEXT_MAX, type Skill } from '../../../src/app/core/models/skill.model';

@@ -1,6 +1,6 @@
 import { TableState } from '../../../core/models/table-session.model';
 import { TableCommand, applyCommand } from './commands';
-import { FieldsAndLists, composeFieldPatches, hasListPatches } from './sheet-lists';
+import { FieldsAndLists, composeFieldPatches, hasListPatches } from '../../../core/utils/sheet-lists';
 
 /**
  * Reconciliação do cliente na mesa online (SPEC.md §1, item 4) — funções puras.

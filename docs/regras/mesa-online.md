@@ -27,7 +27,7 @@ atualize aqui quando a regra mudar.
   o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. **Digitação na ficha**
   (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, inteiros ou por item em `lists`, sem
   barras) também é rajada, por ficha e campos; as diferenças por item da rajada são somadas (`composeFieldPatches` em
-  `state/sheet-lists.ts`: nenhuma página editada nela se perde), e vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
+  `core/utils/sheet-lists.ts`: nenhuma página editada nela se perde), e vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
   sem parar (`scheduleTyping`). Quem digita vê na hora; os outros, ao parar (não há mais "ver o outro digitando").
   Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. **Sem conexão**
   (`!room.ready`), as rajadas ficam guardadas e na tela; no `welcome` da reconexão, `restartSync` pega dos pendentes

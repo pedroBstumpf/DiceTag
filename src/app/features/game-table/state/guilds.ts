@@ -1,6 +1,6 @@
 import { GuildSheet, normalizeGuild } from '../../../core/models/guild.model';
 import { TableState } from '../../../core/models/table-session.model';
-import { GuildLists, applyListPatches, hasListPatches } from './sheet-lists';
+import { GuildLists, applyListPatches, hasListPatches } from '../../../core/utils/sheet-lists';
 import { applyFieldPatch } from './sheets';
 
 /**

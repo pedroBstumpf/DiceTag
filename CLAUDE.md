@@ -148,7 +148,7 @@ server/         # pacote Node separado: API HTTP + sala por WebSocket, SQLite (A
   Blobs e o Worldbuild continuam no serviço. Comando sem efeito devolve o mesmo objeto.
   O comando leva o **valor final**, nunca "alternar" (`setDoorOpen { open }`, não `toggleDoor`): dois cliques ao mesmo
   tempo não se anulam. Alteração de ficha vai **por campo** (`patchSheet`, só os campos mudados; `null` apaga um campo,
-  porque `undefined` some no JSON), e as listas com id **por item** (`lists`, `state/sheet-lists.ts`: lista nova com id
+  porque `undefined` some no JSON), e as listas com id **por item** (`lists`, `core/utils/sheet-lists.ts`: lista nova com id
   entra em `SHEET_LISTS`/`GUILD_LISTS` e no esquema do servidor). Ação nova do mapa que deva ter Ctrl+Z ganha o caso dela em `inverseOf`
   (`state/undo.ts`), usando só comandos que já existem.
 - **Permissões e visibilidade novas** entram em `state/permissions.ts` ou `state/player-view.ts` (puras, com
