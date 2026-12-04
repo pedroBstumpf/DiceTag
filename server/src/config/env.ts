@@ -72,6 +72,8 @@ const schema = z.object({
   /** Limites do convidado: é o disco do dono que está em jogo. */
   GUEST_QUOTA_MB: z.coerce.number().int().min(1).max(10_000).default(100),
   GUEST_MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(10),
+  /** Dias que um arquivo fica sem ser citado (por mesa ou mundo) antes de ser apagado. */
+  FILES_UNUSED_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
 
   /**
    * Pasta do app Angular já compilado (`npm run build` na raiz) para o servidor entregar junto com a

@@ -243,6 +243,11 @@ export class TablesRepository {
     return row ? { state: JSON.parse(row.state) as unknown, version: row.version } : null;
   }
 
+  /** Estado gravado de todas as mesas, em JSON (limpeza dos arquivos sem uso). */
+  allStatesJson(): string[] {
+    return (this.db.prepare('SELECT state FROM table_states').all() as { state: string }[]).map((r) => r.state);
+  }
+
   saveState(tableId: string, json: string, version: number, now: number): void {
     this.db
       .prepare(

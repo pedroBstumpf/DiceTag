@@ -271,6 +271,15 @@ export class Room {
   }
 
   /**
+   * Estado que a conta recebe, com as fichas mostradas aos jogadores (`withPresented`): é o que
+   * decide os arquivos que o jogador pode baixar (`FileAccess`).
+   */
+  stateSeenBy(viewer: Viewer): TableState {
+    const { state } = this.viewFor(viewer);
+    return viewer.role !== 'gm' && this.presented.length ? withPresented(state, this.state, this.presented, viewer) : state;
+  }
+
+  /**
    * Itens do Worldbuild mudaram (pela API, pelo jogador que controla um NPC ou pela própria sala):
    * - o cache do mundo esquece só esses itens; a visão é recalculada só se um NPC usado na mesa mudou
    *   (o token padrão dele vem do bestiário);

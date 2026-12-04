@@ -67,6 +67,8 @@ export class AccountService {
       ...owned.flatMap((t) => ctx.files.idsByTable(t.id)),
       ...ctx.worlds.listByOwner(userId).flatMap((w) => ctx.files.idsByWorld(w.id)),
     ]);
+    // A conta leva os registros dos arquivos dela em cascata: as chaves do conteúdo são guardadas antes
+    const contentKeys = ctx.files.contentKeysOf([...fileIds]);
     hub.userSessionsEnded(userId);
     for (const t of owned) hub.closeRoom(t.id);
     // Mesas primeiro (os mundos não podem ser apagados com mesas neles); a conta leva o resto em cascata
@@ -75,6 +77,7 @@ export class AccountService {
       ctx.users.delete(userId);
     });
     await ctx.files.delete([...fileIds]);
+    await ctx.files.releaseContents(contentKeys);
   }
 }
 

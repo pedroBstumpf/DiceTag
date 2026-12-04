@@ -106,7 +106,9 @@ Com os dois terminais abertos (servidor e `npm start`, ver §2) — ou só o ser
 6. LGPD: menu da conta → **Baixar meus dados** ou **Excluir conta do servidor** (pede a senha).
 
 Mapas, tokens, sons e imagens enviados na mesa online vão para o servidor (`/api/files`, cotas no `.env`), sem metadados
-(EXIF): abra a mesa nas duas janelas e envie um mapa pelo mestre para conferir. O mundo da mesa também mora no servidor:
+(EXIF) e, se forem PNG/JPEG grandes, em WebP: abra a mesa nas duas janelas e envie um mapa pelo mestre para conferir. O
+mesmo conteúdo enviado duas vezes ocupa espaço uma vez só; arquivo que nenhuma mesa ou mundo cita sai depois de
+`FILES_UNUSED_DAYS` (30); o jogador só baixa o que o servidor já mostra a ele (`docs/regras/mesa-online.md`, "Arquivos no servidor"). O mundo da mesa também mora no servidor:
 no menu da mesa, **Preparar o mundo da mesa** abre o Worldbuild dele e **Enviar … deste navegador** copia um mundo local.
 Pings, efeitos e sons aparecem em tempo real nas duas janelas.
 

@@ -47,6 +47,8 @@ src/
     │       utils/browser-copy.ts       # formato do arquivo .zehenia, conteúdo e ajustes da mesa para o servidor + spec
     │       utils/file-name.ts          # uploadName: nome com extensão coerente para o servidor + spec
     │       utils/image-metadata.ts     # tira EXIF/XMP/IPTC de JPEG, PNG e WebP antes do envio + spec
+    │       utils/image-compression.ts  # PNG/JPEG grandes viram WebP antes do envio (canvas, sem biblioteca) + spec
+    │       utils/blob-refs.ts          # ids de arquivo citados (campos *blobId), usado também no servidor + spec
     ├── shared/                 # reutilizável entre features
     │   ├── components/floating-window/ # JANELA FLUTUANTE (peça central da UX)
     │   ├── components/empty-state/
@@ -167,6 +169,9 @@ Servidor (`server/`, pacote Node separado; detalhes em `ARCHITECTURE.md` §11 e 
 server/src/  main.ts · app.ts · context.ts · config/env.ts · db/ (SQLite + migrações + backup antes de migrar)
              domain/index.ts   # importa de src/app as regras puras (comandos, permissões, visão, dados, paredes, raça)
              repositories/ services/ security/ lib/ http/ (plugins + rotas) realtime/ (sala da mesa) ops/ (backup)
+             storage/ (FileStorage: conteúdo dos arquivos por chave; DiskFileStorage hoje, R2 na publicação)
+services/file-access.ts   # quem baixa um arquivo (jogador: só o que a projeção entrega)
+services/files-sweep.ts   # limpeza dos arquivos sem uso (citados por mesas e mundos), na subida e diária
 server/scripts/ (mesa, dono, setup, seed, smoke, e2e, reset-link, backup; lib/app-env.ts: pasta do app e permissões) · server/dev/ (página /dev/) · server/test/ · server/OPERATIONS.md
 http/routes/frontend.ts   # entrega o app compilado (FRONTEND_DIR): lista fixa de arquivos, rotas do app → index.html, CSP
 ```

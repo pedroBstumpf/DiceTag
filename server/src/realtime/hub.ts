@@ -354,6 +354,11 @@ export class RealtimeHub {
     return (this.rooms.get(tableId) ?? this.createRoom(tableId, worldId)).viewFor(viewer);
   }
 
+  /** Estado que a conta recebe na mesa (com as fichas mostradas a ela): base dos arquivos que ela pode baixar. */
+  stateSeenBy(tableId: string, worldId: string, viewer: Viewer): TableState {
+    return (this.rooms.get(tableId) ?? this.createRoom(tableId, worldId)).stateSeenBy(viewer);
+  }
+
   /** Regras de uma conta na mesa, com o estado da sala aberta ou, com ela fechada, o salvo. */
   ruleContextOf(tableId: string, worldId: string, viewer: Viewer & { userId: string }, userName: string): RuleContext {
     return (this.rooms.get(tableId) ?? this.createRoom(tableId, worldId)).ruleContext(viewer, userName);
@@ -402,6 +407,11 @@ export class RealtimeHub {
   /** Quantas contas diferentes estão conectadas à sala agora (0 = sala fechada). */
   presence(tableId: string): number {
     return presenceOf(this.rooms.get(tableId)?.clients ?? []).length;
+  }
+
+  /** Estado das salas abertas (ainda não gravado, às vezes): a limpeza dos arquivos sem uso confere também. */
+  openStates(): TableState[] {
+    return [...this.rooms.values()].map((room) => room.snapshot.state);
   }
 
   /** A sala está aberta (na memória, com estado próprio): gravar direto no banco seria sobrescrito. */

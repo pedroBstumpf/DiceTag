@@ -1,6 +1,7 @@
 import { GameTable } from '../models/game-table.model';
 import { DEFAULT_WORLD_ID, DEFAULT_WORLD_NAME, World, worldbuildKey } from '../models/world.model';
 import { WorldItem } from '../models/world-item.model';
+import { collectBlobIds, isBlobField } from './blob-refs';
 
 /**
  * Cópia do que está guardado no navegador, num arquivo só (funções puras, sem Angular).
@@ -150,22 +151,11 @@ function worldNameOf(key: string, data: Record<string, unknown>): string {
 
 // --- Levar uma mesa ao servidor ------------------------------------------------------------------
 
-const isBlobField = (key: string) => /blobid$/i.test(key);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 /** Ids de todas as imagens e sons que o estado de uma mesa cita, sem repetir. */
 export function stateBlobIds(state: unknown): string[] {
-  const found = new Set<string>();
-  const visit = (value: unknown): void => {
-    if (Array.isArray(value)) return value.forEach(visit);
-    if (!isRecord(value)) return;
-    for (const [key, inner] of Object.entries(value)) {
-      if (isBlobField(key) && typeof inner === 'string' && inner) found.add(inner);
-      else visit(inner);
-    }
-  };
-  visit(state);
-  return [...found];
+  return [...collectBlobIds(state)];
 }
 
 /**

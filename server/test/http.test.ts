@@ -385,7 +385,8 @@ describe('arquivos', () => {
     const mine = (await upload(p1.cookie, `tableId=${table.id}`, PNG_1X1)).json().file;
     const other = (await upload(p1.cookie, `tableId=${table.id}`, PNG_1X1)).json().file;
 
-    expect((await call(server, p2.cookie, 'GET', `/api/files/${mine.id}`)).statusCode).toBe(200);
+    // Arquivo que nada na mesa cita não desce para outro jogador (só o que a projeção entrega)
+    expect((await call(server, p2.cookie, 'GET', `/api/files/${mine.id}`)).statusCode).toBe(404);
     expect((await call(server, p2.cookie, 'DELETE', `/api/files/${mine.id}`)).statusCode).toBe(403);
     expect((await call(server, stranger.cookie, 'DELETE', `/api/files/${mine.id}`)).statusCode).toBe(404);
     expect((await call(server, p1.cookie, 'DELETE', `/api/files/${mine.id}`)).statusCode).toBe(204);

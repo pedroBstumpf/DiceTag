@@ -23,7 +23,7 @@ export async function createBackup(db: Db, filesDir: string, root: string, now =
   const dir = join(root, now.toISOString().replace(/[:.]/g, '-'));
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   db.prepare('VACUUM INTO ?').run(join(dir, BACKUP_DB));
-  // Arquivos têm id único e nunca mudam: copiar com o servidor no ar é seguro (temporários ficam de fora)
+  // Conteúdos têm chave única e nunca mudam: copiar com o servidor no ar é seguro (temporários ficam de fora)
   if (existsSync(filesDir)) await cp(filesDir, join(dir, BACKUP_FILES), { recursive: true, filter: (src) => !src.endsWith('.part') });
   else mkdirSync(join(dir, BACKUP_FILES));
   try {
@@ -58,7 +58,10 @@ export function checkBackup(dir: string, filesDir = join(dir, BACKUP_FILES)): Ba
     if (migrations > MIGRATIONS.length) problems.push(`banco de uma versão mais nova do servidor (${migrations} migrações)`);
 
     const stored = new Set(existsSync(filesDir) ? readdirSync(filesDir) : []);
-    const missing = (db.prepare('SELECT id FROM files').all() as { id: string }[]).filter((f) => !stored.has(f.id));
+    // Desde a migração 6 o conteúdo fica na chave dele (envios iguais dividem uma); antes, no id
+    const shared = Number((db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('files') WHERE name = 'content_key'").get() as { n: number }).n) > 0;
+    const keys = db.prepare(shared ? 'SELECT DISTINCT content_key AS key FROM files' : 'SELECT id AS key FROM files').all() as { key: string }[];
+    const missing = keys.filter((f) => !stored.has(f.key));
     if (missing.length) problems.push(`${missing.length} arquivo(s) registrado(s) sem o conteúdo na cópia`);
 
     const count = (table: string) => Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n);

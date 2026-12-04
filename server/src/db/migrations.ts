@@ -130,4 +130,14 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE world_items ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
   `,
+  // 6 — arquivos: conteúdo compartilhado e limpeza dos sem uso. `content_key` é a chave do conteúdo
+  // no armazenamento (a do primeiro envio daquele conteúdo; envios iguais apontam para ela; nos
+  // antigos, o próprio id) e `unused_since` marca desde quando nada cita o arquivo
+  `
+  ALTER TABLE files ADD COLUMN content_key TEXT NOT NULL DEFAULT '';
+  UPDATE files SET content_key = id;
+  ALTER TABLE files ADD COLUMN unused_since INTEGER;
+  CREATE INDEX files_sha256 ON files(sha256, size);
+  CREATE INDEX files_content ON files(content_key);
+  `,
 ];
