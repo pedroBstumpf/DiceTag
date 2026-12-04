@@ -12,7 +12,8 @@ atualize aqui quando a regra mudar.
   O nome é o login: único entre os convidados com senha, comparado sem maiúsculas, acentos e espaços extras
   (`users.login_name` = `loginNameOf`, migração 4, índice único; sem `@`; repetido = 409 "Esse nome já está em uso. Escolha
   outro."). Renomear (`PATCH /me`) muda o login junto. O id da conta diz o que é de quem (id curto na tela, `shortAccountId`).
-  Sessão de `GUEST_SESSION_DAYS` (180), sem cair por inatividade. Limites próprios de envio (`GUEST_MAX_UPLOAD_MB`,
+  Sessão de `GUEST_SESSION_DAYS` (180) que cai depois de `GUEST_SESSION_IDLE_DAYS` (30) sem usar o app; ele entra de
+  novo pelo nome e pela senha (o antigo, sem senha, por um link de retorno do mestre). Limites próprios de envio (`GUEST_MAX_UPLOAD_MB`,
   `GUEST_QUOTA_MB`). Tirá-lo da última mesa encerra a sessão (a conta continua; ele entra, mas sem mesas). Excluir a conta pede a senha.
   **Convidado antigo** (sem senha, `login_name` NULL): segue pela sessão; "Criar senha" no menu da conta (`/auth/password/create`).
   Ninguém lê as senhas (só o hash): quem esqueceu usa o link de retorno.

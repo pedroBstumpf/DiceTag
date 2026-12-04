@@ -255,11 +255,11 @@ As regras completas estão no [`BACKEND_SECURITY.md`](../BACKEND_SECURITY.md); a
 - **Senhas:** scrypt (custo da OWASP) + sal + "pimenta" fora do banco, com a versão da pimenta no hash
   (dá para trocá-la sem invalidar senhas). Política no zod: 8 a 128 caracteres, sem as mais comuns.
   Login com a mesma resposta e o mesmo tempo para e-mail inexistente e senha errada; atraso crescente
-  por e-mail + IP e por e-mail.
+  por e-mail + IP e por e-mail, contado no banco (reiniciar o servidor não zera).
 - **Recuperação de senha:** token de uso único, 30 minutos, só o HMAC no banco; mesma resposta exista ou não o e-mail;
   link com o endereço da configuração (nunca o cabeçalho Host) e o token no fragmento da URL; redefinir encerra todas as sessões.
 - **Sessão:** token aleatório num cookie `HttpOnly` + `Secure` + `SameSite=Strict` (`__Host-`); o banco guarda
-  só o HMAC. Expira em 7 dias (ou 24 h sem uso). Logout, "sair de todos" e troca de senha (que renova a
+  só o HMAC. Expira em 7 dias (ou 24 h sem uso); a do convidado, em 180 dias (ou 30 sem uso). Logout, "sair de todos" e troca de senha (que renova a
   sessão) valem na hora, inclusive no WebSocket.
 - **CSRF e WebSocket de outro site:** toda alteração e todo WebSocket exigem o cabeçalho `Origin` com uma
   origem da lista.
@@ -273,11 +273,13 @@ As regras completas estão no [`BACKEND_SECURITY.md`](../BACKEND_SECURITY.md); a
   NPCs fora da vista, sem ações do mestre; dos sons, só o que está tocando, sem o nome da faixa.
 - **Rolagens no servidor**, com gerador criptográfico obrigatório e níveis lidos da ficha atual (temas e itens equipados).
 - **Itens:** comprar, lootear, dar, largar e pegar são um comando só, com preço e estoque conferidos aqui.
-- **Entrada:** tudo validado (zod); JSON com `__proto__` recusado; limites de tamanho e profundidade.
+- **Entrada:** tudo validado (zod); JSON com `__proto__` recusado; limites de tamanho (os totais em bytes) e
+  profundidade. Texto rico (documentos, anotações das fichas) limpo aqui, só com as tags do editor.
 - **Arquivos:** recebidos em streaming; tipo conferido pelos bytes, pela extensão e pelo tipo declarado
   (SVG/HTML recusados); nome gerado pelo servidor; cotas por conta e por mesa, conferidas no registro;
   download com `nosniff` e CSP `sandbox`.
-- **Abuso:** limite de requisições por IP (o IP real só atrás dos proxies de `TRUSTED_PROXIES`), de
+- **Abuso:** limite de requisições por IP (o IP real só atrás dos proxies de `TRUSTED_PROXIES`; o das rotas de
+  autenticação gravado no banco), de
   mensagens e tamanho por conexão e de conexões por conta.
 - **Cabeçalhos:** CSP, `X-Frame-Options: DENY`, `nosniff`, sem `Referer`; HSTS em produção.
 - **Segredos e logs:** segredos só no `.env` (validados ao subir); eventos de segurança no log (campo
