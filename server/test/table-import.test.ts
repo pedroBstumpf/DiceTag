@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MAX_STATE_BYTES } from '../src/realtime/room';
 import { call, createTestServer, openSocket, redeem, register, type TestServer } from './helpers';
 
 /**
@@ -58,6 +59,25 @@ describe('PUT /api/tables/:id/state', () => {
     expect(saved.entries[0].sheet.notes.find((n) => n.id === 'n')?.content).toBe('<p>a</p>');
   });
 
+  it('o tamanho máximo da mesa conta bytes: texto acentuado e emoji enchem antes do número de caracteres', async () => {
+    // 1 milhão de "é" (2 bytes) e de "🐉" (2 caracteres, 4 bytes) por anotação: abaixo do limite em
+    // caracteres, acima dele em bytes
+    const text = 'é'.repeat(500_000) + '🐉'.repeat(250_000);
+    // Anotações só do mestre: o jogador entra na sala sem recebê-las (a conexão de teste fica leve)
+    const notes = Array.from({ length: 13 }, (_, i) => ({ id: `n${i}`, x: 0, y: 0, title: '', text, color: '#ffffff', gmOnly: true }));
+    const json = JSON.stringify({ ...STATE, scenes: [{ ...STATE.scenes[0], notes }] });
+    expect(json.length).toBeLessThan(MAX_STATE_BYTES);
+    expect(Buffer.byteLength(json)).toBeGreaterThan(MAX_STATE_BYTES);
+    server.ctx.tables.saveState(tableId, json, 1, Date.now());
+
+    const player = await guest();
+    const socket = await openSocket(port, tableId, player.cookie);
+    await socket.next('welcome');
+    const note = { id: 'nova', x: 0, y: 0, title: '', text: 'oi', color: '#ffffff', gmOnly: false };
+    socket.ws.send(JSON.stringify({ t: 'cmd', seq: 1, type: 'addNote', payload: { sceneId: 's1', note } }));
+    expect((await socket.next('nack')).reason).toMatch(/tamanho máximo/);
+    socket.ws.close();
+  });
 
   it('não sobrescreve uma mesa já importada', async () => {
     await put(owner.cookie, { state: STATE });

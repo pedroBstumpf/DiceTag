@@ -148,7 +148,7 @@ export async function tableRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     if (hub.isOpen(table.id) || ctx.tables.loadState(table.id)) throw conflict('Esta mesa já foi usada.');
     // Texto rico das fichas e das guildas limpo antes de gravar (como chega pelos comandos)
     const json = JSON.stringify(normalizeState(cleanRichTextFields(state) as unknown as TableState));
-    if (json.length > MAX_STATE_BYTES) throw new HttpError(413, 'Mesa grande demais.');
+    if (Buffer.byteLength(json) > MAX_STATE_BYTES) throw new HttpError(413, 'Mesa grande demais.');
     ctx.tables.saveState(table.id, json, 1, Date.now());
     audit(req.log, 'mesa.importada', { userId: table.ownerId, tableId: table.id, ip: req.ip });
     return reply.code(204).send();
@@ -323,7 +323,7 @@ export async function tableRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     const change = controlledNpcChange(rules, npc, body as ControlledNpcPatch);
     if (!change.ok) throw forbidden(change.reason);
     const json = JSON.stringify(change.payload);
-    if (json.length > MAX_NPC_BYTES) throw new HttpError(413, 'NPC grande demais.');
+    if (Buffer.byteLength(json) > MAX_NPC_BYTES) throw new HttpError(413, 'NPC grande demais.');
     ctx.worlds.upsertItem(table.worldId, table.ownerId, itemId, json, Date.now());
     const version = ctx.worlds.findItemVersioned(table.worldId, itemId)?.version ?? null;
     hub.worldChanged(table.worldId, [{ id: itemId, version, before: npc, after: change.payload as WorldItem }]);

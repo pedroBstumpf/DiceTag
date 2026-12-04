@@ -114,7 +114,7 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     if (unsafe) throw badRequest(`Item recusado: ${unsafe}.`);
     const item = cleanRichTextFields(parsed);
     const json = JSON.stringify(item);
-    if (json.length > MAX_ITEM_BYTES) throw new HttpError(413, 'Item grande demais.');
+    if (Buffer.byteLength(json) > MAX_ITEM_BYTES) throw new HttpError(413, 'Item grande demais.');
     if (!ctx.worlds.hasItem(world.id, itemId) && ctx.worlds.countItems(world.id) >= MAX_WORLD_ITEMS) {
       throw conflict(`Limite de ${MAX_WORLD_ITEMS} itens por mundo atingido.`);
     }
