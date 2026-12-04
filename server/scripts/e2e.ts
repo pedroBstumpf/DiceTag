@@ -401,7 +401,8 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   await until(() => gm.fill('input[formcontrolname="login"]', OWNER_EMAIL), 'campo de e-mail ou nome');
   await gm.fill('input[formcontrolname="password"]', PASSWORD);
   await gm.clickButton('Entrar');
-  check(await gm.waitText('Minhas mesas', 15_000), 'o dono entra com a senha criada no terminal');
+  // Depois de entrar, o dono cai na Início, que o cumprimenta pelo nome
+  check(await gm.waitText('Bem-vindo de volta', 15_000), 'o dono entra com a senha criada no terminal');
   const gmAccount = await gm.api('GET', '/auth/me');
   check(gmAccount.user?.kind === 'owner', 'a conta é a do dono');
 
@@ -722,13 +723,26 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   check(rollShown, 'a rolagem aparece no cartão da coluna da direita');
   await shot(streamer, 'streamer-rolagem');
   check(!(await streamer.eval<boolean>(`window.__audios.some((a) => !a.paused)`)), 'a visão do streamer fica muda');
-  // O mestre abre a ficha da Ana na tela dele e a mostra pelo botão de TV da janela
+  // O mestre abre a ficha da Ana na tela dele e a mostra pelo menu de TV da janela
   await gm.clickButton('Fichas');
   await sleep(200);
   await gm.eval(`[...document.querySelectorAll('app-side-panel div.group')].find((d) => d.textContent.includes('Ana'))?.click()`);
   const gmSheet = 'app-floating-window app-character-sheet';
   await until(() => gm.eval(`!!document.querySelector('${gmSheet}')`), 'ficha aberta na tela do mestre', 5000).catch(() => undefined);
-  check(await gm.clickButton('Mostrar na transmissão'), 'a janela da ficha tem o botão de mostrar na transmissão');
+  /** Abre o menu "Mostrar esta janela" (botão de TV) da janela da ficha e escolhe a opção. */
+  const chooseInSheetShowMenu = async (option: string): Promise<boolean> => {
+    const opened = await gm.eval<boolean>(`(() => {
+      const button = [...document.querySelectorAll('app-floating-window')]
+        .find((w) => w.querySelector('app-character-sheet'))
+        ?.querySelector('button[aria-label="Mostrar esta janela"]');
+      button?.click();
+      return !!button;
+    })()`);
+    if (!opened) return false;
+    await sleep(250);
+    return gm.clickButton(option);
+  };
+  check(await chooseInSheetShowMenu('Na transmissão (Modo Streamer)'), 'a janela da ficha tem o menu de mostrar na transmissão');
   const sheetShown = await until(() => streamer.eval(`!!document.querySelector('section[inert] app-character-sheet')`), 'ficha na transmissão', 5000).then(
     () => true,
     () => false,
@@ -765,7 +779,7 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
     check(scrollFollows, 'quando o mestre rola a ficha, a transmissão rola junto');
   }
   await shot(streamer, 'streamer-ficha-rolada');
-  check(await gm.clickButton('Parar de mostrar na transmissão'), 'o mesmo botão tira a ficha da transmissão');
+  check(await chooseInSheetShowMenu('Parar de mostrar na transmissão'), 'o mesmo menu tira a ficha da transmissão');
   const sheetHidden = await until(() => streamer.eval(`!document.querySelector('section[inert]')`), 'ficha some', 5000).then(
     () => true,
     () => false,
@@ -853,7 +867,12 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
   await gm.eval(`[...document.querySelectorAll('app-scene-bar button')].find((b) => b.querySelector('mat-icon')?.textContent?.trim() === 'add')?.click()`);
   await sleep(250);
   check(await gm.clickButton('Cena com mapa da biblioteca'), 'o mestre escolhe o mapa da biblioteca ao criar a cena');
-  check(await gm.waitText('Escolher imagem'), 'o seletor abre');
+  // O título dos diálogos é em caixa-alta (CSS), e o innerText vem transformado: lê o textContent do seletor
+  const pickerOpened = await until(
+    () => gm.eval<boolean>(`document.querySelector('app-library-picker [mat-dialog-title]')?.textContent?.includes('Escolher imagem') ?? false`),
+    'seletor aberto',
+  ).then(() => true, () => false);
+  check(pickerOpened, 'o seletor abre');
   await gm.waitText('Mapas');
   await gm.eval(`[...document.querySelectorAll('app-library-picker li button')].find((b) => b.innerText.includes('Mapas'))?.click()`);
   await gm.waitText('ponte.png');
