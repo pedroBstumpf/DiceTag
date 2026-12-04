@@ -1,4 +1,5 @@
 import { uploadName } from '../utils/file-name';
+import { compressImage } from '../utils/image-compression';
 import { withoutImageMetadata } from '../utils/image-metadata';
 import { FileStore } from './file-store';
 import { ServerApiService } from './server-api.service';
@@ -14,7 +15,7 @@ export type FileScope = { tableId: string } | { worldId: string };
  * do Angular: cada mesa ou mundo aberto cria o seu.
  *
  * Único caminho de envio ao servidor: imagens saem daqui sem metadados (EXIF, localização), porque
- * os outros participantes baixam o arquivo.
+ * os outros participantes baixam o arquivo, e PNG/JPEG grandes saem em WebP (`compressImage`).
  */
 export class ServerFileStore extends FileStore {
   constructor(
@@ -25,7 +26,8 @@ export class ServerFileStore extends FileStore {
   }
 
   async put(original: Blob): Promise<string> {
-    const file = await withoutImageMetadata(original);
+    // PNG/JPEG grandes viram WebP (quando compensa); o que continuar no formato original perde os metadados
+    const file = await withoutImageMetadata(await compressImage(original));
     const query = 'tableId' in this.scope ? `tableId=${encodeURIComponent(this.scope.tableId)}` : `worldId=${encodeURIComponent(this.scope.worldId)}`;
     const { file: saved } = await this.api.upload<{ file: { id: string } }>(`/files?${query}`, file, uploadName(file));
     return saved.id;
