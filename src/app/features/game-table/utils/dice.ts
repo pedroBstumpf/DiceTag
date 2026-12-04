@@ -91,8 +91,7 @@ export function characterModifier(roll: Pick<RollResult, 'modifier' | 'itemModif
 export const MIN_CRITICAL_FAILURE_POWER = -2;
 
 /**
- * Poder de uma rolagem com o modificador do personagem igual a 0 (mesmo com itens somados):
- * um valor fixo por resultado.
+ * Poder de uma rolagem com o modificador (personagem + itens) igual a 0: um valor fixo por resultado.
  */
 const ZERO_MODIFIER_POWER: Partial<Record<RollOutcome, number>> = {
   'critical-failure': -2,
@@ -103,7 +102,7 @@ const ZERO_MODIFIER_POWER: Partial<Record<RollOutcome, number>> = {
 };
 
 /**
- * Modificador da rolagem (o do personagem, sem os itens) ajustado pelo resultado do 2d12:
+ * Modificador do Poder Final (personagem + itens, `powerBase`) ajustado pelo resultado do 2d12:
  * falha crítica → negativo, nunca abaixo de −2 · falha → 1 · sucesso parcial → metade,
  * arredondada para cima · sucesso → igual · sucesso crítico → dobro.
  * Com modificador 0, vale a tabela fixa `ZERO_MODIFIER_POWER` (−2, 0, 1, 2, 4).
@@ -131,15 +130,22 @@ export function powerModifier(modifier: number, outcome: RollOutcome): number {
 }
 
 /**
- * Poder Final de uma rolagem de 2d12: o modificador da rolagem ajustado pelo resultado
- * (`powerModifier`) + o modificador dos itens, que soma sempre: "Somar itens ao total" decide
- * só o total dos dados, não o Poder Final. 3d6 = null.
+ * Modificador que o Poder Final ajusta: o do personagem + o dos itens, que entra sempre
+ * ("Somar itens ao total" decide só o total dos dados, não o Poder Final).
+ */
+export function powerBase(roll: Pick<RollResult, 'modifier' | 'itemModifier' | 'itemsAdded'>): number {
+  return characterModifier(roll) + (roll.itemModifier ?? 0);
+}
+
+/**
+ * Poder Final de uma rolagem de 2d12: personagem + itens (`powerBase`), ajustado depois pelo
+ * resultado (`powerModifier`): na falha vira 1, no sucesso crítico dobra a soma. 3d6 = null.
  */
 export function finalPower(
   roll: Pick<RollResult, 'dice' | 'outcome' | 'modifier' | 'itemModifier' | 'itemsAdded'>,
 ): number | null {
   if (!rollUsesTags(roll.dice)) return null;
-  return powerModifier(characterModifier(roll), roll.outcome) + (roll.itemModifier ?? 0);
+  return powerModifier(powerBase(roll), roll.outcome);
 }
 
 // --- Aspectos mágicos: Custo de Espírito ---------------------------------------

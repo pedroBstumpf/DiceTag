@@ -124,12 +124,12 @@ atualize aqui quando a regra mudar.
   entrou no total; rolagens antigas (sem `itemsAdded`) somaram os itens. `characterModifier` (puro) separa a parte do
   personagem nos dois casos.
 - **Poder Final** (só 2d12; destaque dourado no cartão do chat, com a conta na dica): o modificador do personagem
-  ajustado pelo resultado + o dos itens, que **soma sempre**, mesmo fora do total da rolagem ("Somar itens ao total"
-  decide só o total dos dados). Ajuste
-  (`powerModifier`): falha crítica → negativo, nunca abaixo de −2 (`MIN_CRITICAL_FAILURE_POWER`) · falha → 1 · sucesso
-  parcial → metade, arredondada para cima · sucesso → igual · sucesso crítico → dobro. **Modificador do personagem 0**
-  (mesmo com itens somados): valor fixo por resultado, −2 · 0 · 1 · 2 · 4 (`ZERO_MODIFIER_POWER`), e os itens somam
-  por cima. Calculado na exibição
+  **+ o dos itens** (`powerBase`), e só então ajustado pelo resultado. Os itens entram **sempre**, mesmo fora do total
+  da rolagem ("Somar itens ao total" decide só o total dos dados). Ajuste da soma
+  (`powerModifier`): falha crítica → negativo, nunca abaixo de −2 (`MIN_CRITICAL_FAILURE_POWER`) · falha → 1 (mesmo
+  com itens) · sucesso parcial → metade, arredondada para cima · sucesso → igual · sucesso crítico → dobro (da soma com
+  os itens). **Soma 0** (personagem + itens): valor fixo por resultado, −2 · 0 · 1 · 2 · 4 (`ZERO_MODIFIER_POWER`).
+  Calculado na exibição
   (`finalPower`, `utils/dice.ts` + spec) a partir do que o `RollResult` já guarda: não é gravado, vale para rolagens
   antigas e não muda o servidor.
 
