@@ -393,6 +393,20 @@ describe('mundos e Worldbuild', () => {
     expect((await call(server, b.cookie, 'PUT', `/api/worlds/${world.id}/items/doc-1`, item)).statusCode).toBe(404);
   });
 
+  it('HTML perigoso enviado direto à API é limpo antes de gravar (documento e anotações do NPC)', async () => {
+    const { cookie } = await register(server, 'a@exemplo.com');
+    const world = (await call(server, cookie, 'GET', '/api/worlds')).json().worlds[0];
+    const evil = '<p onclick="roubar()">Oi<script>roubar()</script><img src=x onerror=roubar()></p><a href="javascript:roubar()">link</a>';
+    const doc = { id: 'doc-1', type: 'document', name: 'Lenda', parentId: null, createdAt: 1, updatedAt: 1, content: evil };
+    const res = await call(server, cookie, 'PUT', `/api/worlds/${world.id}/items/doc-1`, doc);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().item.content).toBe('<p>Oi</p><a>link</a>');
+    const npc = { id: 'npc-1', type: 'npc', name: 'Orc', parentId: null, createdAt: 1, updatedAt: 1, sheet: { notes: [{ id: 'p', title: 'Diário', content: evil }] } };
+    await call(server, cookie, 'PUT', `/api/worlds/${world.id}/items/npc-1`, npc);
+    const items = (await call(server, cookie, 'GET', `/api/worlds/${world.id}/items`)).json().items as { id: string; content?: string; sheet?: { notes: { content: string }[] } }[];
+    expect(items.find((i) => i.id === 'doc-1')?.content).toBe('<p>Oi</p><a>link</a>');
+    expect(items.find((i) => i.id === 'npc-1')?.sheet?.notes[0].content).toBe('<p>Oi</p><a>link</a>');
+  });
 });
 
 // --- Arquivos ---------------------------------------------------------------------------------

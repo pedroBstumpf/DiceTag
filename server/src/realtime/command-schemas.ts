@@ -30,6 +30,7 @@ import {
   type TableCommandType,
 } from '../domain';
 import { idSchema as id } from '../lib/ids';
+import { cleanRichText } from '../security/rich-text';
 
 /**
  * Formato aceito do payload de cada comando da mesa (o mesmo que o front-end monta em
@@ -110,7 +111,9 @@ const relation = z.strictObject({
   level: z.int().min(-SHEET_MAX_LEVEL).max(SHEET_MAX_LEVEL).refine((n) => n !== 0, 'nível 0'),
   description: text(4000),
 });
-const notePage = z.strictObject({ id, title: text(100), content: text(200_000) });
+/** Texto rico (HTML do editor): chega limpo ao comando (só as tags e os atributos do editor). */
+const richText = (max: number) => z.string().max(max).transform(cleanRichText);
+const notePage = z.strictObject({ id, title: text(100), content: richText(200_000) });
 /** Estudo/Treino; `tagId` = Aspecto ou Defeito que ele treina (ausente = estudo livre). */
 const study = z.strictObject({ id, text: text(200), sa: z.int().min(0).max(1e6), sn: z.int().min(0).max(1e6), tagId: id.optional() });
 const statusMods = z.partialRecord(z.enum(STATUS_BARS.map((s) => s.id) as [string, ...string[]]), z.int().min(-1000).max(1000));

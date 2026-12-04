@@ -50,6 +50,15 @@ describe('PUT /api/tables/:id/state', () => {
     socket.ws.close();
   });
 
+  it('o texto rico das fichas chega limpo, como pelos comandos', async () => {
+    const notes = [{ id: 'n', title: 'Diário', content: '<p>a<script>x()</script><img src=x onerror=x()></p>' }];
+    const state = { ...STATE, entries: [{ ...STATE.entries[0], sheet: { notes } }] };
+    expect((await put(owner.cookie, { state })).statusCode).toBe(204);
+    const saved = server.ctx.tables.loadState(tableId)?.state as { entries: { sheet: { notes: { id: string; content: string }[] } }[] };
+    expect(saved.entries[0].sheet.notes.find((n) => n.id === 'n')?.content).toBe('<p>a</p>');
+  });
+
+
   it('não sobrescreve uma mesa já importada', async () => {
     await put(owner.cookie, { state: STATE });
     const res = await put(owner.cookie, { state: { ...STATE, scenes: [] } });
