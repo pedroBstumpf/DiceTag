@@ -216,10 +216,11 @@ export function cleanRichTextFields<T>(value: T): T {
 function clean(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(clean);
   if (!value || typeof value !== 'object') return value;
-  const result: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(value)) {
-    result[key] = key === 'notes' && Array.isArray(field) ? field.map(cleanNotePage) : clean(field);
-  }
+  // Object.fromEntries cria propriedades próprias: uma chave "__proto__" vinda do JSON vira só um
+  // campo, nunca troca o protótipo do objeto (as rotas também recusam essas chaves antes)
+  const result: Record<string, unknown> = Object.fromEntries(
+    Object.entries(value).map(([key, field]) => [key, key === 'notes' && Array.isArray(field) ? field.map(cleanNotePage) : clean(field)]),
+  );
   if (result['type'] === 'document' && typeof result['content'] === 'string') result['content'] = cleanRichText(result['content']);
   return result;
 }

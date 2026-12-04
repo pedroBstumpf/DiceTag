@@ -106,6 +106,14 @@ describe('cleanRichTextFields', () => {
     // Não altera o original
     expect(state.doc.content).toBe('<img src=x>texto');
   });
+
+  it('chave "__proto__" no JSON não troca o protótipo da cópia', () => {
+    const parsed = JSON.parse('{"__proto__": {"admin": true}, "type": "document", "content": "<p>a</p>"}') as Record<string, unknown>;
+    const cleaned = cleanRichTextFields(parsed);
+    expect(Object.getPrototypeOf(cleaned)).toBe(Object.prototype);
+    expect((cleaned as { admin?: unknown }).admin).toBeUndefined();
+    expect(({} as { admin?: unknown }).admin).toBeUndefined();
+  });
 });
 
 describe('texto rico nos comandos da mesa', () => {
