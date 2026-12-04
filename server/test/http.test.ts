@@ -761,12 +761,20 @@ describe('convites: quem não é o dono só entra assim', () => {
     expect((await call(server, guest.cookie, 'POST', `/api/tables/${tableId}/invites`)).statusCode).toBe(403);
   });
 
-  it('a sessão do convidado não cai por inatividade, porque ele não tem senha para voltar', async () => {
+  it('a sessão do convidado cai depois de 30 dias parada (a do dono, depois de 24 horas)', async () => {
     const guest = await redeem(server, (await invite()).code, 'Bia');
-    server.ctx.db.prepare('UPDATE sessions SET last_seen_at = 1').run();
+    const idleFor = (days: number, userId?: string) =>
+      server.ctx.db.prepare(`UPDATE sessions SET last_seen_at = ?${userId ? ' WHERE user_id = ?' : ''}`).run(Date.now() - days * 86_400_000, ...(userId ? [userId] : []));
+    // Uma semana sem jogar: o convidado continua dentro; o dono, não
+    idleFor(7);
     server.ctx.auth.sweep();
     expect((await call(server, guest.cookie, 'GET', '/api/auth/me')).statusCode).toBe(200);
     expect((await call(server, owner.cookie, 'GET', '/api/auth/me')).statusCode).toBe(401);
+    // Mais de 30 dias: cai, mesmo antes da limpeza periódica
+    idleFor(31, guest.id);
+    expect((await call(server, guest.cookie, 'GET', '/api/auth/me')).statusCode).toBe(401);
+    // E entra de novo pelo nome e pela senha
+    expect((await loginAs('Bia')).statusCode).toBe(200);
   });
 
   const NEW_PASSWORD = 'outra frase para a senha';

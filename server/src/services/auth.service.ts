@@ -41,6 +41,9 @@ const RESET_INVALID = 'Este link é inválido ou já venceu. Peça outro em "Esq
  * - Falhas de login: atraso crescente por login + IP e, com mais folga, por login
  *   (`LoginThrottle`), em vez de bloquear a conta por um tempo fixo; contadas no banco, então
  *   reiniciar o servidor não devolve as tentativas.
+ * - Sessão com prazo total e prazo de inatividade: o do dono (`SESSION_IDLE_HOURS`) e o do
+ *   convidado (`GUEST_SESSION_IDLE_DAYS`, maior: ele joga uma vez por semana e entra de novo pelo
+ *   nome e pela senha).
  * - Sessão nova a cada login (o token antigo não é reaproveitado: sem fixação de sessão).
  * - Trocar a senha encerra TODAS as sessões da conta e abre uma nova (id novo a cada mudança
  *   de credencial); "sair de todos os dispositivos" encerra todas.
@@ -284,9 +287,10 @@ export class AuthService {
     return !!session && !!user && this.isAlive(session, user, this.now());
   }
 
-  /** Dentro do prazo total e, para quem tem senha, do prazo de inatividade. */
+  /** Dentro do prazo total e do prazo de inatividade da conta (o do convidado é maior). */
   private isAlive(session: { expiresAt: number; lastSeenAt: number }, user: PublicUser, now: number): boolean {
-    return session.expiresAt > now && (user.kind === 'guest' || session.lastSeenAt + this.idleMs > now);
+    const idleMs = user.kind === 'guest' ? this.guestIdleMs : this.idleMs;
+    return session.expiresAt > now && session.lastSeenAt + idleMs > now;
   }
 
   /** Duração máxima do cookie da conta, em segundos. */
@@ -303,11 +307,15 @@ export class AuthService {
     const now = this.now();
     this.resets.deleteExpired(now);
     this.counters.deleteExpired(now);
-    return this.sessions.deleteExpired(now, this.idleMs);
+    return this.sessions.deleteExpired(now, this.idleMs, this.guestIdleMs);
   }
 
   private get idleMs(): number {
     return this.config.SESSION_IDLE_HOURS * 3_600_000;
+  }
+
+  private get guestIdleMs(): number {
+    return this.config.GUEST_SESSION_IDLE_DAYS * 86_400_000;
   }
 
   private openSession(user: PublicUser): string {

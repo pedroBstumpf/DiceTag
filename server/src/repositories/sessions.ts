@@ -54,17 +54,18 @@ export class SessionsRepository {
   }
 
   /**
-   * Limpeza periódica das vencidas. A inatividade só vale para quem tem senha: o convidado não tem
-   * como entrar de novo sozinho, então a sessão dele só termina no prazo total.
+   * Limpeza periódica das vencidas: pelo prazo total ou pela inatividade. O convidado tem um prazo
+   * de inatividade próprio (`guestIdleMs`, maior), porque joga de semana em semana.
    */
-  deleteExpired(now: number, idleMs: number): number {
+  deleteExpired(now: number, idleMs: number, guestIdleMs: number): number {
     return Number(
       this.db
         .prepare(
           `DELETE FROM sessions WHERE expires_at <= ?
-           OR (last_seen_at <= ? AND user_id NOT IN (SELECT id FROM users WHERE kind = 'guest'))`,
+           OR (last_seen_at <= ? AND user_id NOT IN (SELECT id FROM users WHERE kind = 'guest'))
+           OR (last_seen_at <= ? AND user_id IN (SELECT id FROM users WHERE kind = 'guest'))`,
         )
-        .run(now, now - idleMs).changes,
+        .run(now, now - idleMs, now - guestIdleMs).changes,
     );
   }
 }
