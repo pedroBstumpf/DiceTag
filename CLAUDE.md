@@ -16,9 +16,9 @@ do app estão em [`docs/regras/`](docs/regras/) (índice na seção 7): leia o a
 web para jogar RPG de mesa online com amigos, no mundo de Zehenia (mesa com mapa, névoa, tokens, fichas, rolagens,
 sons, voz, Worldbuild e Modo Streamer). O que está pronto e o que falta: [`docs/regras/estado.md`](docs/regras/estado.md).
 
-- **Dois modos convivem:** fora da mesa online, as telas guardam tudo **no navegador (IndexedDB)**; a **mesa online**
-  (rota `mesa-online/:id`) usa a conta, as mesas, os convites, a sala (WebSocket) e o mundo do **servidor** (`server/`).
-  **Decidido: o modo local sai** (SPEC §6).
+- **Tudo no servidor** (`server/`): a conta, as mesas, os convites, a sala da mesa (WebSocket, rota `mesa-online/:id`),
+  os mundos e os arquivos. No navegador ficam só preferências (`localStorage`). Para testar, o servidor precisa estar
+  aberto (`npm run dev` em `server/` + `npm start`, contas de `npm run seed`).
 - **Só por convite:** um dono (mestre; criado no terminal) e convidados (jogadores); sem cadastro.
 - Planos e decisões do back-end e do multiplayer: `SPEC.md`; decisões registradas: `docs/adr/`.
 
@@ -102,7 +102,7 @@ src/app/
 ├── shared/     # reutilizável: FloatingWindow, ColorPicker, TagEditor, RichTextEditor, LibraryPicker, WindowManagerService…
 ├── layout/     # shell (barra lateral + conteúdo) e sidebar
 └── features/   # home, auth, library, tables (Minhas mesas), gm (Painel do Mestre), worldbuild, game-table
-    └── game-table/                  # MESA DE JOGO (/mesa/:id e /mesa-online/:id, tela cheia, fora do Shell)
+    └── game-table/                  # MESA DE JOGO (/mesa-online/:id, tela cheia, fora do Shell)
         ├── services/table-session.service.ts  # FACHADA da mesa: signals, Blobs, sessão; toda mutação via dispatch
         ├── state/        # puro + specs: comandos (TABLE_COMMANDS), permissões, visão do jogador, sincronização
         ├── utils/        # funções puras + specs (geometria, visão, dados, inventário, efeitos…)
@@ -177,8 +177,8 @@ server/         # pacote Node separado: API HTTP + sala por WebSocket, SQLite (A
 - **Effects assíncronos** (que fazem `await`) registram o `onCleanup` **antes** do `await` e marcam
   o carregamento como cancelado; depois do `await`, conferem o cancelamento antes de gravar o resultado.
   Sem isso, um arquivo lento da cena anterior aparece na cena nova.
-- **Dados por usuário** (`WorldbuildService`): ao trocar de usuário, gravar as pendências na chave antiga
-  antes de trocar, e descartar carregamentos que terminem depois da troca.
+- **Troca de mundo** (`WorldbuildService.openOnline`): enviar as pendências do mundo anterior antes de trocar, e
+  descartar carregamentos que terminem depois da troca (`loadSeq`).
 - Parâmetros de URL que criam dados (`?novo=`) são validados contra uma lista de tipos permitidos.
 - **Duplo clique com captura de ponteiro:** após `setPointerCapture`, o `dblclick` nativo é redirecionado
   ao elemento que capturou e perde o alvo. Mapa e quadro da linha do tempo detectam o duplo clique
@@ -196,7 +196,7 @@ server/         # pacote Node separado: API HTTP + sala por WebSocket, SQLite (A
 - `@import "tailwindcss" source("..")` fixa a busca de classes em `src/`: sem isso, ela parte da pasta do comando, e
   um `ng serve` dentro de `server/` gera o app sem estilos.
 - Host de componente: classe estática + `[class]` dinâmico se combinam (usado no `FloatingWindow`).
-- Persistência com **debounce de 300ms** + `flush()` em `pagehide`/destroy — manter esse padrão.
+- Gravação agrupada (debounce) + `flush()` em `pagehide`/destroy — manter esse padrão.
 
 ---
 
@@ -227,13 +227,13 @@ Antes de mexer numa parte, leia o arquivo dela; ao mudar uma regra, atualize o a
 | [`estado.md`](docs/regras/estado.md) | O que está pronto e o que falta, área por área |
 | [`estrutura.md`](docs/regras/estrutura.md) | Onde fica cada arquivo do front e do servidor; rotas |
 | [`design-system.md`](docs/regras/design-system.md) | Cores, tokens, utilitários, fontes, Material, logo |
-| [`contas-e-servidor.md`](docs/regras/contas-e-servidor.md) | Contas e convites, senhas, cópia do navegador (`.zehenia`), `npm run mesa`, túnel, backup, biblioteca, Painel do Mestre |
+| [`contas-e-servidor.md`](docs/regras/contas-e-servidor.md) | Contas e convites, senhas, `npm run mesa`, túnel, backup, biblioteca, Painel do Mestre |
 | [`worldbuild.md`](docs/regras/worldbuild.md) | Mesas (lista), Worldbuild, bestiário, raças, itens, mundos, barra lateral, linha do tempo |
 | [`mesa-de-jogo.md`](docs/regras/mesa-de-jogo.md) | Cenas, vista isométrica e camadas, Lore, itens no chão, papel, chat, efeitos, sons, tokens, névoa, desenhos, desfazer, Barras de Desafio, atalhos |
 | [`mesa-online.md`](docs/regras/mesa-online.md) | Sala (WebSocket), sincronização e rajadas, presença, voz, Modo Streamer, "digitando", rolagens e névoa no servidor, arquivos, mundo online |
 | [`fichas.md`](docs/regras/fichas.md) | Ficha de personagem, NPC e guilda, inventário e loja, rolagens e Poder Final, automações, Habilidades da mesa |
 | [`interface.md`](docs/regras/interface.md) | `FloatingWindow`, `WindowManagerService`, camadas da página da mesa, modo imersivo, `MapStage` |
-| [`persistencia.md`](docs/regras/persistencia.md) | Chaves do IndexedDB e do `localStorage` (não renomear o prefixo `dicetag`) |
+| [`persistencia.md`](docs/regras/persistencia.md) | O que fica no servidor e as chaves do `localStorage` (não renomear o prefixo `dicetag`) |
 | [`pendencias.md`](docs/regras/pendencias.md) | Pendências conhecidas e próximos passos |
 
 Outros documentos: `ARCHITECTURE.md` (camadas e fluxos), `BACKEND_SECURITY.md` (obrigatório em `server/`), `SPEC.md`

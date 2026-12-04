@@ -23,6 +23,12 @@ pode trazer mudanças incompatíveis. Como versionar e organizar as branches: `R
   da outra.
 - Portas, liberações de ficha do token e pastas da Lore guardam o valor final: dois cliques ao mesmo tempo não se anulam.
 
+### Removido
+- **Modo local (dados no navegador):** mesas, mundos e conta "Neste navegador" e a cópia `.zehenia` (salvar e
+  importar) saíram. Tudo fica no servidor: sem ele, o app mostra "Sem conexão com o servidor". O menu de mundos do
+  Worldbuild passa a criar, renomear e excluir os mundos do servidor; as janelas abertas de cada mundo continuam
+  lembradas neste navegador. A rota `/mesa/:id` e o seletor Mestre/Jogador da mesa local saíram.
+
 ### Desempenho
 - Todos os componentes passam a ser OnPush: o Angular confere só o que mudou.
 

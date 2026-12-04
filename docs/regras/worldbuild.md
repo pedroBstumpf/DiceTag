@@ -3,13 +3,14 @@
 Regras detalhadas, tiradas do `CLAUDE.md` (que tem o índice). Leia quando a tarefa tocar neste assunto e
 atualize aqui quando a regra mudar.
 
-## Mesas (`GameTablesService`)
+## Mesas (`OnlineTablesService`, no servidor)
 - Campos: nome (obrigatório, até 60), sistema (texto livre com sugestões `GAME_SYSTEMS`), descrição (até 400),
-  jogadores (1–20), cor de destaque (`TABLE_ACCENTS`), dono (`ownerId`) e **mundo** (`worldId`, escolhido na criação;
-  ausente = o primeiro mundo, `DEFAULT_WORLD_ID`). Ao abrir a mesa, `GameTablePage` abre o mundo dela
-  (`WorldsService.select`): a aba Lore, o bestiário, os itens do inventário e as raças vêm desse mundo.
-- Lista mostra só as mesas do usuário atual, mais recentes primeiro.
-- Excluir uma mesa apaga também `table-state:<id>` e os Blobs dela (mapas, áudios, imagens de token).
+  jogadores (1–20), cor de destaque (`TABLE_ACCENTS`), dono (`ownerId`) e **mundo** (`worldId`, escolhido na criação —
+  `CreateTableDialog`, padrão `ServerWorldsService.preferred`; ausente = o primeiro mundo do dono). Ao abrir a mesa,
+  a sessão abre o mundo dela (`WorldbuildService.openOnline`): a aba Lore, o bestiário, os itens do inventário e as raças
+  vêm desse mundo.
+- Lista (Minhas mesas): as mesas de que a conta participa, mais recentes primeiro.
+- Excluir uma mesa (só o dono) apaga no servidor o estado e os arquivos dela (mapas, áudios, imagens de token).
 
 ## Worldbuild (`WorldbuildService`)
 - Tipos: `folder`, `document` (HTML do Tiptap em `content`), `timeline` (`events[]` + `links[]`), `image` (`blobId`),
@@ -31,7 +32,7 @@ atualize aqui quando a regra mudar.
   leitura no inventário da ficha. Trocar a imagem usa `setImage` (apaga a anterior). Como os demais itens, aparecem
   na aba Lore da mesa e abrem em janela lá.
 - **Mesa de trabalho** (página Worldbuild): as janelas abertas ficam salvas **por mundo** (`WorldbuildService.desk` /
-  `saveDesk`, chave `desk:<usuário>:<mundo>`, debounce de 300ms + `flush`) e voltam iguais ao recarregar
+  `saveDesk`, `localStorage` `dicetag.desk.<mundo>` — `deskKey` —, só do dono, debounce de 300ms + `flush`) e voltam iguais ao recarregar
   (`WindowManagerService.restore`; janelas de itens excluídos são descartadas). **Pastas** também abrem como janela
   ("Abrir na mesa de trabalho" no menu da pasta, `Explorer.folderWindows`): `FolderView` mostra o conteúdo e cada item
   clicado abre a janela dele. Na mesa de jogo as janelas não são salvas (e pastas não abrem como janela).
@@ -41,34 +42,32 @@ atualize aqui quando a regra mudar.
 - Excluir pasta exclui todo o conteúdo e apaga os Blobs de imagem.
 - Arquivos soltos no explorador: apenas imagens são aceitas.
 
-## Mundos (`WorldsService`, `core/`)
-- **Com a conta do dono, o Worldbuild é o do servidor:** a barra lateral lista os mundos do servidor (`ServerWorldsService`) e `/worldbuild`
-  sem parâmetro vai ao último usado (`Worldbuild.goToServerWorld`; enquanto decide, `resolving` esconde a tela e impede criar itens ou
-  gravar janelas no mundo local). Mundos locais só aparecem em "Neste navegador" se tiverem conteúdo, e abrem com `?local=1`.
-  Sem servidor, ou sem mundos nele, vale o mundo local, como abaixo.
-- Cada usuário tem até **`MAX_WORLDS` = 2** mundos; cada um é um Worldbuild separado (`worldbuild:<usuário>:<mundo>`).
-  O primeiro (`DEFAULT_WORLD_ID`, "Meu mundo") usa a chave antiga `worldbuild:<usuário>`: nada foi migrado.
-  Lista em `worlds:<usuário>` (sem lista salva = só o primeiro); o mundo aberto fica em `localStorage dicetag.world.<usuário>`.
-- `WorldbuildService` carrega sempre o **mundo aberto** (`activeId`): trocar de mundo grava as pendências na chave antiga.
-- Página Worldbuild: seletor no cabeçalho do explorador (`Explorer.worldSwitcher`): trocar, criar (até 2), renomear,
-  excluir. **Excluir** apaga itens e Blobs e só é permitido se **nenhuma mesa** se passa no mundo e se sobrar outro.
+## Mundos (`ServerWorldsService`, `core/`; no servidor)
+- Os mundos são do **dono** e ficam no servidor (`/worlds`). O dono nasce com um ("Meu mundo") e tem até **`MAX_WORLDS` = 2**;
+  cada um é um Worldbuild separado.
+- `/worldbuild` (só o dono) abre o mundo de `?servidor=<id>`; sem parâmetro, vai ao último usado (`localStorage dicetag.serverWorld`,
+  `ServerWorldsService.preferred`; `Worldbuild.goToServerWorld`). Enquanto decide, `resolving` esconde a tela e impede criar itens
+  ou gravar janelas. Sem resposta do servidor (lista vazia), a página mostra "Sem conexão com o servidor" com "Tentar de novo".
+- `WorldbuildService` carrega o mundo aberto (`openOnline`); trocar de mundo envia antes as pendências do anterior. Sem mundo
+  aberto, a lista fica vazia e nada é gravado.
+- Página Worldbuild: seletor no cabeçalho do explorador (`Explorer.worldSwitcher`): trocar (navega para `?servidor=`), criar
+  ("Mundo 2"…, até 2), renomear (`PATCH /worlds/:id`; `WorldbuildService.retitle`), excluir (`DELETE /worlds/:id`). **Excluir** apaga
+  itens e arquivos e o servidor só permite se **nenhuma mesa** se passa no mundo e se sobrar outro (o motivo aparece no aviso).
   Na mesa, o explorador não troca de mundo (é o da mesa). Barra lateral: grupo "Mundos" lista os mundos (abre o Worldbuild) e cria um mundo no servidor.
 
 ## Barra lateral (`layout/sidebar`)
-- **Quem vê o quê:** `owner()` = conta do dono **ou** `ServerAccountService.localOnly` (sem servidor, só o `ng serve`: sem conta,
-  tudo neste navegador — a mesma regra do `ownerGuard`). Sem servidor, o "+" cria a mesa (`GameTablesService`, no mundo aberto)
-  e o mundo (`WorldsService`) neste navegador.
-- Páginas soltas (dono: Início, **Painel do Mestre** — só com a conta do servidor —, Arquivos) e três **grupos que abrem e fecham** (quais estão abertos fica em
+- **Quem vê o quê:** `owner` = `ServerAccountService.isOwner` (a mesma regra do `ownerGuard`). O convidado vê só as mesas dele.
+- Páginas soltas (dono: Início, **Painel do Mestre**, Arquivos) e três **grupos que abrem e fecham** (quais estão abertos fica em
   `localStorage dicetag.sidebarGroups`; padrão: todos abertos). Com a barra recolhida, o ícone do grupo expande a barra e o abre.
-  - **Mesas de jogo:** mesas online (`OnlineTablesService`, carregadas pela barra quando há conta; abrem `/mesa-online/:id`) e,
-    para o dono, as deste navegador ("Neste navegador", `/mesa/:id`); até 6 + "Ver todas" / "Gerenciar mesas e convites" (`/mesas`).
+  - **Mesas de jogo:** mesas do servidor (`OnlineTablesService`, carregadas pela barra quando há conta; abrem `/mesa-online/:id`);
+    até 6 + "Ver todas" / "Gerenciar mesas e convites" (`/mesas`).
     "+" (dono) = campo de nome ali mesmo (Enter cria, Esc cancela): mesa online no mundo que o Worldbuild abriria
     (`ServerWorldsService.preferred`).
   - **Worldbuild** (dono): os tipos de item (Pastas e arquivos, Documentos, Linhas do tempo, NPCs, Raças, Itens, Mapas) do mundo
     que o Worldbuild mostra ("em <mundo>"). Clique = `/worldbuild?aba=<tipo>` (o explorador abre nessa aba: `Explorer.startView`,
     `EXPLORER_VIEWS`); "+" = `?novo=<tipo>` (Mapas: abre a aba, onde fica o envio). Na página do Worldbuild, mantém o mundo aberto
     (`queryParamsHandling: merge`). O `?aba=` só é limpo depois de o mundo ser decidido (antes, cancelaria a navegação dele).
-  - **Mundos** (dono): mundos do servidor e os deste navegador com conteúdo; "+" = campo de nome → `ServerWorldsService.create`
+  - **Mundos** (dono): mundos do servidor; "+" = campo de nome → `ServerWorldsService.create`
     (`POST /worlds`; desabilitado no limite de `MAX_WORLDS`) e abre o mundo novo.
 
 ## Linha do tempo (mapa mental)

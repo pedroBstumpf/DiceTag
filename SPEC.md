@@ -15,8 +15,7 @@ Complementa o [`ARCHITECTURE.md`](ARCHITECTURE.md) (como o app é hoje) e o [`CL
 | **Regras de permissão puras** (`canEdit`, `sheetAccess`, `canSeeLoreItem`, `canEditTableItem`…) com quem olha (`Viewer`) como parâmetro | `state/permissions.ts` | O servidor valida cada comando com as mesmas regras |
 | **O que o jogador vê** sob a névoa (tokens, anotações, portas) | `state/player-view.ts` | Base do filtro do estado enviado a cada jogador |
 | Rolagem com sorteio injetável (`rollDice(config, random, levels)`) | `utils/dice.ts` | O servidor rola com o próprio gerador |
-| `navigator.storage.persist()` ao criar dados | `StorageService.requestPersistence` | Reduz o risco de perder dados enquanto tudo é local |
-| **Servidor** (HTTP + WebSocket, SQLite) com contas e sessões reais, mesas, membros, convites, mundos e arquivos | `server/` ([guia](server/README.md)) | Base dos repositórios do §2 (falta o front usá-lo) |
+| **Servidor** (HTTP + WebSocket, SQLite) com contas e sessões reais, mesas, membros, convites, mundos e arquivos | `server/` ([guia](server/README.md)) | Base dos repositórios do §2; o front usa só ele desde a #95 (o modo local saiu) |
 | Sala da mesa com snapshot + versão, comandos validados (formato e permissão) e aplicados com `applyCommand` | `server/src/realtime/` | §1 itens 1–3 e 5; falta a reconciliação no cliente (item 4) |
 | Projeção por jogador (cena aberta, sem notas secretas, fichas de NPC liberadas, sem ações do mestre) com **visão calculada no servidor**: com névoa, só tokens, anotações, itens, efeitos e portas à vista, sem as paredes; os polígonos vão no campo `vision` | `realtime/projection.ts`, `realtime/vision.ts` | §3.1; a memória da névoa também é marcada pelo servidor (`Room.explore`) |
 | Ficha validada no servidor (esquema estrito com os limites das regras; raça aplicada pelo servidor; máximo das barras só do mestre; itens revelados) e gravada por campo (`patchSheet`) | `realtime/sheet-rules.ts`, `state/sheets.ts` | §1 "ficha gravada inteira": feito |
@@ -88,6 +87,10 @@ desenhar o protocolo às cegas.
 
 ## 2. Repositórios por domínio (no lugar do `StorageService` chave/valor)
 
+> **Situação (#95):** o `StorageService`, o `AuthService` local e o IndexedDB saíram. O front fala direto com o servidor
+> pelos serviços de `core/services/server-*.ts`, `online-tables.service.ts`, o `WorldbuildService` e o `FileStore`
+> (`ServerFileStore`; `MemoryFileStore` antes da sala ou do mundo). As interfaces abaixo ficam como desenho de referência.
+
 ### Problema
 O `StorageService` (`get`/`set`/`delete` de chaves como `worldbuild:<userId>`) **não** é a interface que
 uma API real teria. Uma API trabalha com operações de domínio ("listar mesas", "salvar ficha").
@@ -131,8 +134,7 @@ abstract class AuthGateway {             // sessão real: tokens, expiração, r
 }
 ```
 
-Hoje cada um teria uma implementação sobre o IndexedDB, que continua útil como **modo offline ou de
-testes**.
+Na época, cada um teria também uma implementação sobre o IndexedDB, para **modo offline ou de testes** (descartado na #95).
 
 ### Por que não agora
 - O formato do `TableSessionRepository` (snapshot, envio de comandos, assinatura) é **definido pelo
@@ -209,19 +211,19 @@ O que dava para preparar (regras e visão como funções puras, sorteio injetáv
 
 | Item | Por que importa | Quando |
 |---|---|---|
-| **Exportar/importar mesa e Worldbuild** | Feito na v0.5.0 como cópia inteira do navegador (`.zehenia`, sem base64): ver `CLAUDE.md` §7. Exportar uma mesa do servidor continua pendente. |
+| **Exportar/importar mesa e Worldbuild** | Feito na v0.5.0 como cópia inteira do navegador (`.zehenia`); saiu com o modo local (#95). Exportar uma mesa do servidor continua pendente (§6, item 4). |
 | **Arquivos esquecidos ao excluir uma mesa:** `purgeTableData` não apaga as imagens das camadas, as imagens personalizadas de inventário nem as das cópias de ficha dos tokens | Ocupa espaço sem uso; no servidor, vira custo de armazenamento | Ao criar o `FilesRepository` (§2), ou antes, se o espaço virar problema |
 | **Ciclo entre features** `game-table` ↔ `worldbuild` | Dificulta separar módulos | **Em parte (v0.7):** `BlobUrlService` foi para `shared/` (lê pelo `BlobReader` da página) e o `QuickActionsService` para `features/tables`. Falta a ficha: o Worldbuild usa a `CharacterSheetView` da mesa, que usa o `TableSessionService` direto em ~40 pontos (única exceção em `scripts/check-deps.mjs`). Ver §6 |
 | ~~**Verificação automática das dependências**~~ | ~~A regra só existia no papel~~ | **Feito (v0.7):** `scripts/check-deps.mjs` no `prebuild` (e no CI) |
 | ~~**OnPush**~~ | ~~Nenhum componente usava~~ | **Feito (v0.7):** todos os componentes |
-| **`GameTablesService.load()`** sem proteção contra trocar de usuário no meio do carregamento | Lista de mesas de outra conta poderia aparecer por um instante | Ao criar o `TablesRepository` (§2) |
+| ~~**`GameTablesService.load()`** sem proteção contra trocar de usuário~~ | ~~Lista de mesas de outra conta por um instante~~ | **Resolvido (#95):** o serviço saiu com o modo local |
 | ~~**Desfazer (Ctrl+Z)** só nos desenhos~~ | ~~No multiplayer, precisa virar comando inverso~~ | **Feito (v0.7):** Ctrl+Z/Ctrl+Y de todas as ações do mapa como comandos inversos (`state/undo.ts`), conferidos pelo servidor |
 
 ---
 
 ## 5. Ordem sugerida da fase de back-end
 
-1. ~~Exportar/importar (§4)~~: feito (cópia do navegador).
+1. ~~Exportar/importar (§4)~~: feito (cópia do navegador; saiu com o modo local, #95).
 2. `FilesRepository` e `AuthGateway` (§2), com autenticação real e convites (o papel vem da conta).
 3. `TablesRepository` e `WorldRepository` (§2).
 4. Ajustes nos comandos (§1: "definir" em vez de alternar, fichas por campo, transferência atômica).
@@ -230,8 +232,8 @@ O que dava para preparar (regras e visão como funções puras, sorteio injetáv
 7. Projeção por jogador com visão calculada no servidor (§3.1).
 8. Eventos efêmeros (ping, efeitos, arraste) e, se necessário, edição colaborativa de texto (Yjs).
 
-Situação (v0.7): 1, 4, 5, 6, 7 e a parte de ping/efeitos do 8 estão feitos; 2 e 3 estão feitos no servidor, mas o
-front ainda tem o caminho local em paralelo (§6, item 2).
+Situação (v0.7): 1, 4, 5, 6, 7 e a parte de ping/efeitos do 8 estão feitos; 2 e 3 estão feitos no servidor, e
+o front usa só o servidor desde a #95 (sem as interfaces de repositório).
 
 ---
 
@@ -242,10 +244,10 @@ Pendências conhecidas, em ordem sugerida. Nenhuma bloqueia o uso com os amigos.
 | # | Item | Por que importa | O que fazer |
 |---|---|---|---|
 | 1 | **Testes reais na máquina principal** | Tailscale Funnel e backup no Google Drive só foram testados com versões de mentira e pastas temporárias | Seguir o `docs/GUIA-DA-MESA.md` §3–4 (backup, `npm run restaurar`, abrir para os jogadores) e jogar uma sessão |
-| 2 | **Remover as mesas e contas locais** (navegador) — **decidido: sai** (2026-11-27) | Hoje há dois caminhos de código: "Neste navegador" (IndexedDB, contas de mentira, dados que o navegador pode apagar) e o servidor | Remover o modo local, levando os dados pela cópia `.zehenia` antes. Os repositórios do §2 viram uma implementação só e o `AuthService` local sai. Feito na máquina de desenvolvimento |
+| 2 | ~~**Remover as mesas e contas locais** (navegador)~~ — **feito (#95)** | Eram dois caminhos de código: "Neste navegador" (IndexedDB, contas de mentira) e o servidor | Saíram as mesas, os mundos, a conta e a cópia do navegador; não havia dados a levar (decisão do dono). A mesa sem sala ficou só para os testes (`openInMemory`) |
 | 3 | **Tailscale embutido** (ponte `tsnet`) | Tiraria a instalação do Tailscale | Desenho em `docs/superpowers/specs/2026-11-06-tailscale-embutido-design.md`, pausado até a máquina principal |
-| 4 | **Exportar uma mesa do servidor** | A cópia `.zehenia` só leva o que está no navegador | Rota do dono que monta o arquivo com a mesa e os arquivos dela |
-| 5 | **Arquivos esquecidos** | Excluir mesa não apaga imagens das camadas, do inventário e das cópias de ficha dos tokens; desfazer o "colar" de token de NPC com imagens deixa as cópias | Varredura de arquivos sem referência no servidor (e no IndexedDB) |
+| 4 | **Exportar uma mesa do servidor** | A cópia `.zehenia` saiu com o modo local (#95): hoje não há como exportar | Rota do dono que monta o arquivo com a mesa e os arquivos dela |
+| 5 | **Arquivos esquecidos** | Excluir mesa não apaga imagens das camadas, do inventário e das cópias de ficha dos tokens; desfazer o "colar" de token de NPC com imagens deixa as cópias | Varredura de arquivos sem referência no servidor |
 | 6 | **A ficha fora de `game-table`** | Última exceção da regra de camadas | A `CharacterSheetView` (e inventário, anotações) passar a usar só o `SheetStore`, com as operações da mesa (ações, janelas, rolagens) num contrato próprio; depois, mover para uma feature de fichas |
 | 7 | **Funcionalidades em aberto** | — | ~~**Ctrl+Z da ficha**~~ (feito, #93); **mais de 2 mundos** por usuário (vai ser feito); mural de notícias; trancas nas portas. **Descartados** (2026-11-27): peso no inventário e trocar o mundo de uma mesa já criada |
 | 8 | **Testes de componentes** | Com o OnPush, pegariam a tela que deixa de atualizar | Começar pelas camadas do mapa e pela ficha |

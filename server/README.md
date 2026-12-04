@@ -9,8 +9,8 @@ WebSocket** (comandos em tempo real, validados e aplicados pelo servidor).
 Node.js + TypeScript · Fastify · `ws` · zod · SQLite embutido no Node (`node:sqlite`) · Vitest.
 Por padrão, roda só na sua máquina (`HOST=127.0.0.1`). Para publicar: [`OPERATIONS.md`](OPERATIONS.md).
 
-> **Estado atual:** o servidor está pronto e testado, e o app o usa por inteiro na **mesa online** (seção "Mesas online"
-> em Minhas mesas, ver §3.0), inclusive o mundo da mesa. Contas, mesas e mundos locais continuam no IndexedDB.
+> **Estado atual:** o servidor está pronto e testado, e o app o usa em tudo: contas, mesas (ver §3.0), mundos e
+> arquivos. Sem ele, o app mostra "Sem conexão com o servidor".
 > Também dá para testar pela página `/dev/` e pelos scripts abaixo.
 
 ---
@@ -109,7 +109,7 @@ Mapas, tokens, sons e imagens enviados na mesa online vão para o servidor (`/ap
 (EXIF) e, se forem PNG/JPEG grandes, em WebP: abra a mesa nas duas janelas e envie um mapa pelo mestre para conferir. O
 mesmo conteúdo enviado duas vezes ocupa espaço uma vez só; arquivo que nenhuma mesa ou mundo cita sai depois de
 `FILES_UNUSED_DAYS` (30); o jogador só baixa o que o servidor já mostra a ele (`docs/regras/mesa-online.md`, "Arquivos no servidor"). O mundo da mesa também mora no servidor:
-no menu da mesa, **Preparar o mundo da mesa** abre o Worldbuild dele e **Enviar … deste navegador** copia um mundo local.
+no menu da mesa, **Preparar o mundo da mesa** abre o Worldbuild dele.
 Pings, efeitos e sons aparecem em tempo real nas duas janelas.
 
 7. Senha esquecida: `npm run dono`, no terminal. Com um serviço de e-mail configurado, também há a rota `/auth/password/forgot`.

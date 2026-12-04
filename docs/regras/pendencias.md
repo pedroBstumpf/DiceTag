@@ -17,8 +17,7 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
   cada uma na sua branch (já criadas). Da "câmera e voz", só a voz está feita (pelo servidor); a câmera espera a decisão
   sobre STUN/TURN. O Modo Streamer está feito (sem as câmeras dos jogadores).
 - A lista de jogadores para o controle do NPC vem dos donos dos personagens (`session.players`), não dos membros da mesa.
-- Efeitos não saem do token automaticamente. (Na mesa online, efeitos, pings, sons e chat já chegam a todos; na mesa
-  local, só a própria tela os vê.)
+- Efeitos não saem do token automaticamente. (Efeitos, pings, sons e chat já chegam a todos.)
 - Persistir janelas abertas, visibilidade das barras e pincel por mesa.
 - Imagens de token substituídas durante a sessão só liberam a URL antiga ao sair da mesa (`BlobUrlService`).
 - Névoa: visão só por token; portas sem tranca nem permissão (qualquer papel abre/fecha).
@@ -29,8 +28,6 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
 - Ctrl+Z não cobre cenas, camadas nem remoções que apagam imagens; desfazer o "colar" de um token de NPC com
   imagens próprias deixa as cópias das imagens sem uso. (Ctrl+Z da ficha: feito, #93.) Na ficha, desfazer a criação
   de um card de imagem da hierarquia deixa a imagem sem uso (a varredura de arquivos sem referência a recolhe).
-- **Terminar de ligar o front ao servidor:** a mesa online e o mundo dela já usam o servidor; contas e mesas locais
-  continuam em paralelo. **Decidido: o modo local sai** (SPEC §6).
 - Mundos: limite fixo de 2 por usuário — **vai passar a mais de 2** (decidido).
 - **B11 — TOTP obrigatório para o dono (pré-requisito da VPS, `PUBLISH.md`):** o dono (mestre e administrador) entra
   só com a senha. Com o servidor ligado 24 horas e a página de entrada aberta a qualquer um, a conta dele precisa de um

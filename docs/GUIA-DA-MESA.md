@@ -51,9 +51,6 @@ Tudo o que é seu fica em **`Documentos\Cronicas de Zehenia`**, fora do projeto:
 
 > **Trazer os dados do outro computador:** com a mesa **fechada nos dois computadores**, copie a pasta inteira
 > `Documentos\Cronicas de Zehenia` (inclusive o `segredos.env`) para o mesmo lugar na máquina principal.
-> O que você criou só no navegador ("Neste navegador") vai pela cópia `.zehenia`: em Minhas mesas,
-> **Salvar cópia** num computador e **Importar cópia** no outro.
-
 ---
 
 ## 3. Testar o backup no Google Drive

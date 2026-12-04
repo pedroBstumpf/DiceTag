@@ -210,7 +210,7 @@ atualize aqui quando a regra mudar.
   **Guildas**: só o mestre cria ("+") e exclui; o jogador vê só as de que é membro (sem nenhuma, a seção some).
   Não vai ao mapa (sem token; itens dela não são largados no chão) e não tem ações (barra de baixo vazia com ela agindo).
 - **Membros** (`TableEntry.memberUserIds`, só o mestre; caixas no topo da aba Ficha com `session.players`): veem,
-  editam e rolam pela guilda (`isGuildMember`; `canEdit` da guilda = mestre ou membro; na mesa local, qualquer um).
+  editam e rolam pela guilda (`isGuildMember`; `canEdit` da guilda = mestre ou membro; sem sala, nos testes, qualquer um).
   Os outros não a recebem (projeção do servidor) nem a abrem.
 - **Conteúdo:** imagem (`GuildSheet.blobId`), nome, **Relações** positivas (1 a 6) ou negativas (−1 a −6; botão +/−
   ao lado dos losangos, que ficam vermelhos), **Status** com cinco barras fixas
@@ -238,8 +238,7 @@ atualize aqui quando a regra mudar.
   enviada (`blobId` + legenda). A mesma ficha não se repete na linha; ficha excluída some na leitura (`liveMembers`).
   Estar na hierarquia não dá acesso. O servidor manda aos membros os NPCs citados (nome e token, sem a ficha) e só
   aceita do jogador card novo de personagem ou de NPC que ele já vê (controla ou com token na cena aberta).
-- **Excluir** a guilda apaga a imagem, as do inventário e as dos cards de imagem (`guildBlobIds`). Cópia do navegador:
-  `memberUserIds` sai (como `controllerUserId`). Ctrl+Z / Ctrl+Y valem na guilda como na ficha (ver "Desfazer e
+- **Excluir** a guilda apaga a imagem, as do inventário e as dos cards de imagem (`guildBlobIds`). Ctrl+Z / Ctrl+Y valem na guilda como na ficha (ver "Desfazer e
   refazer na ficha").
 
 ## Ações automatizadas (automações)

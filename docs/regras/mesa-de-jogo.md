@@ -74,8 +74,8 @@ atualize aqui quando a regra mudar.
   desce os itens dela.
 - **Grade:** escondida (menu da cena: "Remover grade") = tokens e paredes se movem livres; visível = alinham (Shift = livre).
   Não há botão nem atalho de grade na barra de ferramentas.
-- **Papel (`role`)**: na mesa local, alternado manualmente na barra de ações (Mestre/Jogador, `session.setRole`), sem
-  permissões reais; na mesa online, vem da conta (dono = mestre, convite = jogador) e o servidor confere cada comando.
+- **Papel (`role`)**: vem da conta (dono = mestre, convite = jogador) e o servidor confere cada comando (sem sala, nos
+  testes, `session.setRole` escolhe).
   As regras de acesso às fichas usam o papel + a conta (`canEdit`, `canOpen`…; ver "Ficha de NPC").
 - **O que o jogador não vê/faz:** ferramenta **Névoa** (`ToolDef.gmOnly`, `toolAllowed`; sem atalhos F/W; trocar para
   jogador sai dela), **cenas** da barra superior (fica só voltar, título da mesa e os botões de painel, imersivo e tela
@@ -129,8 +129,7 @@ atualize aqui quando a regra mudar.
 - Envio de vários arquivos `audio/*` (ou extensão de áudio) pelo botão ou arrastando para a aba Sons.
 - **Avançar e voltar:** barra de posição em cada faixa carregada (tempo atual e duração, `formatTrackTime`), com a
   posição em `SoundMixerService.progress` (no máximo uma mudança por segundo de faixa). Arrastar só mostra o ponto;
-  soltar (ou as setas do teclado) chama `seek`, limitado por `clampSeek` (`utils/sound.ts` + spec). Mesa local: pula
-  só nesta máquina, tocando ou pausada. Mesa online: a barra aparece enquanto a faixa toca, e soltar envia
+  soltar (ou as setas do teclado) chama `seek`, limitado por `clampSeek` (`utils/sound.ts` + spec). A barra aparece enquanto a faixa toca, e soltar envia
   `setSoundPlaying` com `offset` (ms); o servidor carimba `startedAt` = agora − `offset` e todas as máquinas pulam.
 - **Pastas** (`TableState.soundFolders`: `{ id, name, parentId? }`; `TableEntry.folderId`; só o mestre): a aba vira uma
   árvore como o explorador da Lore (`soundTreeRows`, `utils/sound-tree.ts` + spec): pastas primeiro, depois sons, por
@@ -148,7 +147,7 @@ atualize aqui quando a regra mudar.
   `zoneVolumes` dá o maior ganho de cada som entre as áreas e os **ouvintes** da mesma camada, arredondado a 2 casas.
   Volume final = ganho × volume da faixa × volume mestre × volume local.
 - **Ouvintes** (`session.ambientListeners`): o jogador, pelos tokens que pode editar (personagem dele, NPC liberado); o
-  mestre e a mesa local, pelos tokens selecionados (sem seleção, não ouve as áreas). Visão do streamer: muda.
+  mestre, pelos tokens selecionados (sem seleção, não ouve as áreas). Visão do streamer: muda.
 - **Reprodução** (`AmbientSoundService`, fornecido e criado na página da mesa): um áudio por som usado em áreas,
   separado do mixer (o mesmo som pode tocar na aba Sons e numa área), sempre em repetição; o volume desliza em 300 ms
   e, em zero, a faixa pausa. Não passa pelo servidor nem pela lista `playing` e não aparece como "tocando" na aba Sons.
@@ -299,7 +298,7 @@ atualize aqui quando a regra mudar.
   leva os rótulos da cena dele sem filtro. Sem Ctrl+Z.
 
 ## Quickbars (barra de baixo, `ActionBar`; desenho em `docs/superpowers/specs/2026-12-03-quickbars-design.md`)
-- **Por conta, montadas à mão:** `TableState.quickbars` = id da conta (mesa local sem conta: `local`) →
+- **Por conta, montadas à mão:** `TableState.quickbars` = id da conta (sem sala, nos testes: `local`) →
   `QUICKBAR_COUNT` (5) barras de `QUICKBAR_SLOTS` (10) espaços `QuickbarRef | null`. A referência aponta para o objeto,
   que continua no lugar dele: `entry` (automação, personagem, NPC, guilda, som), `lore` (item do mundo, nunca pasta),
   `tableItem` (`TableState.items`), `inventory` (`sheetId` + `inventoryId`: uma linha do inventário de uma ficha, com a
