@@ -300,8 +300,8 @@ de itens (que se soma depois da rolagem). Ajuste do modificador da rolagem (a pa
 falha crítica → vira negativo · falha → 1 · sucesso parcial → metade · sucesso → igual · sucesso crítico → dobro.
 Mostrar o Poder Final em destaque no cartão do chat (`chat-panel`).
 *Feita (#32), com as decisões do dono do projeto:* falha crítica = `−|mod|`, nunca abaixo de −2; a metade arredonda
-para cima; só 2d12. Os itens somam sempre ao Poder Final, mesmo fora do total da rolagem (corrigido em #78; antes só
-entravam com "Somar itens ao total"). Calculado na exibição (`finalPower`), sem mudar o servidor. Regra completa em
+para cima; só 2d12. Os itens somam sempre ao modificador do personagem **antes** do ajuste pelo resultado, mesmo fora
+do total da rolagem (corrigido em #78; antes só entravam com "Somar itens ao total", depois do ajuste). Calculado na exibição (`finalPower`), sem mudar o servidor. Regra completa em
 `docs/regras/fichas.md` ("Poder Final").
 
 **2. Avançar e voltar músicas e sons.** Barra de posição (e tempo) em cada faixa do mixer (`sound-list`) para pular

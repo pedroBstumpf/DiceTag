@@ -235,13 +235,12 @@ describe('Poder Final', () => {
     expect(powerModifier(0, 'critical-success')).toBe(4);
   });
 
-  it('modificador 0 com itens somados: a tabela vale e os itens somam por cima', () => {
-    // Personagem 0 + item 2 no total: modifier guarda 2, itemModifier 2
-    const roll = { dice: '2d12', modifier: 2, itemModifier: 2, itemsAdded: true } as const;
-    expect(finalPower({ ...roll, outcome: 'success' })).toBe(2 + 2);
-    expect(finalPower({ ...roll, outcome: 'failure' })).toBe(0 + 2);
-    // Fora do total: modifier guarda só o personagem (0), e os itens somam ao Poder Final do mesmo jeito
-    expect(finalPower({ ...roll, outcome: 'critical-success', itemsAdded: false, modifier: 0 })).toBe(4 + 2);
+  it('personagem + itens = 0: vale a tabela fixa', () => {
+    // Personagem +2 e item −2 fora do total: modifier guarda só o personagem (2)
+    const roll = { dice: '2d12', modifier: 2, itemModifier: -2, itemsAdded: false } as const;
+    expect(finalPower({ ...roll, outcome: 'success' })).toBe(2);
+    expect(finalPower({ ...roll, outcome: 'critical-success' })).toBe(4);
+    expect(finalPower({ ...roll, outcome: 'failure' })).toBe(0);
   });
 
   it('modificador negativo no sucesso parcial também arredonda para cima, sem −0', () => {
@@ -249,16 +248,22 @@ describe('Poder Final', () => {
     expect(Object.is(powerModifier(-1, 'partial'), 0)).toBe(true);
   });
 
-  it('soma sempre os itens, tenham ou não entrado no total', () => {
-    const roll = { dice: '2d12', outcome: 'success', modifier: 4, itemModifier: 2 } as const;
-    // Fora do total: o personagem (4) não é ajustado pelos itens, mas eles somam ao Poder Final
-    expect(finalPower({ ...roll, itemsAdded: false })).toBe(4 + 2);
-    expect(finalPower({ ...roll, outcome: 'partial', itemsAdded: false })).toBe(2 + 2);
-    expect(finalPower({ ...roll, outcome: 'success', modifier: 0, itemModifier: -1, itemsAdded: false })).toBe(2 - 1);
-    expect(finalPower({ ...roll, modifier: 6, itemsAdded: true })).toBe(6); // 4 do personagem + 2 dos itens
-    expect(finalPower({ ...roll, modifier: 6, outcome: 'partial', itemsAdded: true })).toBe(2 + 2);
-    // Rolagens antigas (sem itemsAdded) somavam os itens
-    expect(finalPower({ ...roll, modifier: 6 })).toBe(6);
+  it('os itens somam ao modificador ANTES do ajuste pelo resultado, tenham ou não entrado no total', () => {
+    // Personagem 4 + item 2 = 6, ajustado pelo resultado
+    const out = { dice: '2d12', modifier: 4, itemModifier: 2, itemsAdded: false } as const;
+    expect(finalPower({ ...out, outcome: 'success' })).toBe(6);
+    expect(finalPower({ ...out, outcome: 'critical-success' })).toBe(12); // (4 + 2) × 2
+    expect(finalPower({ ...out, outcome: 'partial' })).toBe(3); // metade de 6
+    expect(finalPower({ ...out, outcome: 'failure' })).toBe(1); // falha: 1, mesmo com itens
+    expect(finalPower({ ...out, outcome: 'critical-failure' })).toBe(-2);
+    // No total: modifier já guarda personagem + itens (6); o resultado é o mesmo
+    const added = { ...out, modifier: 6, itemsAdded: true } as const;
+    expect(finalPower({ ...added, outcome: 'critical-success' })).toBe(12);
+    expect(finalPower({ ...added, outcome: 'failure' })).toBe(1);
+    // Rolagens antigas (sem itemsAdded) somavam os itens em modifier
+    expect(finalPower({ dice: '2d12', outcome: 'critical-success', modifier: 6, itemModifier: 2 })).toBe(12);
+    // Personagem 0 + item 3: o modificador é 3, não vale a tabela do 0
+    expect(finalPower({ dice: '2d12', outcome: 'critical-success', modifier: 0, itemModifier: 3, itemsAdded: false })).toBe(6);
   });
 
   it('só existe no 2d12', () => {

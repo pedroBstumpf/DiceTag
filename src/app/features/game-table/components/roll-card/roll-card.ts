@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ChatMessage, ROLL_OUTCOMES, RollOutcome, RollResult } from '../../../../core/models/table-session.model';
-import { characterModifier, finalPower, formatModifier, powerModifier } from '../../utils/dice';
+import { characterModifier, finalPower, formatModifier, powerBase, powerModifier } from '../../utils/dice';
 
 /** Como cada resultado do 2d12 muda o modificador no Poder Final (dica do cartão). */
 const POWER_RULES: Partial<Record<RollOutcome, string>> = {
@@ -68,7 +68,7 @@ const POWER_RULES: Partial<Record<RollOutcome, string>> = {
           }
         </div>
 
-        <!-- Poder Final (só 2d12): modificador ajustado pelo resultado + itens (sempre) -->
+        <!-- Poder Final (só 2d12): personagem + itens (sempre), ajustado pelo resultado -->
         @if (power(); as p) {
           <div class="flex items-center gap-2 rounded-lg bg-astral-400/10 px-3 py-1 ring-1 ring-astral-400/50" [matTooltip]="powerHint()">
             <span class="inscription text-astral-300" [class]="big ? 'text-xs' : 'text-[10px]'">Poder Final</span>
@@ -116,14 +116,17 @@ export class RollCard {
     return power < 0 ? `−${Math.abs(power)}` : `${power}`;
   });
 
-  /** Dica do Poder Final: a regra do resultado, a conta do modificador e os itens (sempre somados). */
+  /**
+   * Dica do Poder Final: a regra do resultado e a conta, com os itens somados ao personagem
+   * antes do ajuste ("personagem +4 + itens +2 = +6 → +12").
+   */
   readonly powerHint = computed(() => {
     const roll = this.roll();
     if (!roll) return '';
-    const modifier = characterModifier(roll);
+    const modifier = powerBase(roll);
     const sign = (n: number) => formatModifier(n) || '±0';
-    const items = roll.itemModifier ? ` + itens (${sign(roll.itemModifier)})` : '';
+    const sum = roll.itemModifier ? `personagem ${sign(characterModifier(roll))} + itens ${sign(roll.itemModifier)} = ` : '';
     const rule = modifier === 0 ? 'Modificador 0: valor fixo pelo resultado' : (POWER_RULES[roll.outcome] ?? '');
-    return `${rule} (${sign(modifier)} → ${sign(powerModifier(modifier, roll.outcome))})${items}`;
+    return `${rule} (${sum}${sign(modifier)} → ${sign(powerModifier(modifier, roll.outcome))})`;
   });
 }
