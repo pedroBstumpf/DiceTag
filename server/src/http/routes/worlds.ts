@@ -5,6 +5,7 @@ import { MAX_WORLDS, type WorldItem } from '../../domain';
 import { HttpError, badRequest, conflict, notFound, parse } from '../../lib/errors';
 import { idSchema, newId } from '../../lib/ids';
 import { unsafeJsonReason } from '../../lib/safe-json';
+import { cleanRichTextFields } from '../../security/rich-text';
 import { text } from '../../lib/schemas';
 import { MAX_WORLD_ITEMS, type WorldRecord } from '../../repositories/worlds';
 import type { RealtimeHub } from '../../realtime/hub';
@@ -24,8 +25,8 @@ const itemQuery = z.strictObject({ version: z.coerce.number().int().min(0).max(N
 /**
  * Campos comuns de todo item do Worldbuild (`WorldItem` do front-end). Os demais campos variam
  * por tipo (conteúdo do documento, eventos da linha do tempo, ficha do NPC…) e passam pelos
- * limites de `safe-json`. Texto rico (HTML do Tiptap) é guardado como veio: quem exibe é o
- * editor Tiptap, que só monta os elementos do esquema dele (scripts e atributos de evento somem).
+ * limites de `safe-json`. Texto rico (HTML do Tiptap: documentos, anotações da ficha do NPC) é
+ * limpo antes de gravar (`cleanRichTextFields`): só as tags e os atributos que o editor gera.
  */
 const itemBody = z.looseObject({
   id: idSchema,
@@ -107,12 +108,13 @@ export async function worldRoutes(app: FastifyInstance, ctx: AppContext, hub: Re
     const world = ownWorld(req);
     const { itemId } = parse(itemParams, req.params);
     const { version: expected } = parse(itemQuery, req.query);
-    const item = parse(itemBody, req.body);
-    if (item.id !== itemId) throw badRequest('O id do item não confere.');
-    const unsafe = unsafeJsonReason(item);
+    const parsed = parse(itemBody, req.body);
+    if (parsed.id !== itemId) throw badRequest('O id do item não confere.');
+    const unsafe = unsafeJsonReason(parsed);
     if (unsafe) throw badRequest(`Item recusado: ${unsafe}.`);
+    const item = cleanRichTextFields(parsed);
     const json = JSON.stringify(item);
-    if (json.length > MAX_ITEM_BYTES) throw new HttpError(413, 'Item grande demais.');
+    if (Buffer.byteLength(json) > MAX_ITEM_BYTES) throw new HttpError(413, 'Item grande demais.');
     if (!ctx.worlds.hasItem(world.id, itemId) && ctx.worlds.countItems(world.id) >= MAX_WORLD_ITEMS) {
       throw conflict(`Limite de ${MAX_WORLD_ITEMS} itens por mundo atingido.`);
     }

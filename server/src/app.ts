@@ -88,7 +88,7 @@ export async function buildApp(ctx: AppContext, options: BuildOptions = {}): Pro
   });
   http.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'Não encontrado.' }));
 
-  await registerSecurity(http, config);
+  await registerSecurity(http, config, ctx.throttle);
   await registerAuth(http, ctx);
   await http.register(multipart, {
     limits: { fileSize: config.MAX_UPLOAD_MB * 1024 * 1024, files: 1, fields: 0, parts: 1, headerPairs: 50 },

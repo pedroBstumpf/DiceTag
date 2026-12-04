@@ -35,6 +35,11 @@ const ONLINE_SAVE_MS = 1000;
 const ONLINE_RETRY_MS = 5000;
 /** Acima disto, o navegador recusa gravações com `keepalive` (página fechando). */
 const KEEPALIVE_MAX_BYTES = 60_000;
+
+/** O corpo cabe numa gravação com `keepalive`? Conta bytes (UTF-8), não caracteres: acento e emoji ocupam mais. */
+function fitsKeepalive(body: unknown): boolean {
+  return new TextEncoder().encode(JSON.stringify(body)).length < KEEPALIVE_MAX_BYTES;
+}
 /** Conflitos seguidos do mesmo item antes de desistir (alguém gravando sem parar ao mesmo tempo). */
 const MAX_CONFLICTS = 3;
 
@@ -355,14 +360,14 @@ export class WorldbuildService {
   /** Dono: o item inteiro. Quem controla o NPC: só o que o servidor aceita dele (ficha, barras, ações). */
   private saveOnline(world: OnlineWorld, item: WorldItem, closing = false): Promise<unknown> {
     if (world.canEdit) {
-      const keepalive = closing && JSON.stringify(item).length < KEEPALIVE_MAX_BYTES;
+      const keepalive = closing && fitsKeepalive(item);
       // A versão lida (0 = item novo): o servidor recusa se o item mudou desde então
       const version = this.serverVersions ? `?version=${this.versions.get(item.id) ?? 0}` : '';
       return this.api.put(`/worlds/${encodeURIComponent(world.worldId)}/items/${encodeURIComponent(item.id)}${version}`, item, keepalive);
     }
     if (item.type !== 'npc' || !world.tableId) return Promise.resolve();
     const body = { sheet: item.sheet, bars: item.token?.bars, tags: item.token?.tags, abilities: item.abilities };
-    const keepalive = closing && JSON.stringify(body).length < KEEPALIVE_MAX_BYTES;
+    const keepalive = closing && fitsKeepalive(body);
     return this.api.patch(`/tables/${encodeURIComponent(world.tableId)}/npcs/${encodeURIComponent(item.id)}`, body, keepalive);
   }
 

@@ -61,8 +61,14 @@ const schema = z.object({
 
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(24 * 7),
   SESSION_IDLE_HOURS: z.coerce.number().int().min(1).max(24 * 7).default(24),
-  /** Sessão de convidado: ele não tem senha, então vale até este prazo (ou até o dono tirá-lo da mesa). */
+  /** Prazo total da sessão de convidado (ou até o dono tirá-lo da mesa). */
   GUEST_SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(180),
+  /**
+   * Inatividade do convidado: sem usar o app por este prazo, a sessão cai e ele entra de novo pelo
+   * nome e pela senha (o antigo, sem senha, por um link de retorno do mestre). Maior que o do dono
+   * porque o jogador costuma abrir o app uma vez por semana, no dia do jogo.
+   */
+  GUEST_SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(100).default(10),
   /** Espaço total de arquivos por conta. */

@@ -42,7 +42,8 @@ export async function createTestServer(overrides: Record<string, string> = {}, o
   const db = openDatabase(config.DATABASE_PATH);
   // Em produção o banco só admite um dono. Aqui, os testes de isolamento precisam de vários com mesas
   // próprias (um tentando acessar o do outro); o índice tem teste próprio em database.test.ts
-  db.exec('DROP INDEX users_one_owner');
+  // (IF EXISTS: um teste de reinício abre o mesmo banco em disco duas vezes)
+  db.exec('DROP INDEX IF EXISTS users_one_owner');
   const ctx = createContext(config, db);
   const app = await buildApp(ctx, options);
   return {

@@ -34,6 +34,10 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
 - **Terminar de ligar o front ao servidor:** a mesa online e o mundo dela já usam o servidor; contas e mesas locais
   continuam em paralelo. **Decidido: o modo local sai** (SPEC §6).
 - Mundos: limite fixo de 2 por usuário — **vai passar a mais de 2** (decidido).
+- **B11 — TOTP obrigatório para o dono (pré-requisito da VPS, `PUBLISH.md`):** o dono (mestre e administrador) entra
+  só com a senha. Com o servidor ligado 24 horas e a página de entrada aberta a qualquer um, a conta dele precisa de um
+  segundo fator (código de app autenticador, com códigos de recuperação) antes de publicar. Auditoria de 2026-11-27
+  (B11) e ADR-0004.
 - Mural de notícias alimentado por API/CMS (`NewsService.posts`).
 - Testes de componentes (hoje têm testes as funções puras de `utils/` e `state/`, as regras da ficha no modelo, a
   `FxLayer` e a fachada `TableSessionService`, num teste de integração). Com o OnPush, um teste de tela pegaria o

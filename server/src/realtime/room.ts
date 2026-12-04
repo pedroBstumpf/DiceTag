@@ -82,7 +82,10 @@ export interface ClientView {
   vision: ReturnType<typeof playerVision>;
 }
 
-/** Estado serializado acima disto: a mesa para de aceitar comandos que acrescentam dados. */
+/**
+ * Estado serializado acima disto (bytes em UTF-8, não caracteres: acento e emoji ocupam mais de um
+ * byte): a mesa para de aceitar comandos que acrescentam dados.
+ */
 export const MAX_STATE_BYTES = 20 * 1024 * 1024;
 /** Mensagens na fila de envio acima disto: cliente lento demais, conexão derrubada. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
@@ -166,7 +169,7 @@ export class Room {
     const saved = this.store.load(tableId);
     this.state = normalizeState(saved?.state as TableState | undefined);
     this.version = saved?.version ?? 0;
-    this.full = JSON.stringify(this.state).length > MAX_STATE_BYTES;
+    this.full = Buffer.byteLength(JSON.stringify(this.state)) > MAX_STATE_BYTES;
   }
 
   get snapshot(): { state: TableState; version: number } {
@@ -571,7 +574,7 @@ export class Room {
     if (this.closed) return;
     try {
       const json = JSON.stringify(this.state);
-      this.full = json.length > MAX_STATE_BYTES;
+      this.full = Buffer.byteLength(json) > MAX_STATE_BYTES;
       this.store.save(this.tableId, json, this.version);
     } catch (err) {
       this.onError(err);

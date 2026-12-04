@@ -123,7 +123,10 @@ function safeEqual(a: Buffer, b: Buffer): boolean {
 
   Em desenvolvimento local (HTTP) use o nome sem o prefixo `__Host-` e `secure` condicionado a
   `NODE_ENV === 'production'`; nunca desative essas opções em produção.
-- **Expiração dupla:** absoluta (ex.: 7–30 dias) e por inatividade (ex.: 24 h sem uso).
+- **Expiração dupla:** absoluta (ex.: 7–30 dias) e por inatividade (ex.: 24 h sem uso). Toda conta
+  tem as duas. No app: dono com `SESSION_TTL_HOURS` (7 dias) e `SESSION_IDLE_HOURS` (24 h); convidado
+  com `GUEST_SESSION_DAYS` (180) e `GUEST_SESSION_IDLE_DAYS` (30: joga de semana em semana e entra de
+  novo pelo nome e pela senha).
 - **Gere um novo id de sessão** no login e em qualquer mudança de privilégio (evita fixação de sessão).
 - **Logout apaga a sessão no banco**, não só o cookie. Ofereça "sair de todos os dispositivos".
 - Ao apagar ou expirar uma sessão, **feche os WebSockets** abertos com ela.
@@ -230,6 +233,15 @@ O WebSocket é a superfície de ataque mais sensível de um VTT. Regras:
 - Use **objetos estritos** (`z.strictObject`) para rejeitar campos desconhecidos.
 - **Toda string tem tamanho máximo**, todo array tem quantidade máxima, todo número é finito e tem
   faixa (coordenadas, níveis, quantidades). Valores sem limite viram negação de serviço.
+- **Tamanhos totais contam bytes (UTF-8), não caracteres:** mensagem do WebSocket, estado da mesa,
+  item do mundo e NPC são conferidos com `Buffer.byteLength` (acento ocupa 2 bytes; emoji, 4). Os
+  campos de texto continuam com limite em caracteres (é o que a pessoa vê ao digitar); o pior caso
+  deles em bytes já cabe nos totais.
+- **Texto rico (HTML) é limpo no servidor** (`security/rich-text.ts`), não só no navegador: o
+  conteúdo dos documentos e das anotações das fichas é remontado só com as tags e os atributos que
+  o editor gera (links só `http`, `https` e `mailto`). Nos comandos, pelo esquema (`richText`); nas
+  rotas com JSON livre (item do mundo, mesa importada), por `cleanRichTextFields`. Sem DOM nem
+  biblioteca: varredura linear, com testes de ataques conhecidos.
 - Configure o **`bodyLimit`** do Fastify (padrão 1 MB; reduza onde puder).
 - **Respostas também são filtradas:** monte o objeto de saída com os campos permitidos; nunca devolva
   a linha do banco inteira nem use `...spread` de dados do usuário.
@@ -356,6 +368,10 @@ malicioso.
 - **Limite global moderado** por IP com `@fastify/rate-limit`.
 - **Limites rígidos** em login, convites e redefinição de senha: por IP **e** por conta
   (ex.: 5 tentativas por minuto), com atraso crescente em vez de bloqueio permanente da conta.
+- **Esses limites sobrevivem a um reinício:** as falhas de login (`LoginThrottle`) e as contagens das
+  rotas de autenticação (`AUTH_RATE_LIMIT`, `persist: true`) ficam no banco (`throttle_counters`,
+  migração 7), só com o HMAC da chave (sem e-mail nem IP), e os vencidos saem na limpeza periódica.
+  O limite geral fica em memória (uma escrita no banco por requisição não compensa).
 - Limites próprios para uploads e criação de mesas.
 - WebSocket: `maxPayload`, rate limit por conexão e máximo de conexões por usuário (seção 4).
 - Defina `connectionTimeout` e `requestTimeout` no Fastify.

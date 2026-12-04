@@ -11,6 +11,7 @@ import { parseJsonSafely, unsafeJsonReason } from '../src/lib/safe-json';
 import { newPassword, withPasswordPolicy } from '../src/lib/schemas';
 import { declaredTypeMatches, detectFileType } from '../src/security/file-type';
 import { isAllowedOrigin } from '../src/security/origin';
+import { MemoryCounters } from '../src/security/counters';
 import { LoginThrottle } from '../src/security/login-throttle';
 import { PasswordHasher, passwordProblem } from '../src/security/password';
 import { TokenService } from '../src/security/tokens';
@@ -179,7 +180,7 @@ describe('origem (CSRF/CSWSH)', () => {
 describe('atraso crescente no login', () => {
   it('5 falhas livres por e-mail + IP; depois a espera dobra a cada falha, até 15 min', () => {
     let now = 0;
-    const throttle = new LoginThrottle(() => now);
+    const throttle = new LoginThrottle(new MemoryCounters(), () => now);
     for (let i = 0; i < 5; i++) {
       expect(throttle.waitMs('a@b.co', 'ip1')).toBe(0);
       throttle.fail('a@b.co', 'ip1');
@@ -195,14 +196,14 @@ describe('atraso crescente no login', () => {
   });
 
   it('ataque distribuído: a conta inteira espera depois de 20 falhas de vários IPs', () => {
-    const throttle = new LoginThrottle(() => 0);
+    const throttle = new LoginThrottle(new MemoryCounters(), () => 0);
     for (let i = 0; i < 20; i++) throttle.fail('a@b.co', `ip${i}`);
     expect(throttle.waitMs('a@b.co', 'ip-novo')).toBe(30_000);
   });
 
   it('acerto zera o par; falhas são esquecidas uma hora depois da última', () => {
     let now = 0;
-    const throttle = new LoginThrottle(() => now);
+    const throttle = new LoginThrottle(new MemoryCounters(), () => now);
     for (let i = 0; i < 5; i++) throttle.fail('a@b.co', 'ip1');
     throttle.succeed('a@b.co', 'ip1');
     expect(throttle.waitMs('a@b.co', 'ip1')).toBe(0);
