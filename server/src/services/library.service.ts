@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, mkdirSync, rmSync } from 'node:fs';
+import { constants, mkdirSync, rmSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
@@ -126,23 +126,31 @@ export class LibraryService {
     }
   }
 
-  /** Abre um arquivo para enviar ao navegador, com o tipo REAL, lido dos bytes dele. */
+  /**
+   * Abre um arquivo para enviar ao navegador, com o tipo REAL, lido dos bytes dele. Abre uma vez só
+   * e confere tudo pelo arquivo aberto (é arquivo comum, o tamanho, os primeiros bytes), entregando
+   * esse mesmo arquivo: trocá-lo no caminho entre a conferência e a entrega não muda o que sai.
+   * `O_NOFOLLOW` (onde o sistema tem) recusa um atalho posto no lugar no último instante.
+   */
   async read(input: unknown): Promise<{ stream: Readable; mime: AllowedMime; size: number }> {
     const target = await this.resolve(input);
-    const info = await lstat(target.absolute).catch(() => null);
-    if (!info?.isFile() || !extensionAllowed(target.section, target.absolute)) throw notFound('Arquivo não encontrado.');
-    const handle = await open(target.absolute, 'r');
-    let mime: AllowedMime | null;
+    if (!extensionAllowed(target.section, target.absolute)) throw notFound('Arquivo não encontrado.');
+    const handle = await open(target.absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null);
+    if (!handle) throw notFound('Arquivo não encontrado.');
     try {
+      const info = await handle.stat();
+      if (!info.isFile()) throw notFound('Arquivo não encontrado.');
       const head = Buffer.alloc(FILE_HEAD_BYTES);
       const { bytesRead } = await handle.read(head, 0, FILE_HEAD_BYTES, 0);
-      mime = detectFileType(head.subarray(0, bytesRead));
-    } finally {
+      const mime = detectFileType(head.subarray(0, bytesRead));
+      // Colocado à mão com a extensão errada (ex.: uma página renomeada para .png): não é entregue
+      if (!mime || !mimeMatchesSection(target.section, mime)) throw new HttpError(415, 'O conteúdo do arquivo não corresponde à extensão.');
+      // O fluxo fecha o arquivo ao terminar (ou se o navegador desistir)
+      return { stream: handle.createReadStream({ start: 0 }), mime, size: info.size };
+    } catch (err) {
       await handle.close();
+      throw err;
     }
-    // Colocado à mão com a extensão errada (ex.: uma página renomeada para .png): não é entregue
-    if (!mime || !mimeMatchesSection(target.section, mime)) throw new HttpError(415, 'O conteúdo do arquivo não corresponde à extensão.');
-    return { stream: createReadStream(target.absolute), mime, size: info.size };
   }
 
   /** Renomeia ou move, dentro da mesma seção, sem sobrescrever nada. */
