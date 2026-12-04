@@ -28,6 +28,7 @@ export class WorldNpcStore extends SheetStore {
   }
 
   renameSheet(id: string, name: string): void {
+    this.recordSheetChange(id, 'name', { name });
     this.service.rename(id, name);
   }
 
@@ -44,12 +45,15 @@ export class WorldNpcStore extends SheetStore {
 
   updateSheet(id: string, patch: Partial<CharacterSheet>): void {
     const item = this.npc(id);
-    if (item) this.service.update(id, { sheet: { ...npcSheetOf(item), ...patch } });
+    if (!item) return;
+    this.recordSheetChange(id, 'sheet', patch);
+    this.service.update(id, { sheet: { ...npcSheetOf(item), ...patch } });
   }
 
   updateStatus(id: string, patch: { bars?: TokenBar[]; tags?: Tag[] }): void {
     const item = this.npc(id);
     if (!item) return;
+    this.recordSheetChange(id, 'status', patch);
     const token = { ...npcTokenOf(item), ...patch };
     this.service.update(id, { token: { ...token, bars: withStatusBars(token.bars) } });
   }

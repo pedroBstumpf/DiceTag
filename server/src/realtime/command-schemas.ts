@@ -209,7 +209,7 @@ export const guildPatchSchema = z.strictObject({ ...guildFields, blobId: id.null
 /** Só compila se o esquema tiver exatamente os campos de `GuildSheet`. */
 export const GUILD_SCHEMA_IS_COMPLETE: SameKeys<z.infer<typeof guildSchema>, GuildSheet> = true;
 
-// --- Listas da ficha por item (`state/sheet-lists.ts`) -------------------------
+// --- Listas da ficha por item (`core/utils/sheet-lists.ts`) -------------------------
 
 /** Itens por operação numa diferença (o maior campo, o inventário, tem até 500). */
 const MAX_LIST_OPS = 500;

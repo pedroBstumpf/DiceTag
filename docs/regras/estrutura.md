@@ -49,11 +49,14 @@ src/
     │       utils/image-metadata.ts     # tira EXIF/XMP/IPTC de JPEG, PNG e WebP antes do envio + spec
     │       utils/image-compression.ts  # PNG/JPEG grandes viram WebP antes do envio (canvas, sem biblioteca) + spec
     │       utils/blob-refs.ts          # ids de arquivo citados (campos *blobId), usado também no servidor + spec
+    │       utils/sheet-lists.ts        # listas da ficha/guilda por item (lists: diferença, aplicação, rajadas), também no servidor + spec
+    │       utils/sheet-history.ts      # desfazer/refazer da ficha: passos, gestos, valores por item, pilhas + spec
     ├── shared/                 # reutilizável entre features
     │   ├── components/floating-window/ # JANELA FLUTUANTE (peça central da UX)
     │   ├── components/empty-state/
     │   ├── components/color-picker/    # bolinha de cor + paleta (mat-menu) + cor livre
     │   ├── utils/color.ts              # readableTextOn: texto claro/escuro sobre uma cor (etiquetas pretas) + spec
+    │   ├── utils/undo-keys.ts          # Ctrl+Z / Ctrl+Y de painel com histórico próprio (a ficha) + spec
     │   ├── components/tag-editor/      # lista editável de etiquetas (cor, texto, nível): token, ficha, item
     │   ├── components/library-picker/  # escolher arquivos da biblioteca sem sair da mesa
     │   ├── components/rich-text-editor/ # Tiptap + barra de formatação (documentos e anotações da ficha)
@@ -102,7 +105,6 @@ src/
             │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
-            │   ├── sheet-lists.ts      # listas da ficha/guilda por item (lists: diferença, aplicação, rajadas) + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
             │   ├── permissions.ts      # canEdit, sheetAccess, canSeeLoreItem… com Viewer { role, userId }
             │   ├── player-view.ts      # o que o jogador vê sob a névoa (tokens, anotações, portas)

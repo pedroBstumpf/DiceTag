@@ -1,6 +1,16 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, untracked } from '@angular/core';
 import { Tag } from '../models/tag.model';
 import { CharacterSheet, InventoryEntry, TableEntry, TokenBar } from '../models/table-session.model';
+import {
+  EMPTY_SHEET_STACKS,
+  SheetStacks,
+  SheetTarget,
+  moveSheetStep,
+  pushSheetStep,
+  redoValues,
+  sheetStep,
+  undoValues,
+} from '../utils/sheet-history';
 import { FileStore, LocalFileStore } from './file-store';
 
 /**
@@ -63,6 +73,115 @@ export abstract class SheetStore {
     return [];
   }
 
+  // --- Desfazer e refazer (Ctrl+Z / Ctrl+Y na ficha) ----------------------
+  // Cada pessoa tem as próprias pilhas por ficha, só nesta sessão (`sheet-history.ts`). Quem grava
+  // chama `recordSheetChange` ANTES de aplicar a alteração (o "antes" é a ficha atual). Desfazer
+  // grava pelos mesmos métodos, sem guardar passo, e por item: o que outra pessoa mudou fica.
+
+  private readonly sheetHistory = new Map<string, SheetStacks>();
+  /** > 0: as alterações não viram passo (desfazendo, rolagens, compras, imagens). */
+  private historyPaused = 0;
+  /** Gesto em andamento (`sheetGesture`): os passos dele voltam juntos. */
+  private gesture: number | null = null;
+  private gestureCount = 0;
+
+  /** Desfaz a última alteração desta pessoa na ficha `id` (false = nada a desfazer). */
+  undoSheet(id: string): boolean {
+    return this.replaySheet(id, 'done');
+  }
+
+  /** Refaz a última alteração desfeita na ficha `id` (false = nada a refazer). */
+  redoSheet(id: string): boolean {
+    return this.replaySheet(id, 'undone');
+  }
+
+  /**
+   * Roda `fn` sem guardar passos: o que o Ctrl+Z da ficha não volta (rolagens, gasto de Espírito,
+   * compras, trocas e remoções que apagam imagens, e o próprio desfazer).
+   */
+  withoutSheetHistory<T>(fn: () => T): T {
+    this.historyPaused++;
+    try {
+      return fn();
+    } finally {
+      this.historyPaused--;
+    }
+  }
+
+  /** As alterações feitas em `fn` voltam num Ctrl+Z só (ex.: escolher a raça muda a ficha e as barras). */
+  sheetGesture(fn: () => void): void {
+    if (this.gesture !== null) {
+      fn();
+      return;
+    }
+    this.gesture = ++this.gestureCount;
+    try {
+      fn();
+    } finally {
+      this.gesture = null;
+    }
+  }
+
+  /** Guarda o passo de uma alteração da parte `target` da ficha `id` (chamar antes de aplicá-la). */
+  protected recordSheetChange(id: string, target: SheetTarget, patch: object): void {
+    if (this.historyPaused) return;
+    const current = this.sheetValuesOf(id, target);
+    const step = current && sheetStep(target, current, patch, Date.now());
+    if (!step) return;
+    const grouped = this.gesture === null ? step : { ...step, key: null, group: this.gesture };
+    this.sheetHistory.set(id, pushSheetStep(this.sheetHistory.get(id) ?? EMPTY_SHEET_STACKS, grouped));
+  }
+
+  /** Valores atuais da parte `target` da ficha (null = a ficha não existe mais). */
+  protected sheetValuesOf(id: string, target: SheetTarget): object | null {
+    const data = untracked(() => this.sheetData(id));
+    if (!data) return null;
+    switch (target) {
+      case 'sheet':
+        return data.sheet;
+      case 'status':
+        return { bars: data.bars, tags: data.tags };
+      case 'name':
+        return { name: data.name };
+      default:
+        return null;
+    }
+  }
+
+  /** Grava valores da parte `target` da ficha pelo caminho de sempre (já sem guardar passo). */
+  protected writeSheetValues(id: string, target: SheetTarget, values: Record<string, unknown>): void {
+    switch (target) {
+      case 'sheet':
+        this.updateSheet(id, values);
+        break;
+      case 'status':
+        this.updateStatus(id, values);
+        break;
+      case 'name':
+        if (typeof values['name'] === 'string') this.renameSheet(id, values['name']);
+        break;
+    }
+  }
+
+  /** Desfaz (`from` = done) ou refaz (`from` = undone) o passo do topo, e os do mesmo gesto. */
+  private replaySheet(id: string, from: keyof SheetStacks): boolean {
+    let stacks = this.sheetHistory.get(id) ?? EMPTY_SHEET_STACKS;
+    let step = stacks[from].at(-1);
+    if (!step) return false;
+    const group = step.group;
+    while (step) {
+      const current = this.sheetValuesOf(id, step.target);
+      const values = current && (from === 'done' ? undoValues(current, step) : redoValues(current, step));
+      const target = step.target;
+      if (values) this.withoutSheetHistory(() => this.writeSheetValues(id, target, values));
+      stacks = moveSheetStep(stacks, from);
+      const next = stacks[from].at(-1);
+      step = group !== undefined && next?.group === group ? next : undefined;
+    }
+    this.sheetHistory.set(id, stacks);
+    return true;
+  }
+
   // --- Inventário (cópias dos itens por ficha) -----------------------------
 
   /** Itens do inventário da ficha. */
@@ -84,7 +203,10 @@ export abstract class SheetStore {
     const old = this.inventoryOf(id).find((i) => i.id === inventoryId)?.blobId;
     const blobId = await this.uploadFile(file);
     if (!blobId) return;
-    this.updateSheet(id, { inventory: this.inventoryOf(id).map((i) => (i.id === inventoryId ? { ...i, blobId } : i)) });
+    // Imagem nova (a antiga é apagada): o Ctrl+Z da ficha não a volta
+    this.withoutSheetHistory(() =>
+      this.updateSheet(id, { inventory: this.inventoryOf(id).map((i) => (i.id === inventoryId ? { ...i, blobId } : i)) }),
+    );
     if (old) void this.files.remove(old);
   }
 
@@ -93,14 +215,20 @@ export abstract class SheetStore {
     const item = this.inventoryOf(id).find((i) => i.id === inventoryId);
     if (!item) return;
     const { name: _name, tags: _tags, blobId: _blobId, description: _description, ...kept } = item;
-    this.updateSheet(id, { inventory: this.inventoryOf(id).map((i) => (i.id === inventoryId ? kept : i)) });
+    const write = () => this.updateSheet(id, { inventory: this.inventoryOf(id).map((i) => (i.id === inventoryId ? kept : i)) });
+    // Com imagem personalizada, ela é apagada: não dá para desfazer
+    if (item.blobId) this.withoutSheetHistory(write);
+    else write();
     if (item.blobId) void this.files.remove(item.blobId);
   }
 
   /** Tira o item do inventário (e apaga a imagem personalizada, se houver). */
   removeInventoryItem(id: string, inventoryId: string): void {
     const item = this.inventoryOf(id).find((i) => i.id === inventoryId);
-    this.updateSheet(id, { inventory: this.inventoryOf(id).filter((i) => i.id !== inventoryId) });
+    const write = () => this.updateSheet(id, { inventory: this.inventoryOf(id).filter((i) => i.id !== inventoryId) });
+    // Com imagem personalizada, ela é apagada: não dá para desfazer
+    if (item?.blobId) this.withoutSheetHistory(write);
+    else write();
     if (item?.blobId) void this.files.remove(item.blobId);
   }
 

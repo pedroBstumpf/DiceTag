@@ -26,9 +26,9 @@ exportar a mesa do servidor, a ficha fora de `game-table`…).
 - **Estudos ligados:** ajustes pequenos adiados da revisão: o aviso de tema cheio se repete a cada rolagem; desligar um
   estudo que nasceu livre mantém o SN do mestre e pode recriar o Aspecto; faltam testes de `flaw-gone` no servidor e do
   ligar/desligar na ficha. (A rolagem que desfazia a edição do mestre foi resolvida com as listas por item, #77.)
-- Ctrl+Z não cobre fichas, cenas, camadas nem remoções que apagam imagens; desfazer o "colar" de um token de NPC com
-  imagens próprias deixa as cópias das imagens sem uso. **Ctrl+Z da ficha é prioridade** (o dono do projeto esperava
-  que já existisse).
+- Ctrl+Z não cobre cenas, camadas nem remoções que apagam imagens; desfazer o "colar" de um token de NPC com
+  imagens próprias deixa as cópias das imagens sem uso. (Ctrl+Z da ficha: feito, #93.) Na ficha, desfazer a criação
+  de um card de imagem da hierarquia deixa a imagem sem uso (a varredura de arquivos sem referência a recolhe).
 - **Terminar de ligar o front ao servidor:** a mesa online e o mundo dela já usam o servidor; contas e mesas locais
   continuam em paralelo. **Decidido: o modo local sai** (SPEC §6).
 - Mundos: limite fixo de 2 por usuário — **vai passar a mais de 2** (decidido).

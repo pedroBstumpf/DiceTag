@@ -120,6 +120,46 @@ describe('TableSessionService (fachada)', () => {
     expect(session.manaOf(pc.id)).toBe(2);
   });
 
+  it('Ctrl+Z na ficha: a digitação volta inteira, por item; o que não é desta pessoa fica', () => {
+    const pc = session.addEntry('character');
+    const notes = () => session.sheetData(pc.id)!.sheet.notes;
+    const page = notes()[0];
+    const typed = (content: string) => notes().map((n) => (n.id === page.id ? { ...n, content } : n));
+    session.updateSheet(pc.id, { notes: typed('a') });
+    session.updateSheet(pc.id, { notes: typed('ab') });
+    // Alteração que não entra no histórico desta pessoa (como a de outro jogador)
+    session.withoutSheetHistory(() => session.updateSheet(pc.id, { eiros: 9, notes: [...notes(), { id: 'outra', title: 'Outra', content: 'x' }] }));
+    expect(notes().map((n) => n.id)).toContain('outra');
+
+    expect(session.undoSheet(pc.id)).toBe(true);
+    expect(notes().find((n) => n.id === page.id)?.content).toBe(page.content);
+    expect(notes().some((n) => n.id === 'outra')).toBe(true);
+    expect(session.sheetData(pc.id)!.sheet.eiros).toBe(9);
+    expect(session.undoSheet(pc.id)).toBe(false);
+
+    expect(session.redoSheet(pc.id)).toBe(true);
+    expect(notes().find((n) => n.id === page.id)?.content).toBe('ab');
+  });
+
+  it('Ctrl+Z na ficha: nome e barras voltam; o Espírito gasto numa rolagem não', () => {
+    const pc = session.addEntry('character');
+    const [theme, ...others] = session.sheetData(pc.id)!.sheet.themes;
+    session.withoutSheetHistory(() =>
+      session.updateSheet(pc.id, { themes: [{ ...theme, tags: [{ id: 'fogo', text: 'Fogo', level: 5, magic: true }] }, ...others] }),
+    );
+    session.renameSheet(pc.id, 'Ana');
+    const action = session.addEntry('automation', { ownerEntryId: pc.id, roll: { dice: '2d12', modifier: 0, attributes: ['fogo'], spirit: 2 } });
+    const body = () => session.sheetData(pc.id)!.bars.find((b) => b.id === 'status-body')!.value;
+    session.updateStatus(pc.id, { bars: session.sheetData(pc.id)!.bars.map((b) => (b.id === 'status-body' ? { ...b, value: 5 } : b)) });
+    session.useAction(action, pc.id);
+
+    expect(session.undoSheet(pc.id)).toBe(true);
+    expect(body()).toBe(DEFAULT_STATUS_MAX);
+    expect(session.manaOf(pc.id)).toBe(DEFAULT_STATUS_MAX - 2);
+    expect(session.undoSheet(pc.id)).toBe(true);
+    expect(session.sheetData(pc.id)!.name).not.toBe('Ana');
+  });
+
   it('paredes: o jogador não atravessa paredes nem portas fechadas; o mestre passa', async () => {
     await session.addScene();
     const pc = session.addEntry('character');

@@ -27,6 +27,7 @@ organizar toda a atmosfera de uma campanha.
 | **Névoa de guerra + paredes + portas** (visão por ray casting, por papel, memória de áreas exploradas) | Pronto |
 | **Pincel** (desenho livre, borracha) e **anotações** no mapa | Pronto |
 | **Desfazer/refazer** (Ctrl+Z / Ctrl+Y) das ações do mapa, como comandos (valem na mesa online) | Pronto |
+| **Desfazer/refazer na ficha** (personagem, NPC e guilda; por item, sem apagar o que outra pessoa mudou) | Pronto |
 | **Itens no mapa** (largar da Lore ou do inventário; abrir o cartão; pegar com personagem ou NPC) | Pronto |
 | **Ficha de personagem** (abas Ficha, Inventário, Anotações, Automações; cards Básico, Status, Relações, 3 Temas; nível dos Aspectos num losango) | Pronto |
 | **Habilidades da mesa** (lista do mestre; nível 1 e 2 com efeito e contra efeito; modificadores `@`; 2 espaços por Aspecto, liberados nos níveis 3 e 6; lembrete na rolagem) | Pronto; os modificadores ainda não entram nas rolagens |

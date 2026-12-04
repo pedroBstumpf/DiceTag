@@ -7,7 +7,7 @@ atualize aqui quando a regra mudar.
 - Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, size?, age?, labels,
   relations, themes, inventory, notes, eiros, storyPoints? }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
   gravados por `updateSheet(entryId, patch)`, que manda só os campos alterados (comando `patchSheet`, `state/sheets.ts`;
-  quem aplica junta com a ficha atual). **Listas com `id` vão por item** (`state/sheet-lists.ts` + spec): o serviço
+  quem aplica junta com a ficha atual). **Listas com `id` vão por item** (`core/utils/sheet-lists.ts` + spec): o serviço
   compara a lista da tela com a ficha atual (`splitListFields`) e manda em `patchSheet.lists` só os itens novos, os
   campos alterados de cada item, os removidos e a ordem final (só se mudou). Listas por item: `SHEET_LISTS` (relações,
   temas — e, dentro deles, Aspectos e Defeitos —, estudos, inventário, anotações) e `GUILD_LISTS` (as mesmas da guilda,
@@ -19,6 +19,22 @@ atualize aqui quando a regra mudar.
   item são juntadas à ficha gravada e conferidas pelo esquema estrito do campo (`realtime/sheet-lists.ts`), e o patch do
   jogador passa pelas mesmas regras da ficha inteira (`playerSheetPatch` em `realtime/sheet-rules.ts`); o mestre e quem
   enviou recebem os valores finais. A rolagem grava só os Aspectos e estudos que mudaram (`patchSheet`/`patchGuild` com `lists`).
+- **Desfazer e refazer na ficha** (Ctrl+Z / Ctrl+Y ou Ctrl+Shift+Z; `core/utils/sheet-history.ts` + spec, pilhas no
+  `SheetStore`): vale na ficha de personagem, de NPC (mesa, token e bestiário do Worldbuild) e de guilda. Clicar em
+  qualquer ponto da ficha a deixa com o foco (host `tabindex="-1"`); a tecla para nela e não chega ao mapa
+  (`shared/utils/undo-keys.ts`). Cada alteração vira um **passo** com os valores de antes e de depois só dos campos que
+  mudaram, guardado por quem grava (`recordSheetChange`, antes de aplicar): campos da ficha (`updateSheet`), barras e
+  etiquetas (`updateStatus`), nome (`renameSheet`), campos da guilda (`updateGuild`) e membros (`setGuildMembers`).
+  Desfazer grava os valores de antes **por cima da ficha atual, por item** (as mesmas listas de `SHEET_LISTS`/
+  `GUILD_LISTS`, mais barras e etiquetas): o que outra pessoa mudou depois (outro item ou outro campo do mesmo item)
+  fica; passa pelo caminho de sempre (na mesa online, pelas regras do servidor). Pilhas por ficha e por pessoa, só na
+  sessão (`SHEET_UNDO_LIMIT` = 100); alteração nova apaga o refazer. Digitar no mesmo campo, ou clicar seguido no mesmo
+  nível, vira um passo só (`stepKey`, a menos de `SHEET_UNDO_MERGE_MS` = 1 s); criar, apagar e reordenar itens são
+  sempre passos próprios. Escolher a raça (ficha + barras) volta num passo só (`sheetGesture`). Num campo de texto, a
+  tecla tira o foco antes (o texto digitado é gravado e vira passo), desfaz depois da tela atualizar e devolve o foco.
+  O editor rico (anotações, Tiptap) tem o desfazer próprio. **Fora do Ctrl+Z da ficha** (`withoutSheetHistory`):
+  resultado de rolagem (treino de estudos, Espírito gasto), compras e transferências, troca de imagem e remoções que
+  apagam imagens (item do inventário com imagem própria, card de imagem da hierarquia) e as automações (Ações).
 - **Aba Ficha** — cards em grade (container query):
   - **Básico:** imagem (= token), nome, raça, sub-raça, jogador dono ("Vincular à minha conta") e **rótulos** (texto livre, Enter adiciona).
     **Raça e sub-raça** são listas com as Raças do mundo aberto (na mesa, o mundo dela). Escolher aplica (`applyRace`, puro em `utils/race.ts` + spec):
@@ -223,7 +239,8 @@ atualize aqui quando a regra mudar.
   Estar na hierarquia não dá acesso. O servidor manda aos membros os NPCs citados (nome e token, sem a ficha) e só
   aceita do jogador card novo de personagem ou de NPC que ele já vê (controla ou com token na cena aberta).
 - **Excluir** a guilda apaga a imagem, as do inventário e as dos cards de imagem (`guildBlobIds`). Cópia do navegador:
-  `memberUserIds` sai (como `controllerUserId`). Ctrl+Z não cobre a guilda (como a ficha).
+  `memberUserIds` sai (como `controllerUserId`). Ctrl+Z / Ctrl+Y valem na guilda como na ficha (ver "Desfazer e
+  refazer na ficha").
 
 ## Ações automatizadas (automações)
 - **Dono** (`TableEntry.ownerEntryId`): personagem = ação do jogador dele; NPC = ação do mestre para aquele NPC

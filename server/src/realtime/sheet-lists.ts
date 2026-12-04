@@ -5,7 +5,7 @@ import { GUILD_FIELD_SCHEMAS, SHEET_FIELD_SCHEMAS, type ValidPayload } from './c
 
 /**
  * Listas da ficha por item no servidor (issue #77). O `patchSheet`/`patchGuild` pode trazer, além
- * dos campos inteiros, a diferença por item das listas com id (`lists`, `state/sheet-lists.ts`).
+ * dos campos inteiros, a diferença por item das listas com id (`lists`, `core/utils/sheet-lists.ts`).
  *
  * Antes das regras, o servidor junta cada diferença à lista ATUAL da ficha, confere a lista que
  * resulta com o mesmo esquema estrito da ficha inteira (quantidade máxima, níveis, tamanhos) e troca
