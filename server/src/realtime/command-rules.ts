@@ -36,6 +36,7 @@ import type { ValidPayload } from './command-schemas';
 import { canEditEntry } from './entry-access';
 import type { PresencePerson } from './presence';
 import { projectState } from './projection';
+import { withGuildLists, withSheetLists } from './sheet-lists';
 import { playerGuildPatch, playerSheetChange, playerSheetPatch } from './sheet-rules';
 
 // Quem edita cada ficha mora em `entry-access.ts` (a projeção também usa); reexportado para os testes
@@ -243,32 +244,39 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     const { sheet, bars } = change.payload;
     return allow({ ...p, patch: { ...patch, ...(sheet && { sheet }), ...(bars && { token: { ...(patch.token ?? token), bars } }) } });
   },
+  // Ficha por campo. Listas por item (`lists`) primeiro viram os valores finais, juntadas à ficha
+  // gravada e conferidas pelo esquema (`withSheetLists`); daí em diante, como um patch comum
   patchSheet: (p, ctx) => {
     const placementId = tokenSheetPlacement(p.sheetId);
     if (placementId) {
       const placement = findPlacement(ctx.state.scenes, placementId);
       const entry = placement && entryOf(ctx.state, placement.entryId);
       if (!placement || entry?.kind !== 'npc') return deny('Ficha não encontrada.');
-      if (isGm(ctx)) return allow(p);
-      if (!canEditPlacement(ctx.state, placementId, ctx.viewer)) return deny(NOT_ALLOWED);
-      // Cópia da ficha no token (NPC que o jogador controla): mesmas regras da ficha
+      if (!isGm(ctx) && !canEditPlacement(ctx.state, placementId, ctx.viewer)) return deny(NOT_ALLOWED);
       const before = { sheet: normalizeSheet(placement.sheet ?? entry.sheet), bars: placement.bars ?? ctx.world.tokenOf(entry).bars };
-      return playerSheetPatch(ctx, before, p);
+      const merged = withSheetLists(before.sheet, p);
+      if (!merged.ok || isGm(ctx)) return merged;
+      // Cópia da ficha no token (NPC que o jogador controla): mesmas regras da ficha
+      return playerSheetPatch(ctx, before, merged.payload);
     }
     const entry = entryOf(ctx.state, p.sheetId);
     if (!entry || !hasSheet(entry.kind)) return deny('Ficha não encontrada.');
-    if (isGm(ctx)) return allow(p);
-    if (!canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
+    if (!isGm(ctx) && !canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
+    const sheet = normalizeSheet(entry.sheet);
+    const merged = withSheetLists(sheet, p);
+    if (!merged.ok || isGm(ctx)) return merged;
     // Junta à ficha gravada e confere como a ficha inteira (raça, SN, máximo das barras, itens)
-    return playerSheetPatch(ctx, { sheet: normalizeSheet(entry.sheet), bars: ctx.world.tokenOf(entry).bars }, p);
+    return playerSheetPatch(ctx, { sheet, bars: ctx.world.tokenOf(entry).bars }, merged.payload);
   },
   // Guilda por campo: mestre livre; membro com as regras da guilda (máximo das barras, SN, itens, hierarquia)
   patchGuild: (p, ctx) => {
     const entry = entryOf(ctx.state, p.entryId);
     if (entry?.kind !== 'guild') return deny('Guilda não encontrada.');
-    if (isGm(ctx)) return allow(p);
-    if (!canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
-    return playerGuildPatch(ctx, normalizeGuild(entry.guild), p);
+    if (!isGm(ctx) && !canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
+    const guild = normalizeGuild(entry.guild);
+    const merged = withGuildLists(guild, p);
+    if (!merged.ok || isGm(ctx)) return merged;
+    return playerGuildPatch(ctx, guild, merged.payload);
   },
   setGuildMembers: (p, ctx) => {
     if (!isGm(ctx)) return deny(ONLY_GM);

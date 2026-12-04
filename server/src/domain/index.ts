@@ -34,8 +34,15 @@ export { findDrop } from '../../../src/app/features/game-table/state/drops';
 export { updatePresented, type Presentation, type PresentationChange } from '../../../src/app/features/game-table/state/presentation';
 export { inventoryHolder } from '../../../src/app/features/game-table/state/inventory';
 export { worldItemRefs } from '../../../src/app/features/game-table/state/lore';
-export { applyFieldPatch, applySheetPatch, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
-export { type GuildPatch } from '../../../src/app/features/game-table/state/guilds';
+export { applyFieldPatch, applySheetPatch, sheetPatchOf, type SheetPatch } from '../../../src/app/features/game-table/state/sheets';
+export { guildPatchOf, type GuildPatch } from '../../../src/app/features/game-table/state/guilds';
+export {
+  GUILD_LISTS,
+  SHEET_LISTS,
+  applyListPatch,
+  splitListFields,
+  type ListPatch,
+} from '../../../src/app/features/game-table/state/sheet-lists';
 export { skillSlotsChangeAllowed } from '../../../src/app/features/game-table/state/skills';
 export { addedRefs, canPinToQuickbar, ownQuickbars } from '../../../src/app/features/game-table/state/quickbar';
 export { MAX_SKILLS, SKILL_NAME_MAX, SKILL_TEXT_MAX, type Skill } from '../../../src/app/core/models/skill.model';
