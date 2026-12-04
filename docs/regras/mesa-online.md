@@ -201,7 +201,23 @@ atualize aqui quando a regra mudar.
   (null + aviso `uploadFailed` se o servidor recusar; nada muda). Ler = `session.getBlob` / `BlobUrlService`: primeiro
   o navegador (mesas antigas), depois o servidor. Nunca gravar `blob:` direto no `StorageService`.
   **`ServerFileStore.put` é o único caminho de envio:** imagens saem dali sem metadados (`withoutImageMetadata`), com a
-  orientação da foto preservada.
+  orientação da foto preservada, e PNG/JPEG a partir de 200 KB viram WebP no navegador (`compressImage`, canvas,
+  qualidade 0,9; fica o original se o navegador não gerar WebP, se a imagem passar de 40 MP ou se economizar menos de 10%).
+  GIF (animação) e áudio vão como estão.
+- **Arquivos no servidor** (`FilesRepository`, `storage/`): o conteúdo fica num `FileStorage` trocável (`DiskFileStorage`
+  hoje, R2 na publicação, `PUBLISH.md`), por uma chave opaca; as rotas não montam caminhos.
+  - **Conteúdo compartilhado:** cada envio tem o próprio registro (id, dono, mesa/mundo, cota), mas conteúdo igual (mesmo
+    SHA-256 e tamanho) é guardado uma vez, na chave do primeiro envio (`files.content_key`, migração 6). Apagar um registro
+    só apaga o conteúdo quando nenhum outro aponta para ele. Na subida, `maintain()` junta repetidos antigos e apaga
+    conteúdo sem registro. A cota conta cada registro.
+  - **Sem uso:** `sweepUnusedFiles` (na subida e uma vez por dia) junta os ids citados em campos `*blobId`
+    (`collectBlobIds`, `core/utils/blob-refs.ts`) de todos os estados de mesa (gravados e das salas abertas) e itens de
+    mundo. Arquivo não citado ganha `files.unused_since`; citado de novo, perde; sem uso há mais de `FILES_UNUSED_DAYS`
+    (30), sai. O backup no Drive guarda os cifrados que já copiou.
+  - **Quem baixa** (`services/file-access.ts`): além do filtro do banco (quem enviou, membro da mesa ou de uma mesa do
+    mundo do arquivo), o **jogador** só baixa o que está citado no que ele recebe (`Room.stateSeenBy`: estado projetado
+    com as fichas mostradas, mais `projectLore`). O mestre e quem enviou, sempre. O conjunto fica 60 s em cache e é
+    recalculado quando falta o id pedido (o que acabou de aparecer desce na hora). Excluir continua pelo banco (403/404).
 - **Mundo da mesa online** (`WorldbuildService.openOnline`/`closeOnline`): as mesmas telas, com os itens vindos do
   servidor. O dono (mestre) lê e grava o mundo (`/worlds/:id/items`, um item por vez, agrupado em 1 s, com nova tentativa
   se a conexão falhar). O jogador lê `/tables/:id/lore` (`projectLore`: pastas reveladas + o mínimo do que a mesa mostra a

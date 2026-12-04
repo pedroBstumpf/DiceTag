@@ -318,7 +318,9 @@ malicioso.
   metadado. Nunca use o nome do cliente para montar caminhos (*path traversal*).
 - Grave em **streaming** para o disco, sem carregar o arquivo inteiro na memória.
 - Arquivos ficam **fora da pasta pública** e são servidos por uma rota que **verifica se o usuário é
-  membro da mesa** dona do arquivo.
+  membro da mesa** dona do arquivo. O **jogador**, além disso, só baixa o arquivo citado no que a projeção já entrega a
+  ele (`services/file-access.ts`): saber o id de um mapa escondido não basta.
+- O conteúdo é lido e gravado só pelo `FileStorage` (`storage/`), por chave gerada no servidor; nenhuma rota monta caminho.
 - Ao servir: `Content-Type` correto, `X-Content-Type-Options: nosniff`, e
   `Content-Disposition: attachment` para tudo que não for imagem ou áudio exibido na mesa.
 - **Cota por usuário e por mesa** (tamanho total).
