@@ -16,8 +16,11 @@ export class TokenService {
     return randomBytes(bytes).toString('base64url');
   }
 
-  /** HMAC do token para guardar/buscar no banco. `purpose` separa sessões, convites, recuperação de senha e o log. */
-  hash(token: string, purpose: 'session' | 'invite' | 'reset' | 'audit'): string {
+  /**
+   * HMAC do token para guardar/buscar no banco. `purpose` separa sessões, convites, recuperação de
+   * senha, o log e as chaves dos contadores de tentativas (e-mail e IP de quem tentou entrar).
+   */
+  hash(token: string, purpose: 'session' | 'invite' | 'reset' | 'audit' | 'throttle'): string {
     return createHmac('sha256', this.secret).update(`${purpose}:${token}`).digest('hex');
   }
 

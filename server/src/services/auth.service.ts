@@ -6,6 +6,7 @@ import { loginNameOf, validGuestName } from '../lib/login-name';
 import { email as emailSchema } from '../lib/schemas';
 import type { PasswordResetsRepository } from '../repositories/password-resets';
 import type { SessionsRepository } from '../repositories/sessions';
+import type { ThrottleCountersRepository } from '../repositories/throttle-counters';
 import { NAME_TAKEN, isUniqueViolation, type GuestCredentials, type PublicUser, type UserKind, type UsersRepository } from '../repositories/users';
 import type { WorldsRepository } from '../repositories/worlds';
 import { LoginThrottle } from '../security/login-throttle';
@@ -38,7 +39,8 @@ const RESET_INVALID = 'Este link é inválido ou já venceu. Peça outro em "Esq
  * - Login com mensagem única para conta inexistente e senha errada, e o mesmo tempo de
  *   resposta nos dois casos (`dummyVerify`): não dá para descobrir quais nomes ou e-mails têm conta.
  * - Falhas de login: atraso crescente por login + IP e, com mais folga, por login
- *   (`LoginThrottle`), em vez de bloquear a conta por um tempo fixo.
+ *   (`LoginThrottle`), em vez de bloquear a conta por um tempo fixo; contadas no banco, então
+ *   reiniciar o servidor não devolve as tentativas.
  * - Sessão nova a cada login (o token antigo não é reaproveitado: sem fixação de sessão).
  * - Trocar a senha encerra TODAS as sessões da conta e abre uma nova (id novo a cada mudança
  *   de credencial); "sair de todos os dispositivos" encerra todas.
@@ -58,9 +60,10 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly config: Config,
     private readonly resets: PasswordResetsRepository,
+    private readonly counters: ThrottleCountersRepository,
     private readonly now: () => number = Date.now,
   ) {
-    this.throttle = new LoginThrottle(now);
+    this.throttle = new LoginThrottle(counters, now);
   }
 
   // --- Cadastro e login --------------------------------------------------------
@@ -295,10 +298,12 @@ export class AuthService {
     return user.kind === 'guest' ? this.config.GUEST_SESSION_DAYS * 86_400_000 : this.config.SESSION_TTL_HOURS * 3_600_000;
   }
 
-  /** Apaga sessões e pedidos de recuperação vencidos (rodado periodicamente pelo servidor). */
+  /** Apaga sessões, pedidos de recuperação e contadores de tentativas vencidos (rodado periodicamente pelo servidor). */
   sweep(): number {
-    this.resets.deleteExpired(this.now());
-    return this.sessions.deleteExpired(this.now(), this.idleMs);
+    const now = this.now();
+    this.resets.deleteExpired(now);
+    this.counters.deleteExpired(now);
+    return this.sessions.deleteExpired(now, this.idleMs);
   }
 
   private get idleMs(): number {

@@ -140,4 +140,16 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX files_sha256 ON files(sha256, size);
   CREATE INDEX files_content ON files(content_key);
   `,
+  // 7 — contadores de tentativas (falhas de login, limite das rotas de autenticação) no banco: um
+  // reinício do servidor não zera a contagem de quem está atacando. `key` é o HMAC da chave (e-mail
+  // e IP não ficam guardados); vencidos são apagados pela limpeza periódica
+  `
+  CREATE TABLE throttle_counters (
+    key        TEXT PRIMARY KEY,
+    count      INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX throttle_counters_expires ON throttle_counters(expires_at);
+  `,
 ];

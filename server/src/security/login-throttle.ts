@@ -1,3 +1,5 @@
+import type { CounterStore } from './counters';
+
 /**
  * Atraso crescente no login (BACKEND_SECURITY.md §10), no lugar de um bloqueio fixo da conta.
  *
@@ -9,7 +11,8 @@
  * distribuído contra a conta continua contido. Acertar a senha zera a chave e-mail + IP; as falhas
  * são esquecidas uma hora depois da última.
  *
- * Em memória (um processo); com várias instâncias, trocar por um armazenamento compartilhado.
+ * As contagens ficam num `CounterStore`: no servidor, o banco (`ThrottleCountersRepository`), para um
+ * reinício não devolver as tentativas a quem está atacando.
  */
 
 const BASE_DELAY_MS = 30_000;
@@ -18,15 +21,11 @@ const FORGET_MS = 60 * 60_000;
 /** Falhas toleradas antes da primeira espera, por chave. */
 const FREE = { pair: 5, account: 20 } as const;
 
-interface Failures {
-  count: number;
-  last: number;
-}
-
 export class LoginThrottle {
-  private readonly failures = new Map<string, Failures>();
-
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly store: CounterStore,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   /** Milissegundos até a próxima tentativa ser aceita (0 = pode tentar agora). */
   waitMs(email: string, ip: string): number {
@@ -38,40 +37,23 @@ export class LoginThrottle {
   fail(email: string, ip: string): void {
     const now = this.now();
     for (const key of [pairKey(email, ip), accountKey(email)]) {
-      const entry = this.current(key, now);
-      this.failures.set(key, { count: (entry?.count ?? 0) + 1, last: now });
+      const count = (this.store.get(key, now)?.count ?? 0) + 1;
+      this.store.put(key, { count, updatedAt: now, expiresAt: now + FORGET_MS });
     }
-    this.sweep(now);
   }
 
   /** Login certo: o par e-mail + IP volta a ter as tentativas livres. */
   succeed(email: string, ip: string): void {
-    this.failures.delete(pairKey(email, ip));
+    this.store.delete(pairKey(email, ip));
   }
 
   private waitOf(key: string, free: number, now: number): number {
-    const entry = this.current(key, now);
+    const entry = this.store.get(key, now);
     if (!entry || entry.count < free) return 0;
     const delay = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (entry.count - free));
-    return Math.max(0, entry.last + delay - now);
-  }
-
-  /** Falhas ainda lembradas da chave (esquecidas uma hora depois da última). */
-  private current(key: string, now: number): Failures | undefined {
-    const entry = this.failures.get(key);
-    if (entry && now - entry.last > FORGET_MS) {
-      this.failures.delete(key);
-      return undefined;
-    }
-    return entry;
-  }
-
-  /** Limpa as esquecidas de vez em quando, para o mapa não crescer sem fim. */
-  private sweep(now: number): void {
-    if (this.failures.size % 1000 !== 0) return;
-    for (const [key, entry] of this.failures) if (now - entry.last > FORGET_MS) this.failures.delete(key);
+    return Math.max(0, entry.updatedAt + delay - now);
   }
 }
 
-const pairKey = (email: string, ip: string) => `par:${email}|${ip}`;
-const accountKey = (email: string) => `conta:${email}`;
+const pairKey = (email: string, ip: string) => `login:par:${email}|${ip}`;
+const accountKey = (email: string) => `login:conta:${email}`;

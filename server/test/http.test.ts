@@ -1,4 +1,7 @@
-import { readdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import type { InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -194,6 +197,53 @@ describe('limite de requisições', () => {
       await limited.close();
     }
   });
+
+  it('falhas de login e o limite das rotas de autenticação continuam valendo depois de reiniciar o servidor', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zehenia-reinicio-'));
+    // Mesmo banco em disco e mesmos segredos nos dois "processos"
+    const env = { RATE_LIMIT: 'true', DATABASE_PATH: join(dir, 'banco.db'), TOKEN_SECRET: randomBytes(32).toString('hex'), PASSWORD_PEPPER: randomBytes(32).toString('hex') };
+    const login = (target: TestServer, login: string, password: string, remoteAddress: string) =>
+      target.app.http.inject({ method: 'POST', url: '/api/auth/login', remoteAddress, headers: { origin: ORIGIN }, payload: { login, password } });
+    try {
+      const first = await createTestServer(env);
+      await first.ctx.auth.createAccount({ name: 'Dona', email: 'a@exemplo.com', password: PASSWORD }, 'owner');
+      // Senha errada 5 vezes do mesmo IP (atraso crescente)…
+      for (let i = 0; i < 5; i++) expect((await login(first, 'a@exemplo.com', 'errada-123', '203.0.113.1')).statusCode).toBe(401);
+      // …e 10 tentativas de outro IP, cada uma numa conta (limite da rota)
+      for (let i = 0; i < 10; i++) expect((await login(first, `x${i}@b.co`, 'errada-123', '203.0.113.2')).statusCode).toBe(401);
+      await first.close();
+
+      const second = await createTestServer(env);
+      try {
+        const waited = await login(second, 'a@exemplo.com', PASSWORD, '203.0.113.1');
+        expect(waited.statusCode).toBe(429);
+        expect(waited.json().error).toMatch(/tentativas para esta conta/);
+        const limited = await login(second, 'y@b.co', 'errada-123', '203.0.113.2');
+        expect(limited.statusCode).toBe(429);
+        expect(limited.json().error).toMatch(/Muitas requisições/);
+        // O banco não guarda e-mails nem IPs de quem tentou entrar, só o HMAC das chaves
+        const keys = (second.ctx.db.prepare('SELECT key FROM throttle_counters').all() as { key: string }[]).map((r) => r.key);
+        expect(keys.length).toBeGreaterThan(0);
+        expect(keys.every((k) => /^[0-9a-f]{64}$/.test(k))).toBe(true);
+        // Quem não tentou nada entra normalmente
+        expect((await login(second, 'a@exemplo.com', PASSWORD, '198.51.100.7')).statusCode).toBe(200);
+      } finally {
+        await second.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('contadores vencidos saem na limpeza periódica', async () => {
+    const counters = server.ctx.throttle;
+    counters.put('vencido', { count: 3, updatedAt: 0, expiresAt: 1 });
+    counters.put('valendo', { count: 1, updatedAt: 0, expiresAt: Date.now() + 60_000 });
+    expect(counters.get('vencido', Date.now())).toBeNull();
+    server.ctx.auth.sweep();
+    expect(Number((server.ctx.db.prepare('SELECT COUNT(*) AS n FROM throttle_counters').get() as { n: number }).n)).toBe(1);
+    expect(counters.get('valendo', Date.now())?.count).toBe(1);
+  });
 });
 
 describe('registro de eventos de segurança', () => {
@@ -342,6 +392,7 @@ describe('mundos e Worldbuild', () => {
     expect((await call(server, b.cookie, 'GET', `/api/worlds/${world.id}/items`)).statusCode).toBe(404);
     expect((await call(server, b.cookie, 'PUT', `/api/worlds/${world.id}/items/doc-1`, item)).statusCode).toBe(404);
   });
+
 });
 
 // --- Arquivos ---------------------------------------------------------------------------------
