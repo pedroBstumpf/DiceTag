@@ -171,6 +171,24 @@ describe('rajadas de comandos (arrastar, WASD, memória da névoa)', () => {
       const last = patch({ notes: [{ id: 'jornal', title: 'Jornal', content: 'abc' }] });
       expect(mergeBurst([patch({ notes: [] }), last])).toBe(last);
     });
+
+    const items = (lists: Record<string, unknown>): TableCommand => ({ type: 'patchSheet', payload: { sheetId: 'pc', patch: {}, lists } });
+
+    it('listas por item também são digitação, com a mesma chave do campo inteiro', () => {
+      expect(isSheetTyping(items({ notes: { edit: [] } }))).toBe(true);
+      expect(burstKey(items({ notes: { edit: [] } }))).toBe('sheet:pc:notes');
+      expect(burstKey({ type: 'patchSheet', payload: { sheetId: 'pc', patch: { eiros: 1 }, lists: { notes: {} } } })).toBeNull();
+      expect(burstKey({ type: 'patchGuild', payload: { entryId: 'g', patch: {}, lists: { hierarchy: {} } } })).toBe('guild:g:hierarchy');
+    });
+
+    it('a rajada junta as diferenças: nenhuma página editada nela se perde', () => {
+      const a = items({ notes: { edit: [{ id: 'journal', set: { content: 'diário' } }] } });
+      const b = items({ notes: { edit: [{ id: 'background', set: { content: 'origem' } }] } });
+      const merged = mergeBurst([a, b]);
+      expect(merged).toEqual(
+        items({ notes: { edit: [{ id: 'journal', set: { content: 'diário' } }, { id: 'background', set: { content: 'origem' } }] } }),
+      );
+    });
   });
 
   describe('tokens que esta tela está movendo (sem suavização)', () => {
@@ -212,6 +230,16 @@ describe('rajadas de comandos (arrastar, WASD, memória da névoa)', () => {
     it('só os valores absolutos em rajada, uma vez por chave, com o último valor', () => {
       const replay = replayAfterReconnect(pending(notes('a'), move(10), rename('Taverna'), notes('ab'), move(30)));
       expect(replay).toEqual([notes('ab'), { type: 'moveTokens', payload: { moves: [{ placementId: 't', x: 30, y: 0 }] } }]);
+    });
+
+    it('digitação por item volta com as diferenças juntadas', () => {
+      const page = (id: string, content: string): TableCommand => ({
+        type: 'patchSheet',
+        payload: { sheetId: 'pc', patch: {}, lists: { notes: { edit: [{ id, set: { content } }] } } },
+      });
+      expect(replayAfterReconnect(pending(page('a', '1'), page('b', '2')))).toEqual([
+        { type: 'patchSheet', payload: { sheetId: 'pc', patch: {}, lists: { notes: { edit: [{ id: 'a', set: { content: '1' } }, { id: 'b', set: { content: '2' } }] } } } },
+      ]);
     });
 
     it('a memória da névoa não volta (online, quem marca é o servidor)', () => {
