@@ -1,10 +1,13 @@
 import { randomInt } from 'node:crypto';
 import {
+  GUILD_LISTS,
   MANA_BAR,
+  SHEET_LISTS,
   baseTagId,
   equippedTagLevels,
   findPlacement,
   guildAsSheet,
+  guildPatchOf,
   levelUpText,
   manaCost,
   normalizeGuild,
@@ -12,6 +15,8 @@ import {
   npcSheetOf,
   npcTokenOf,
   rollDice,
+  sheetPatchOf,
+  splitListFields,
   studyEventsText,
   studyGain,
   tokenSheetPlacement,
@@ -80,7 +85,10 @@ interface SheetSource {
   spend: ((bars: TokenBar[]) => TableCommand) | null;
   /** NPC do bestiário cuja ficha base está em uso: o gasto de Mana é gravado nele. */
   worldNpc?: WorldItem;
-  /** Comando que grava os estudos (personagens; na guilda, as pesquisas). */
+  /**
+   * Comando que grava os estudos e os Aspectos (personagens; na guilda, as pesquisas): só os itens
+   * que mudaram (`lists`), para não desfazer o que o mestre edita na mesma ficha.
+   */
   saveSheet?: (sheet: CharacterSheet) => TableCommand;
 }
 
@@ -109,20 +117,29 @@ function sheetSource(state: TableState, sheetId: string, world: WorldView): Shee
       sheet: guildAsSheet(guild),
       bars: guild.bars,
       spend: null,
-      saveSheet: (sheet) => ({ type: 'patchGuild', payload: { entryId: entry.id, patch: { researches: sheet.studies } } }),
+      saveSheet: (sheet) => {
+        const { fields, lists } = splitListFields(guild, { researches: sheet.studies }, GUILD_LISTS);
+        return { type: 'patchGuild', payload: { entryId: entry.id, patch: guildPatchOf(fields), ...(lists && { lists }) } };
+      },
     };
   }
   if (entry?.kind !== 'character' && entry?.kind !== 'npc') return null;
   const base = worldNpcOf(entry, world);
   if (base) return { entry, name: base.name, sheet: npcSheetOf(base), bars: npcTokenOf(base).bars, spend: null, worldNpc: base };
   const token = entry.token;
+  const current = normalizeSheet(entry.sheet);
   return {
     entry,
     name: entry.name,
-    sheet: normalizeSheet(entry.sheet),
+    sheet: current,
     bars: token?.bars ?? [],
     spend: token ? (bars) => ({ type: 'updateEntry', payload: { entryId: entry.id, patch: { token: { ...token, bars } } } }) : null,
-    ...(entry.kind === 'character' && { saveSheet: (sheet: CharacterSheet) => ({ type: 'updateEntry' as const, payload: { entryId: entry.id, patch: { sheet } } }) }),
+    ...(entry.kind === 'character' && {
+      saveSheet: (sheet: CharacterSheet): TableCommand => {
+        const { fields, lists } = splitListFields(current, { themes: sheet.themes, studies: sheet.studies }, SHEET_LISTS);
+        return { type: 'patchSheet', payload: { sheetId: entry.id, patch: sheetPatchOf(fields), ...(lists && { lists }) } };
+      },
+    }),
   };
 }
 

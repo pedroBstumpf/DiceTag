@@ -25,8 +25,9 @@ atualize aqui quando a regra mudar.
   no confirmado, `state` do jogador substitui) e envia; `flush` não grava nada (o estado online nunca vai para o
   IndexedDB). **Rajadas** (`burstKey`: mover tokens, memória da névoa e controles de volume) vão agrupadas a cada `BURST_MS` = 100 ms, só com
   o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. **Digitação na ficha**
-  (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, sem barras) também é rajada, por ficha e
-  campos, mas vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
+  (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, inteiros ou por item em `lists`, sem
+  barras) também é rajada, por ficha e campos; as diferenças por item da rajada são somadas (`composeFieldPatches` em
+  `state/sheet-lists.ts`: nenhuma página editada nela se perde), e vai depois de uma pausa: `TYPING_PAUSE_MS` = 800 ms sem teclas, ou a cada `TYPING_MAX_MS` = 3 s digitando
   sem parar (`scheduleTyping`). Quem digita vê na hora; os outros, ao parar (não há mais "ver o outro digitando").
   Qualquer outro comando, `flush` (fechar a página) e `disconnect` enviam antes o que esperava. **Sem conexão**
   (`!room.ready`), as rajadas ficam guardadas e na tela; no `welcome` da reconexão, `restartSync` pega dos pendentes
@@ -250,5 +251,6 @@ atualize aqui quando a regra mudar.
   ele não recebe como espaço vazio. O mestre recebe todas (comando cru), mas a tela mostra só as dele. `canEditEntry` mora em
   `realtime/entry-access.ts` (as regras usam a projeção sem import circular).
 - **Fichas dos outros:** com `Viewer.shared` (mesa online), o personagem de outro jogador abre em só leitura.
-- **Limites:** a ficha é gravada por campo, mas cada campo vai inteiro (duas pessoas mexendo no inventário ao mesmo
-  tempo: vale a última lista); o que não é rajada, feito durante uma queda, não é feito (aviso na tela).
+- **Limites:** a ficha é gravada por campo e as listas com id por item (`fichas.md`); duas pessoas no **mesmo campo do
+  mesmo item** (o mesmo texto de uma página, a quantidade do mesmo item): vale o último. Rótulos e barras vão inteiros.
+  O que não é rajada, feito durante uma queda, não é feito (aviso na tela).

@@ -300,6 +300,7 @@ fica em `state/`:
 | `fog.ts`, `drawings.ts`, `notes.ts`, `chat.ts`, `lore.ts` | névoa, tamanho do mapa e paredes, desenhos, anotações, chat, pastas da Lore reveladas e itens da mesa |
 | `challenges.ts` | Barras de Desafio da cena (presas à tela; só o mestre): criar, alterar por campo, remover, limites (`clampChallenge`) |
 | `sheets.ts` | ficha por campo (`patchSheet`: só os campos alterados, `null` apaga; quem aplica junta com a ficha atual) |
+| `sheet-lists.ts` | listas da ficha e da guilda por item (`lists`: novos, campos alterados, removidos, ordem): diferença, aplicação e soma das rajadas; o servidor junta à ficha atual e confere pelo esquema |
 | `undo.ts` | desfazer/refazer: o comando que desfaz cada ação do mapa (`inverseOf`), gestos contínuos (`undoKey`) e as pilhas. Não é comando: o `dispatch` guarda o passo e o Ctrl+Z envia comandos comuns |
 | `skills.ts` | Habilidades da mesa (só o mestre: criar, alterar por campo, remover) e `skillSlotsChangeAllowed`, a regra dos espaços de Habilidade nos Aspectos que o servidor aplica à ficha do jogador |
 | `npc-automations.ts` | automações dos NPCs do bestiário: moram no NPC do mundo (`WorldItem.abilities`) e viram ações do NPC-referência na mesa (não é comando: o `TableSessionService` grava no `WorldbuildService`) |
@@ -480,8 +481,10 @@ regras de segurança em [`BACKEND_SECURITY.md`](BACKEND_SECURITY.md) e operaçã
   (`applyCommand`), as permissões, a rolagem e as paredes. Esses arquivos precisam continuar **sem Angular**:
   o servidor os executa. Novo comando no front exige esquema em `realtime/command-schemas.ts` e regra em
   `realtime/command-rules.ts` (o tipo obriga; sem isso o servidor não compila). O mesmo vale para um campo
-  novo na ficha (`SHEET_SCHEMA_IS_COMPLETE`); as regras da ficha para jogadores ficam em
-  `realtime/sheet-rules.ts` (raça aplicada pelo servidor, máximo das barras, itens revelados).
+  novo na ficha (`SHEET_SCHEMA_IS_COMPLETE`) e para uma lista nova por item em `SHEET_LISTS`/`GUILD_LISTS`
+  (`SHEET_LISTS_ARE_COMPLETE`); as listas por item são juntadas à ficha atual e conferidas pelo esquema em
+  `realtime/sheet-lists.ts`, antes das regras da ficha para jogadores, em `realtime/sheet-rules.ts` (raça
+  aplicada pelo servidor, máximo das barras, itens revelados).
 - **Sala da mesa:** `Room` guarda o estado oficial e a versão. Cada comando passa por formato →
   autorização → `applyCommand` → gravação agrupada (500 ms). Quem enviou recebe `ack`, o mestre recebe o
   comando e os jogadores recebem o estado **projetado** (`realtime/projection.ts`), só quando ele muda.

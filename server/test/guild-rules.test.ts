@@ -87,6 +87,22 @@ describe('guilda: quem edita', () => {
     expect(patch({ hierarchy: guild().hierarchy.map((r) => ({ ...r, title: 'Rainha' })) }).ok).toBe(true);
   });
 
+  it('listas por item: juntadas à guilda gravada, com as mesmas regras do membro', () => {
+    const lists = (l: object, viewer = ana) => run('patchGuild', { entryId: 'guilda', patch: {}, lists: l }, viewer);
+    // Card novo num cargo e título de outro: valores finais, o resto da hierarquia como estava
+    const result = lists({ hierarchy: { edit: [{ id: 'rei', lists: { members: { add: [{ id: 'm2', entryId: 'pc-bia' }] } } }] } });
+    expect(result.ok).toBe(true);
+    expect(result.payload.lists).toBeUndefined();
+    expect(result.payload.patch.hierarchy).toEqual([{ id: 'rei', title: 'Rei', members: [{ id: 'm1', entryId: 'npc-rei' }, { id: 'm2', entryId: 'pc-bia' }] }]);
+    expect(lists({ hierarchy: { edit: [{ id: 'rei', lists: { members: { add: [{ id: 'm2', entryId: 'npc-segredo' }] } } }] } }).ok).toBe(false);
+    expect(lists({ researches: { edit: [{ id: 'study-1', set: { sn: 1 } }] } }).ok).toBe(false);
+    expect(lists({ researches: { edit: [{ id: 'study-1', set: { sn: 1 } }] } }, gm).ok).toBe(true);
+    // Limite do cargo conferido depois de juntar: 7 cards no máximo
+    const many = Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, blobId: `b${i}` }));
+    expect(lists({ hierarchy: { edit: [{ id: 'rei', lists: { members: { add: many } } }] } }, gm).ok).toBe(false);
+    expect(lists({ bars: {} }, gm).ok).toBe(false);
+  });
+
   it('membros, a guilda inteira e criar/excluir guilda são do mestre', () => {
     expect(run('setGuildMembers', { entryId: 'guilda', userIds: ['u-ana', 'u-bia'] }, ana).ok).toBe(false);
     expect(run('setGuildMembers', { entryId: 'guilda', userIds: ['u-ana', 'u-bia'] }, gm).ok).toBe(true);
@@ -148,7 +164,8 @@ describe('guilda: rolagem', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const save = result.commands.find((c) => c.type === 'patchGuild');
-    expect(save?.payload).toEqual({ entryId: 'guilda', patch: { researches: [{ id: 'study-1', text: 'Estaleiro', sa: 2, sn: 4 }, ...guild().researches.slice(1)] } });
+    // Só a pesquisa que mudou (por item): não desfaz o que outro membro edita nas outras
+    expect(save?.payload).toEqual({ entryId: 'guilda', patch: {}, lists: { researches: { edit: [{ id: 'study-1', set: { sa: 2 } }] } } });
   });
 
   it('quem não é membro não rola pela guilda', () => {

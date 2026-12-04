@@ -1,11 +1,14 @@
 import { GuildSheet, normalizeGuild } from '../../../core/models/guild.model';
 import { TableState } from '../../../core/models/table-session.model';
+import { GuildLists, applyListPatches, hasListPatches } from './sheet-lists';
 import { applyFieldPatch } from './sheets';
 
 /**
  * Comandos da ficha de guilda (`TableEntry.guild`). Como a ficha de personagem, a guilda é gravada
- * por campo: vários membros mexendo em partes diferentes ao mesmo tempo não apagam a alteração um
- * do outro. A lista de membros é um comando à parte, só do mestre (conferido no servidor).
+ * por campo, e as listas com `id` (temas, pesquisas, anotações, relações, inventário, hierarquia)
+ * por item, em `lists` (`sheet-lists.ts`): vários membros mexendo em partes diferentes ao mesmo
+ * tempo não apagam a alteração um do outro. A lista de membros é um comando à parte, só do mestre
+ * (conferido no servidor).
  */
 
 /** Campos alterados da guilda; `null` = campo apagado (ex.: a imagem). */
@@ -18,14 +21,19 @@ export function guildPatchOf(patch: Partial<GuildSheet>): GuildPatch {
   return out;
 }
 
-/** Altera só os campos enviados da guilda `entryId` (juntados à guilda atual). */
-export function patchGuild(state: TableState, p: { entryId: string; patch: GuildPatch }): TableState {
-  if (!Object.keys(p.patch).length) return state;
+/** Guilda com os campos do patch aplicados (`null` apaga o campo) e, depois, as listas por item. */
+export function applyGuildPatch(guild: GuildSheet, patch: GuildPatch, lists?: GuildLists): GuildSheet {
+  return applyListPatches(applyFieldPatch(guild, patch), lists);
+}
+
+/** Altera só os campos (e os itens das listas) enviados da guilda `entryId`, juntados à guilda atual. */
+export function patchGuild(state: TableState, p: { entryId: string; patch: GuildPatch; lists?: GuildLists }): TableState {
+  if (!Object.keys(p.patch).length && !hasListPatches(p.lists)) return state;
   const entry = state.entries.find((e) => e.id === p.entryId);
   if (entry?.kind !== 'guild') return state;
   return {
     ...state,
-    entries: state.entries.map((e) => (e.id === p.entryId ? { ...e, guild: applyFieldPatch(normalizeGuild(e.guild), p.patch) } : e)),
+    entries: state.entries.map((e) => (e.id === p.entryId ? { ...e, guild: applyGuildPatch(normalizeGuild(e.guild), p.patch, p.lists) } : e)),
   };
 }
 

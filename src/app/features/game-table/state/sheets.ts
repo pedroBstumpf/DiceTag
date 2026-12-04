@@ -8,11 +8,15 @@ import {
   withStatusBars,
 } from '../../../core/models/table-session.model';
 import { findPlacement, mapPlacement, tokenSheetPlacement } from './helpers';
+import { SheetLists, applyListPatches, hasListPatches } from './sheet-lists';
 
 /**
  * Ficha gravada por campo (SPEC §1): o comando leva só os campos alterados, e quem aplica (o
  * navegador ou o servidor) junta com a ficha ATUAL. Duas pessoas mexendo em partes diferentes da
  * mesma ficha (uma no inventário, outra nos temas) não apagam mais a alteração uma da outra.
+ * As listas com `id` (temas, estudos, anotações, relações, inventário) vão por item, em `lists`
+ * (`sheet-lists.ts`): duas pessoas em itens diferentes da mesma lista também não se apagam.
+ * O campo inteiro em `patch` continua aceito.
  *
  * `null` num campo = apagar o campo (ex.: tirar a raça escolhida): `undefined` some no JSON e
  * não chegaria ao servidor.
@@ -38,9 +42,9 @@ export function applyFieldPatch<T extends object>(target: T, patch: { [K in keyo
   return next as T;
 }
 
-/** Ficha com os campos do patch aplicados (`null` apaga o campo). */
-export function applySheetPatch(sheet: CharacterSheet, patch: SheetPatch): CharacterSheet {
-  return applyFieldPatch(sheet, patch);
+/** Ficha com os campos do patch aplicados (`null` apaga o campo) e, depois, as listas por item. */
+export function applySheetPatch(sheet: CharacterSheet, patch: SheetPatch, lists?: SheetLists): CharacterSheet {
+  return applyListPatches(applyFieldPatch(sheet, patch), lists);
 }
 
 /**
@@ -52,14 +56,14 @@ export function applySheetPatch(sheet: CharacterSheet, patch: SheetPatch): Chara
  * ainda não tem ficha própria (antigo) recebe a primeira cópia inteira pelo `updatePlacement`:
  * este comando não tem a ficha do bestiário para copiar. Nos dois casos: estado igual.
  */
-export function patchSheet(state: TableState, p: { sheetId: string; patch: SheetPatch; bars?: TokenBar[] }): TableState {
-  if (!Object.keys(p.patch).length && !p.bars) return state;
+export function patchSheet(state: TableState, p: { sheetId: string; patch: SheetPatch; lists?: SheetLists; bars?: TokenBar[] }): TableState {
+  if (!Object.keys(p.patch).length && !hasListPatches(p.lists) && !p.bars) return state;
   const placementId = tokenSheetPlacement(p.sheetId);
   if (placementId) {
     if (!findPlacement(state.scenes, placementId)?.sheet) return state;
     return mapPlacement(state, placementId, (t) => ({
       ...t,
-      sheet: applySheetPatch(normalizeSheet(t.sheet), p.patch),
+      sheet: applySheetPatch(normalizeSheet(t.sheet), p.patch, p.lists),
       ...(p.bars && { bars: withStatusBars(p.bars) }),
     }));
   }
@@ -71,7 +75,7 @@ export function patchSheet(state: TableState, p: { sheetId: string; patch: Sheet
       e.id === p.sheetId
         ? {
             ...e,
-            sheet: applySheetPatch(normalizeSheet(e.sheet), p.patch),
+            sheet: applySheetPatch(normalizeSheet(e.sheet), p.patch, p.lists),
             ...(p.bars && { token: { ...(e.token ?? defaultToken(e.kind)), bars: withStatusBars(p.bars) } }),
           }
         : e,

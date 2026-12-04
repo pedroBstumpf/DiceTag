@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultToken, npcTokenOf, rollDice, type Scene, type TableEntry, type TableState, type WorldItem } from '../src/domain';
+import { applyCommand, defaultToken, normalizeSheet, npcTokenOf, rollDice, type Scene, type TableEntry, type TableState, type WorldItem } from '../src/domain';
 import { COMMAND_RULES, type RuleContext } from '../src/realtime/command-rules';
 import { COMMAND_SCHEMAS, COMMAND_TYPES } from '../src/realtime/command-schemas';
 import { eventVisibleTo, playerVision, projectLore, projectState } from '../src/realtime/projection';
@@ -728,6 +728,62 @@ describe('ficha: regras do servidor para o jogador', () => {
     });
   });
 
+  describe('listas por item (patchSheet.lists)', () => {
+    const lists = (l: object, viewer = ana, sheetId = 'pc-ana', state = table()) => run('patchSheet', { sheetId, patch: {}, lists: l }, viewer, state);
+    /** A ficha da Ana depois de o mestre já ter criado uma página nova (a tela da Ana ainda não a tem). */
+    const withGmPage = () => {
+      const state = table();
+      const ana0 = state.entries[0];
+      state.entries[0] = { ...ana0, sheet: { ...ana0.sheet!, notes: [...ana0.sheet!.notes, { id: 'mapa', title: 'Mapa', content: 'rotas' }] } };
+      return state;
+    };
+
+    it('junta à ficha gravada e repassa a lista final: a página do mestre não some', () => {
+      const result = lists({ notes: { edit: [{ id: 'background', set: { content: '<p>diário</p>' } }] } }, ana, 'pc-ana', withGmPage());
+      expect(result.ok).toBe(true);
+      expect(result.payload.lists).toBeUndefined();
+      expect(result.payload.patch.notes.map((n: { id: string }) => n.id)).toEqual(['background', 'journal', 'mapa']);
+      expect(result.payload.patch.notes[0].content).toBe('<p>diário</p>');
+    });
+
+    it('o mestre também: Aspecto do tema por item, o resto do tema como estava', () => {
+      const result = lists({ themes: { edit: [{ id: 'theme-1', lists: { tags: { edit: [{ id: 'forca', set: { level: 5 } }] } } }] } }, gm);
+      expect(result.ok).toBe(true);
+      const [theme] = result.payload.patch.themes;
+      expect(theme.name).toBe('Guerreira');
+      expect(theme.tags.map((t: { level: number }) => t.level)).toEqual([5, 4]);
+    });
+
+    it('confere o resultado com o esquema da ficha inteira (limites e texto rico limpo)', () => {
+      expect(lists({ themes: { edit: [{ id: 'theme-1', set: { name: null } }] } }, gm).ok).toBe(false);
+      expect(lists({ themes: { edit: [{ id: 'theme-1', lists: { tags: { edit: [{ id: 'forca', set: { level: 9 } }] } } }] } }, gm).ok).toBe(false);
+      const many = Array.from({ length: 101 }, (_, i) => ({ id: `r${i}`, name: 'R', level: 1, description: '' }));
+      expect(lists({ relations: { add: many } }, gm).ok).toBe(false);
+      const dirty = lists({ notes: { add: [{ id: 'p', title: 'P', content: '<p onclick="x()">oi</p><script>x()</script>' }] } });
+      expect(dirty.payload.patch.notes.at(-1).content).toBe('<p>oi</p>');
+    });
+
+    it('formato estrito: campo desconhecido no item, sublista que não existe ou lista que não vai por item', () => {
+      expect(lists({ notes: { edit: [{ id: 'background', set: { admin: true } }] } }).ok).toBe(false);
+      expect(lists({ notes: { edit: [{ id: 'background', lists: { tags: {} } }] } }).ok).toBe(false);
+      expect(lists({ labels: { add: [] } }).ok).toBe(false);
+    });
+
+    it('as regras do jogador valem para o resultado: SN e item novo no inventário', () => {
+      expect(lists({ studies: { edit: [{ id: 'study-1', set: { sn: 9 } }] } }).reason).toMatch(/SN/);
+      expect(lists({ studies: { edit: [{ id: 'study-1', set: { sa: 2 } }] } }).ok).toBe(true);
+      expect(lists({ inventory: { add: [{ id: 'linha', itemId: 'reliquia' }] } }).ok).toBe(false);
+      expect(lists({ inventory: { add: [{ id: 'linha', itemId: 'espada' }] } }).payload.patch.inventory).toEqual([{ id: 'linha', itemId: 'espada' }]);
+      expect(lists({ notes: {} }, ana, 'pc-bia').ok).toBe(false);
+    });
+
+    it('cópia da ficha no token de NPC', () => {
+      const result = lists({ relations: { add: [{ id: 'r', name: 'Rei', level: 2, description: '' }] } }, gm, 'npc:t-orc');
+      expect(result.ok).toBe(true);
+      expect(result.payload.patch.relations).toEqual([{ id: 'r', name: 'Rei', level: 2, description: '' }]);
+    });
+  });
+
   it('token novo do jogador leva só a posição (ficha, barras e liberações vêm da ficha de origem)', () => {
     const placement = { id: 't-pet', entryId: 'npc-pet', x: 1, y: 1, bars: bars(), sheet: sheet(['forjada']), size: 6, sheetPublic: true };
     expect(run('placeToken', { sceneId: 's1', placement }).payload.placement).toEqual({ id: 't-pet', entryId: 'npc-pet', x: 1, y: 1 });
@@ -1004,8 +1060,13 @@ describe('rolagem no servidor', () => {
       expect(out.ok && out.message.roll).toMatchObject({ modifier: 1, itemModifier: 0 });
     });
 
-    type Saved = { patch: { sheet: { studies: { sa: number; tagId?: string }[]; themes: { tags: { id: string; text: string; level: number }[] }[] } } };
-    const savedSheet = (out: ReturnType<typeof go>) => (out.ok ? (out.commands.find((c) => c.type === 'updateEntry')?.payload as Saved | undefined)?.patch.sheet : undefined);
+    /** A ficha depois de aplicar o que a rolagem gravou (só os itens que mudaram, `patchSheet.lists`). */
+    const savedSheet = (out: ReturnType<typeof go>, state = armed()) => {
+      if (!out.ok) return undefined;
+      const save = out.commands.find((c) => c.type === 'patchSheet');
+      if (!save) return undefined;
+      return normalizeSheet(applyCommand(state, save).entries.find((e) => e.id === 'pc-ana')?.sheet);
+    };
     const chatOf = (out: ReturnType<typeof go>) =>
       out.ok ? out.commands.filter((c) => c.type === 'addChatMessage').map((c) => (c.payload as { message: { text?: string } }).message.text) : [];
 
@@ -1023,7 +1084,7 @@ describe('rolagem no servidor', () => {
       const state = armed();
       const longId = 'e'.repeat(64);
       (state.entries[0].sheet as { studies: object[] }).studies = [{ id: longId, text: 'Esgrima', sa: 2, sn: 3 }];
-      const created = savedSheet(go({ sheetId: 'pc-ana', roll: roll(), label: '', icon: '', studies: [longId] }, state))?.themes[0].tags.at(-1);
+      const created = savedSheet(go({ sheetId: 'pc-ana', roll: roll(), label: '', icon: '', studies: [longId] }, state), state)?.themes[0].tags.at(-1);
       expect(created?.text).toBe('Esgrima');
       expect(created?.id.length).toBeLessThanOrEqual(64);
     });
@@ -1033,10 +1094,34 @@ describe('rolagem no servidor', () => {
       // Força (nível 3): SN 18; com SA 17, um sucesso basta
       (state.entries[0].sheet as { studies: object[] }).studies = [{ id: 'esgrima', text: 'Força', sa: 17, sn: 0, tagId: 'forca' }];
       const out = go({ sheetId: 'pc-ana', roll: roll(['forca']), label: '', icon: '' }, state);
-      const sheet = savedSheet(out);
+      const sheet = savedSheet(out, state);
       expect(sheet?.themes[0].tags.find((t) => t.id === 'forca')?.level).toBe(4);
       expect(sheet?.studies[0].sa).toBe(0);
       expect(chatOf(out)).toContain('⭐ Força subiu para o nível 4!');
+    });
+
+    it('grava só os itens que mudaram: a edição do mestre no mesmo tema não é desfeita', () => {
+      const state = armed();
+      (state.entries[0].sheet as { studies: object[] }).studies = [{ id: 'esgrima', text: 'Força', sa: 17, sn: 0, tagId: 'forca' }];
+      const out = go({ sheetId: 'pc-ana', roll: roll(['forca']), label: '', icon: '' }, state);
+      const save = out.ok ? out.commands.find((c) => c.type === 'patchSheet') : undefined;
+      expect(save?.payload).toEqual({
+        sheetId: 'pc-ana',
+        patch: {},
+        lists: {
+          themes: { edit: [{ id: 'theme-1', lists: { tags: { edit: [{ id: 'forca', set: { level: 4 } }] } } }] },
+          studies: { edit: [{ id: 'esgrima', set: { sa: 0 } }] },
+        },
+      });
+      // O mestre renomeou o tema e criou uma relação enquanto a rolagem acontecia
+      const edited = armed();
+      const pc = edited.entries[0].sheet as { themes: { name: string }[]; relations: object[] };
+      pc.themes[0].name = 'Mercenária';
+      pc.relations = [{ id: 'rei', name: 'Rei', level: 1, description: '' }];
+      const after = savedSheet(out, edited);
+      expect(after?.themes[0].name).toBe('Mercenária');
+      expect(after?.themes[0].tags.find((t) => t.id === 'forca')?.level).toBe(4);
+      expect(after?.relations).toHaveLength(1);
     });
 
     it('3d6 não treina estudo nem soma etiqueta', () => {

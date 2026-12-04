@@ -7,9 +7,18 @@ atualize aqui quando a regra mudar.
 - Personagens jogadores (`character`) e NPCs (ver "Ficha de NPC"). Dados em `CharacterSheet { race, subrace, size?, age?, labels,
   relations, themes, inventory, notes, eiros, storyPoints? }`, lidos sempre por `session.sheetOf(entry)` (preenche padrões: **3 temas** e as **páginas fixas** das anotações) e
   gravados por `updateSheet(entryId, patch)`, que manda só os campos alterados (comando `patchSheet`, `state/sheets.ts`;
-  quem aplica junta com a ficha atual). NPC-referência grava no bestiário; token de NPC antigo, ainda sem cópia própria,
-  recebe a primeira cópia inteira (`updatePlacement`). No servidor, o patch do jogador é juntado à ficha gravada e passa
-  pelas mesmas regras da ficha inteira (`playerSheetPatch` em `realtime/sheet-rules.ts`).
+  quem aplica junta com a ficha atual). **Listas com `id` vão por item** (`state/sheet-lists.ts` + spec): o serviço
+  compara a lista da tela com a ficha atual (`splitListFields`) e manda em `patchSheet.lists` só os itens novos, os
+  campos alterados de cada item, os removidos e a ordem final (só se mudou). Listas por item: `SHEET_LISTS` (relações,
+  temas — e, dentro deles, Aspectos e Defeitos —, estudos, inventário, anotações) e `GUILD_LISTS` (as mesmas da guilda,
+  pesquisas no lugar dos estudos, e a hierarquia com os cards de cada cargo). Duas pessoas em itens diferentes, ou em
+  campos diferentes do mesmo item, não se apagam; mesmo campo do mesmo item: vale o último. Itens fora da `order` (de
+  outra pessoa) ficam no fim; aplicar a mesma diferença duas vezes dá o mesmo resultado. Rótulos (texto sem id) e
+  barras continuam inteiros; o campo inteiro em `patch` continua aceito. NPC-referência grava no bestiário; token de
+  NPC antigo, ainda sem cópia própria, recebe a primeira cópia inteira (`updatePlacement`). No servidor, as listas por
+  item são juntadas à ficha gravada e conferidas pelo esquema estrito do campo (`realtime/sheet-lists.ts`), e o patch do
+  jogador passa pelas mesmas regras da ficha inteira (`playerSheetPatch` em `realtime/sheet-rules.ts`); o mestre e quem
+  enviou recebem os valores finais. A rolagem grava só os Aspectos e estudos que mudaram (`patchSheet`/`patchGuild` com `lists`).
 - **Aba Ficha** — cards em grade (container query):
   - **Básico:** imagem (= token), nome, raça, sub-raça, jogador dono ("Vincular à minha conta") e **rótulos** (texto livre, Enter adiciona).
     **Raça e sub-raça** são listas com as Raças do mundo aberto (na mesa, o mundo dela). Escolher aplica (`applyRace`, puro em `utils/race.ts` + spec):

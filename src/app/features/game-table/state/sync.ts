@@ -1,5 +1,6 @@
 import { TableState } from '../../../core/models/table-session.model';
 import { TableCommand, applyCommand } from './commands';
+import { FieldsAndLists, composeFieldPatches, hasListPatches } from './sheet-lists';
 
 /**
  * Reconciliação do cliente na mesa online (SPEC.md §1, item 4) — funções puras.
@@ -69,26 +70,33 @@ export function replaceState(sync: SyncState, state: TableState, version: number
 // --- Rajadas (arrastar, WASD, memória da névoa, digitação na ficha) --------
 
 /**
- * Campos da ficha editados digitando (cada tecla vira um `patchSheet` com o campo inteiro: a
- * lista de relações, os temas, os estudos, as páginas de anotações).
+ * Campos da ficha editados digitando (cada tecla vira um `patchSheet` com o item alterado da
+ * lista: uma relação, um tema, um estudo, uma página de anotações).
  */
 const TYPED_SHEET_FIELDS: ReadonlySet<string> = new Set(['relations', 'themes', 'studies', 'notes']);
 /** O mesmo na guilda: relações, temas, pesquisas, anotações e os cargos/legendas da hierarquia. */
 const TYPED_GUILD_FIELDS: ReadonlySet<string> = new Set(['relations', 'themes', 'researches', 'notes', 'hierarchy']);
 
+/** Comando de ficha (personagem, NPC ou guilda) por campo. */
+type SheetFieldsCommand = Extract<TableCommand, { type: 'patchSheet' | 'patchGuild' }>;
+
 /**
- * É digitação na ficha (ou na guilda)? Um `patchSheet`/`patchGuild` só com campos de texto (sem
- * barras de status). Vai ao servidor depois de uma pausa na digitação, não a cada tecla: a tela de
- * quem digita muda na hora; a dos outros, quando a pessoa para (ou sai do campo ou da mesa).
+ * É digitação na ficha (ou na guilda)? Um `patchSheet`/`patchGuild` só com campos de texto, inteiros
+ * ou por item (sem barras de status). Vai ao servidor depois de uma pausa na digitação, não a cada
+ * tecla: a tela de quem digita muda na hora; a dos outros, quando a pessoa para (ou sai do campo ou da mesa).
  */
-export function isSheetTyping(command: TableCommand): command is Extract<TableCommand, { type: 'patchSheet' | 'patchGuild' }> {
-  if (command.type === 'patchGuild') return typedFields(command.payload.patch, TYPED_GUILD_FIELDS);
+export function isSheetTyping(command: TableCommand): command is SheetFieldsCommand {
+  if (command.type === 'patchGuild') return typedFields(fieldsOf(command), TYPED_GUILD_FIELDS);
   if (command.type !== 'patchSheet' || command.payload.bars) return false;
-  return typedFields(command.payload.patch, TYPED_SHEET_FIELDS);
+  return typedFields(fieldsOf(command), TYPED_SHEET_FIELDS);
 }
 
-function typedFields(patch: object, allowed: ReadonlySet<string>): boolean {
-  const fields = Object.keys(patch);
+/** Campos que o comando de ficha toca: os inteiros e os das listas por item, sem repetir. */
+function fieldsOf(command: SheetFieldsCommand): string[] {
+  return [...new Set([...Object.keys(command.payload.patch), ...Object.keys(command.payload.lists ?? {})])];
+}
+
+function typedFields(fields: readonly string[], allowed: ReadonlySet<string>): boolean {
   return fields.length > 0 && fields.every((f) => allowed.has(f));
 }
 
@@ -98,7 +106,7 @@ function typedFields(patch: object, allowed: ReadonlySet<string>): boolean {
  */
 export function burstKey(command: TableCommand): string | null {
   if (isSheetTyping(command)) {
-    const fields = Object.keys(command.payload.patch).sort().join(',');
+    const fields = fieldsOf(command).sort().join(',');
     return command.type === 'patchGuild' ? `guild:${command.payload.entryId}:${fields}` : `sheet:${command.payload.sheetId}:${fields}`;
   }
   switch (command.type) {
@@ -119,9 +127,14 @@ export function burstKey(command: TableCommand): string | null {
   }
 }
 
-/** Junta uma rajada num comando só: movimentos viram um `moveTokens` com a última posição de cada token. */
+/**
+ * Junta uma rajada num comando só: movimentos viram um `moveTokens` com a última posição de cada
+ * token; digitação na ficha com listas por item junta as diferenças (cada página ou item editado
+ * no meio da rajada continua no comando). Valores absolutos: fica o último.
+ */
 export function mergeBurst(commands: readonly TableCommand[]): TableCommand {
   const last = commands[commands.length - 1];
+  if (isSheetTyping(last)) return mergeSheetTyping(commands, last);
   if (last.type !== 'moveToken' && last.type !== 'moveTokens') return last;
   const moves = new Map<string, { placementId: string; x: number; y: number }>();
   for (const c of commands) {
@@ -132,6 +145,19 @@ export function mergeBurst(commands: readonly TableCommand[]): TableCommand {
     }
   }
   return { type: 'moveTokens', payload: { moves: [...moves.values()] } };
+}
+
+/**
+ * Rajada de digitação na ficha: as diferenças por item somadas, na ordem (`composeFieldPatches`).
+ * Só com campos inteiros, o último comando já tem o valor final de tudo.
+ */
+function mergeSheetTyping(commands: readonly TableCommand[], last: SheetFieldsCommand): TableCommand {
+  const typing = commands.filter(isSheetTyping);
+  if (!typing.some((c) => hasListPatches(c.payload.lists))) return last;
+  let merged: FieldsAndLists = { patch: {} };
+  for (const c of typing) merged = composeFieldPatches(merged, c.payload);
+  const { lists: _lists, ...rest } = last.payload;
+  return { type: last.type, payload: { ...rest, patch: merged.patch, ...(merged.lists && { lists: merged.lists }) } } as TableCommand;
 }
 
 /**
@@ -154,7 +180,8 @@ export function squashPending(sync: SyncState, seqs: readonly number[], seq: num
 /**
  * Depois de uma queda, o `welcome` traz o estado do servidor e os pendentes desta tela somem. O que
  * pode voltar com segurança são os valores absolutos em rajada (digitação na ficha, mover tokens,
- * volume): reenviar o último valor dá o mesmo resultado mesmo que o servidor já o tenha aplicado.
+ * volume): reenviar o último valor dá o mesmo resultado mesmo que o servidor já o tenha aplicado
+ * (as diferenças por item da ficha também: aplicar duas vezes = aplicar uma, `sheet-lists.ts`).
  * Os demais (criar, apagar, mensagens) poderiam duplicar e ficam de fora. A memória da névoa também:
  * na mesa online quem a marca é o servidor, e uma máscara antiga apagaria o que foi explorado depois.
  * Devolve um comando por rajada (`mergeBurst`), na ordem em que cada uma começou.

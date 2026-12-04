@@ -25,6 +25,8 @@ import {
   STATUS_BARS,
   STREAMER_MAX_HOLD,
   STREAMER_MIN_HOLD,
+  type GUILD_LISTS,
+  type SHEET_LISTS,
   type CharacterSheet,
   type GuildSheet,
   type TableCommandType,
@@ -143,6 +145,9 @@ const sheetFields = {
   storyPoints: z.int().min(0).max(SHEET_STORY_POINTS).optional(),
 };
 
+/** Esquema de cada campo da ficha: confere a lista inteira depois de juntar a diferença por item. */
+export const SHEET_FIELD_SCHEMAS: Readonly<Record<string, z.ZodType>> = sheetFields;
+
 /** Ficha (personagem, NPC e cópia de token de NPC). Campos ausentes recebem o padrão em `normalizeSheet`. */
 export const sheetSchema = z.strictObject(sheetFields).partial();
 
@@ -197,10 +202,63 @@ const guildFields = {
 
 /** Ficha de guilda. Campos ausentes recebem o padrão em `normalizeGuild`. */
 export const guildSchema = z.strictObject(guildFields).partial();
+/** Esquema de cada campo da guilda (conferência depois de juntar a diferença por item). */
+export const GUILD_FIELD_SCHEMAS: Readonly<Record<string, z.ZodType>> = guildFields;
 /** Campos alterados da guilda (`patchGuild`); `null` apaga a imagem. */
 export const guildPatchSchema = z.strictObject({ ...guildFields, blobId: id.nullable() }).partial();
 /** Só compila se o esquema tiver exatamente os campos de `GuildSheet`. */
 export const GUILD_SCHEMA_IS_COMPLETE: SameKeys<z.infer<typeof guildSchema>, GuildSheet> = true;
+
+// --- Listas da ficha por item (`state/sheet-lists.ts`) -------------------------
+
+/** Itens por operação numa diferença (o maior campo, o inventário, tem até 500). */
+const MAX_LIST_OPS = 500;
+
+/** Campos alterados de um item: os do item, sem o id, todos opcionais; `null` apaga o campo. */
+function itemSetSchema(item: z.ZodObject) {
+  const fields = Object.entries(item.shape).filter(([key]) => key !== 'id');
+  return z.strictObject(Object.fromEntries(fields.map(([key, schema]) => [key, (schema as z.ZodType).nullable().optional()])));
+}
+
+/**
+ * Diferença de uma lista com ids: removidos, alterados (campos e sublistas por item), novos e a
+ * ordem final. Os itens novos e os campos já passam pelo esquema do item; a lista que resulta de
+ * juntar a diferença à atual é conferida de novo, inteira, nas regras (`sheet-lists.ts`).
+ */
+function listPatchSchema<T extends z.ZodObject, N extends Record<string, z.ZodType> = Record<never, z.ZodType>>(item: T, nested: N = {} as N) {
+  const edit = z.strictObject({ id, set: itemSetSchema(item).optional(), lists: z.strictObject(nested).partial().optional() });
+  return z.strictObject({
+    remove: z.array(id).max(MAX_LIST_OPS).optional(),
+    edit: z.array(edit).max(MAX_LIST_OPS).optional(),
+    add: z.array(item).max(MAX_LIST_OPS).optional(),
+    order: z.array(id).max(MAX_LIST_OPS).optional(),
+  });
+}
+
+/** Listas por item da ficha (`patchSheet.lists`): as mesmas de `SHEET_LISTS`. */
+const sheetListsSchema = z
+  .strictObject({
+    relations: listPatchSchema(relation),
+    themes: listPatchSchema(theme, { tags: listPatchSchema(themeTag), flaws: listPatchSchema(flaw) }),
+    studies: listPatchSchema(study),
+    inventory: listPatchSchema(inventoryEntry),
+    notes: listPatchSchema(notePage),
+  })
+  .partial();
+/** Listas por item da guilda (`patchGuild.lists`): as mesmas de `GUILD_LISTS`. */
+const guildListsSchema = z
+  .strictObject({
+    relations: listPatchSchema(relation),
+    themes: listPatchSchema(guildTheme, { tags: listPatchSchema(guildAspect) }),
+    researches: listPatchSchema(study),
+    inventory: listPatchSchema(inventoryEntry),
+    notes: listPatchSchema(notePage),
+    hierarchy: listPatchSchema(guildRank, { members: listPatchSchema(guildMember) }),
+  })
+  .partial();
+/** Só compilam se os esquemas tiverem exatamente as listas por item do front-end. */
+export const SHEET_LISTS_ARE_COMPLETE: SameKeys<z.infer<typeof sheetListsSchema>, typeof SHEET_LISTS> = true;
+export const GUILD_LISTS_ARE_COMPLETE: SameKeys<z.infer<typeof guildListsSchema>, typeof GUILD_LISTS> = true;
 
 /** Giro da imagem do token: graus inteiros de 0 a 359. */
 const rotation = z.int().min(0).max(359);
@@ -421,8 +479,8 @@ export const COMMAND_SCHEMAS = {
   assignEntry: z.strictObject({ entryId: id, userId: accountId.nullable() }),
   removeEntry: z.strictObject({ entryId: id }),
   // `bars`: só o servidor define (raça que muda o máximo); a regra ignora o que o jogador mandar
-  patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, bars: z.array(barSchema).max(20).optional() }),
-  patchGuild: z.strictObject({ entryId: id, patch: guildPatchSchema }),
+  patchSheet: z.strictObject({ sheetId: sheetRef, patch: sheetPatchSchema, lists: sheetListsSchema.optional(), bars: z.array(barSchema).max(20).optional() }),
+  patchGuild: z.strictObject({ entryId: id, patch: guildPatchSchema, lists: guildListsSchema.optional() }),
   setGuildMembers: z.strictObject({ entryId: id, userIds: z.array(accountId).max(100) }),
   setSoundMaster: z.strictObject({ volume: z.number().min(0).max(1) }),
   // offset: ponto da faixa (ms) ao avançar ou voltar; até 24 h

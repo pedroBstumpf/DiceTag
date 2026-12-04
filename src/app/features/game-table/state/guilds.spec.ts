@@ -38,9 +38,24 @@ describe('comandos da guilda', () => {
     expect(guildOf(s).bars).toHaveLength(5);
   });
 
+  it('listas por item: o membro de um cargo e o título de outro, ao mesmo tempo', () => {
+    const ranks = [
+      { id: 'topo', title: 'Mestre', members: [] },
+      { id: 'base', title: 'Aprendizes', members: [] },
+    ];
+    let s = patchGuild(table(), { entryId: 'guilda', patch: { hierarchy: ranks } });
+    s = patchGuild(s, { entryId: 'guilda', patch: {}, lists: { hierarchy: { edit: [{ id: 'topo', lists: { members: { add: [{ id: 'm', entryId: 'heroi' }] } } }] } } });
+    s = patchGuild(s, { entryId: 'guilda', patch: {}, lists: { hierarchy: { edit: [{ id: 'base', set: { title: 'Novatos' } }] } } });
+    expect(guildOf(s).hierarchy).toEqual([
+      { id: 'topo', title: 'Mestre', members: [{ id: 'm', entryId: 'heroi' }] },
+      { id: 'base', title: 'Novatos', members: [] },
+    ]);
+  });
+
   it('sem efeito: patch vazio, entrada que não é guilda ou inexistente', () => {
     const s = table();
     expect(patchGuild(s, { entryId: 'guilda', patch: {} })).toBe(s);
+    expect(patchGuild(s, { entryId: 'guilda', patch: {}, lists: {} })).toBe(s);
     expect(patchGuild(s, { entryId: 'heroi', patch: { eiros: 1 } })).toBe(s);
     expect(patchGuild(s, { entryId: 'nada', patch: { eiros: 1 } })).toBe(s);
   });

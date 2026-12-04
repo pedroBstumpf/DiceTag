@@ -76,5 +76,21 @@ describe('ficha por campo', () => {
     expect(patchSheet(s, { sheetId: 'musica', patch: { eiros: 1 } })).toBe(s);
     expect(patchSheet(s, { sheetId: 'nada', patch: { eiros: 1 } })).toBe(s);
     expect(patchSheet(s, { sheetId: 'heroi', patch: {} })).toBe(s);
+    expect(patchSheet(s, { sheetId: 'heroi', patch: {}, lists: {} })).toBe(s);
+  });
+
+  it('listas por item: jogador no Jornal e mestre numa página nova, as duas ficam', () => {
+    let s = patchSheet(table(), { sheetId: 'heroi', patch: {}, lists: { notes: { edit: [{ id: 'journal', set: { content: 'Chegamos' } }] } } });
+    s = patchSheet(s, { sheetId: 'heroi', patch: {}, lists: { notes: { add: [{ id: 'mapa', title: 'Mapa', content: '' }] } } });
+    const notes = s.entries.find((e) => e.id === 'heroi')?.sheet?.notes;
+    expect(notes?.map((n) => n.id)).toEqual(['background', 'journal', 'mapa']);
+    expect(notes?.find((n) => n.id === 'journal')?.content).toBe('Chegamos');
+  });
+
+  it('listas por item também na cópia do token de NPC, depois dos campos inteiros', () => {
+    const s = patchSheet(table(), { sheetId: 'npc:t-copia', patch: { eiros: 1 }, lists: { relations: { add: [{ id: 'r', name: 'Rei', level: 2, description: '' }] } } });
+    const sheet = findPlacement(s.scenes, 't-copia')?.sheet;
+    expect(sheet?.eiros).toBe(1);
+    expect(sheet?.relations.map((r) => r.name)).toEqual(['Rei']);
   });
 });
