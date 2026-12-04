@@ -1,4 +1,3 @@
-import { createReadStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -7,7 +6,9 @@ import { audit } from '../../lib/audit';
 import { HttpError, badRequest, forbidden, notFound, parse } from '../../lib/errors';
 import { idSchema, newId } from '../../lib/ids';
 import { receiveUpload } from '../../lib/upload';
+import type { RealtimeHub } from '../../realtime/hub';
 import { declaredTypeMatches } from '../../security/file-type';
+import { FileAccess } from '../../services/file-access';
 import { requireAuth } from '../plugins/auth';
 import { UPLOAD_RATE_LIMIT } from '../plugins/security';
 
@@ -27,12 +28,16 @@ const QUOTA_FULL = 'Espaço de arquivos esgotado (da conta ou da mesa).';
  * - tipo conferido pelos bytes, pela extensão e pelo tipo declarado (`security/file-type.ts`):
  *   só imagens raster e áudio; SVG/HTML recusados;
  * - nome escolhido pelo servidor (UUID); o nome original é descartado;
+ * - conteúdo igual a um já guardado não ocupa espaço de novo (`FilesRepository`: conteúdo compartilhado);
  * - escopo: `tableId` (membro da mesa) ou `worldId` (dono do mundo) define quem pode baixar.
  *
- * Download: só quem enviou, membros da mesa do arquivo ou de mesas do mundo do arquivo; com
- * `nosniff`, CSP `sandbox` e o tipo detectado (o navegador nunca executa o conteúdo).
+ * Download: só quem enviou, membros da mesa do arquivo ou de mesas do mundo do arquivo e, se for
+ * jogador, só o que a projeção entrega a ele (`FileAccess`); com `nosniff`, CSP `sandbox` e o tipo
+ * detectado (o navegador nunca executa o conteúdo).
  */
-export async function fileRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
+export async function fileRoutes(app: FastifyInstance, ctx: AppContext, hub: RealtimeHub): Promise<void> {
+  const access = new FileAccess(ctx, hub);
+
   app.post('/files', { config: UPLOAD_RATE_LIMIT }, async (req, reply) => {
     const { user } = requireAuth(req);
     const scope = parse(uploadQuery, req.query);
@@ -61,12 +66,14 @@ export async function fileRoutes(app: FastifyInstance, ctx: AppContext): Promise
       }
       const record = { id, ownerId: user.id, tableId: scope.tableId ?? null, worldId: scope.worldId ?? null, ...received, createdAt: Date.now() };
       if (!(await ctx.files.commit(record, temp, quota))) throw new HttpError(413, QUOTA_FULL);
+      // Conteúdo repetido não usa o temporário: some antes da resposta
+      await rm(temp, { force: true });
       return reply.code(201).send({ file: { id, mime: received.mime, size: received.size } });
     } catch (err) {
       if (err instanceof HttpError) audit(req.log, 'upload.recusado', { userId: user.id, status: err.statusCode, motivo: err.message });
       throw err;
     } finally {
-      // Recusado no meio do caminho: o temporário some (depois do registro, ele já foi movido)
+      // Recusado no meio do caminho: o temporário some (depois do registro, ele já foi guardado ou apagado)
       await rm(temp, { force: true });
     }
   });
@@ -74,9 +81,9 @@ export async function fileRoutes(app: FastifyInstance, ctx: AppContext): Promise
   app.get('/files/:id', async (req, reply) => {
     const { user } = requireAuth(req);
     const { id } = parse(fileParams, req.params);
-    // Sem permissão = 404 (não revela que o arquivo existe)
+    // Sem permissão = 404 (não revela que o arquivo existe); jogador só o que a projeção entrega a ele
     const file = ctx.files.findAccessible(id, user.id);
-    if (!file) throw notFound('Arquivo não encontrado.');
+    if (!file || !access.canDownload(file, user.id)) throw notFound('Arquivo não encontrado.');
     return reply
       .header('Content-Type', file.mime)
       .header('Content-Length', file.size)
@@ -85,7 +92,7 @@ export async function fileRoutes(app: FastifyInstance, ctx: AppContext): Promise
       .header('X-Content-Type-Options', 'nosniff')
       // O conteúdo de um id nunca muda: o navegador pode guardar (só para esta conta)
       .header('Cache-Control', 'private, max-age=86400, immutable')
-      .send(createReadStream(ctx.files.pathOf(file.id)));
+      .send(await ctx.files.open(file));
   });
 
   /** Excluir: quem enviou, ou o mestre da mesa do arquivo. */

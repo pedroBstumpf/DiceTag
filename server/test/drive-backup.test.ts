@@ -104,7 +104,7 @@ describe('backup completo e restauração', () => {
   function fakeApp() {
     const db = openDatabase(join(dir, 'zehenia.db'));
     db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES ('u', 'a@b.co', 'A', 'h', 0)").run();
-    db.prepare("INSERT INTO files (id, owner_id, mime, size, sha256, created_at) VALUES ('f1', 'u', 'image/png', 3, 'x', 0)").run();
+    db.prepare("INSERT INTO files (id, owner_id, mime, size, sha256, created_at, content_key) VALUES ('f1', 'u', 'image/png', 3, 'x', 0, 'f1')").run();
     const filesDir = join(dir, 'arquivos');
     mkdirSync(filesDir);
     writeFileSync(join(filesDir, 'f1'), 'png');

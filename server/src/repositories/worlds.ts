@@ -99,6 +99,11 @@ export class WorldsRepository {
     return row ? { item: JSON.parse(row.data) as unknown, version: Number(row.version) } : null;
   }
 
+  /** Uso interno: os itens de todos os mundos, em JSON (limpeza dos arquivos sem uso). */
+  allItemsJson(): string[] {
+    return (this.db.prepare('SELECT data FROM world_items').all() as { data: string }[]).map((r) => r.data);
+  }
+
   countItems(worldId: string): number {
     return Number((this.db.prepare('SELECT COUNT(*) AS n FROM world_items WHERE world_id = ?').get(worldId) as { n: number }).n);
   }

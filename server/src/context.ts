@@ -12,6 +12,7 @@ import { AuthService } from './services/auth.service';
 import { NO_HOST_CONTROL, ipcHostControl, type HostControl } from './services/host-control';
 import { LibraryService } from './services/library.service';
 import { createMailer, type Mailer } from './services/mailer';
+import { DiskFileStorage } from './storage/disk-storage';
 
 /**
  * Dependências do servidor montadas num lugar só (injeção manual, sem framework de DI).
@@ -45,7 +46,7 @@ export function createContext(config: Config, db: Db): AppContext {
     users,
     worlds,
     tables: new TablesRepository(db),
-    files: new FilesRepository(db, config.FILES_DIR),
+    files: new FilesRepository(db, new DiskFileStorage(config.FILES_DIR)),
     tokens,
     auth: new AuthService(db, users, sessions, worlds, hasher, tokens, config, resets),
     mailer: createMailer(config),

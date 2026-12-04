@@ -104,7 +104,7 @@ describe('backup e teste de restauração', () => {
     const files = join(dir, 'files');
     mkdirSync(files);
     db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES ('u', 'a@b.co', 'A', 'h', 0)").run();
-    db.prepare("INSERT INTO files (id, owner_id, mime, size, sha256, created_at) VALUES ('f1', 'u', 'image/png', 3, 'x', 0)").run();
+    db.prepare("INSERT INTO files (id, owner_id, mime, size, sha256, created_at, content_key) VALUES ('f1', 'u', 'image/png', 3, 'x', 0, 'f1')").run();
     writeFileSync(join(files, 'f1'), 'png');
     writeFileSync(join(files, 'f2.part'), 'envio interrompido');
 
