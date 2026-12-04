@@ -47,7 +47,7 @@ export class ItemCard {
   readonly src = signal<string | null>(null);
 
   constructor() {
-    // Carrega a imagem do IndexedDB (cancelado se a imagem mudar antes de terminar)
+    // Carrega a imagem (cancelado se a imagem mudar antes de terminar)
     effect(async (onCleanup) => {
       const blobId = this.blobId();
       this.src.set(null);

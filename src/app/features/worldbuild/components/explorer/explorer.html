@@ -289,16 +289,16 @@
 <mat-menu #worldMenu="matMenu">
   <p class="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">Mundos</p>
   @for (world of worlds.worlds(); track world.id) {
-    <button mat-menu-item (click)="worlds.select(world.id)">
-      <mat-icon [class]="world.id === worlds.activeId() ? 'text-astral-300' : 'text-slate-500'">
-        {{ world.id === worlds.activeId() ? 'radio_button_checked' : 'radio_button_unchecked' }}
+    <button mat-menu-item (click)="selectWorld(world.id)">
+      <mat-icon [class]="world.id === activeWorldId() ? 'text-astral-300' : 'text-slate-500'">
+        {{ world.id === activeWorldId() ? 'radio_button_checked' : 'radio_button_unchecked' }}
       </mat-icon>
       <span>{{ world.name }}</span>
     </button>
   }
-  <button mat-menu-item [disabled]="!worlds.canCreate()" (click)="createWorld()">
+  <button mat-menu-item [disabled]="!canCreateWorld()" (click)="createWorld()">
     <mat-icon class="text-astral-300">add</mat-icon>
-    <span>{{ worlds.canCreate() ? 'Novo mundo' : 'Novo mundo (limite de ' + maxWorlds + ')' }}</span>
+    <span>{{ canCreateWorld() ? 'Novo mundo' : 'Novo mundo (limite de ' + maxWorlds + ')' }}</span>
   </button>
   <button mat-menu-item (click)="renamingWorld.set(true)">
     <mat-icon>edit</mat-icon>

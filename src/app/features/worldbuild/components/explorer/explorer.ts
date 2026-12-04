@@ -5,10 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
 import { WORLD_ITEM_META, WorldItem, WorldItemType } from '../../../../core/models/world-item.model';
 import { MAX_WORLDS } from '../../../../core/models/world.model';
 import { ITEM_DRAG_TYPE, ItemDragData, QUICKBAR_DRAG_TYPE, QuickbarRef } from '../../../../core/models/table-session.model';
-import { WorldsService } from '../../../../core/services/worlds.service';
+import { ServerWorldsService } from '../../../../core/services/server-worlds.service';
 import { AutoFocus } from '../../../../shared/directives/auto-focus.directive';
 import { WorldbuildService, byTreeOrder } from '../../services/worldbuild.service';
 
@@ -132,28 +133,60 @@ export class Explorer {
     return parentId ? this.service.childrenOf(parentId).filter((i) => visible(i.id)) : this.visibleRoots();
   }
 
-  // --- Mundos --------------------------------------------------------------
-  readonly worlds = inject(WorldsService);
+  // --- Mundos (do servidor; o seletor só aparece na página do Worldbuild) ---
+  readonly worlds = inject(ServerWorldsService);
+  private readonly router = inject(Router);
   readonly maxWorlds = MAX_WORLDS;
   readonly renamingWorld = signal(false);
+  /** Id do mundo aberto. */
+  readonly activeWorldId = computed(() => this.service.online()?.worldId ?? null);
+  /** Ainda cabe outro mundo? (o servidor confere de novo) */
+  readonly canCreateWorld = computed(() => this.worlds.worlds().length < MAX_WORLDS);
 
-  createWorld(): void {
-    void this.worlds.create();
+  /** Abre outro mundo na página do Worldbuild. */
+  selectWorld(id: string): void {
+    if (id !== this.activeWorldId()) void this.router.navigate(['/worldbuild'], { queryParams: { servidor: id } });
   }
 
-  finishWorldRename(value: string): void {
-    if (!this.renamingWorld()) return;
-    const id = this.worlds.activeId();
-    void this.worlds.rename(id, value);
+  /** Cria um mundo ("Mundo 2"…) e o abre. */
+  async createWorld(): Promise<void> {
+    const names = new Set(this.worlds.worlds().map((w) => w.name));
+    let name = `Mundo ${this.worlds.worlds().length + 1}`;
+    for (let n = this.worlds.worlds().length + 2; names.has(name); n++) name = `Mundo ${n}`;
+    try {
+      const world = await this.worlds.create(name);
+      this.selectWorld(world.id);
+    } catch (error) {
+      this.snackBar.open(`Mundo não criado: ${errorText(error)}`);
+    }
+  }
+
+  async finishWorldRename(value: string): Promise<void> {
+    const id = this.activeWorldId();
+    if (!this.renamingWorld() || !id) return;
     this.renamingWorld.set(false);
+    try {
+      await this.worlds.rename(id, value);
+      if (value.trim()) this.service.retitle(value.trim());
+    } catch (error) {
+      this.snackBar.open(`Nome não salvo: ${errorText(error)}`);
+    }
   }
 
-  /** Exclui o mundo aberto (com confirmação; só se nenhuma mesa se passa nele). */
+  /** Exclui o mundo aberto (com confirmação; o servidor recusa se alguma mesa se passa nele). */
   async removeWorld(): Promise<void> {
-    const world = this.worlds.active();
-    if (!world || !confirm(`Excluir o mundo "${world.name}" e todos os itens dele? Isso não pode ser desfeito.`)) return;
-    const error = await this.worlds.remove(world.id);
-    this.snackBar.open(error ?? `Mundo "${world.name}" excluído.`);
+    const id = this.activeWorldId();
+    const name = this.service.title();
+    if (!id || !confirm(`Excluir o mundo "${name}" e todos os itens dele? Isso não pode ser desfeito.`)) return;
+    try {
+      await this.worlds.remove(id);
+    } catch (error) {
+      this.snackBar.open(`Mundo não excluído: ${errorText(error)}`);
+      return;
+    }
+    this.snackBar.open(`Mundo "${name}" excluído.`);
+    const next = this.worlds.preferred();
+    if (next) this.selectWorld(next);
   }
 
   // --- Abas ----------------------------------------------------------------
@@ -345,4 +378,9 @@ export class Explorer {
       return next;
     });
   }
+}
+
+/** Mensagem de erro pronta para a tela (o servidor já manda o motivo em português). */
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : 'erro desconhecido.';
 }

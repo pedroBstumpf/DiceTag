@@ -87,7 +87,7 @@ export class OnlinePlayers {
 
   // --- Ping ---------------------------------------------------------------------------
 
-  /** Nível do ping da pessoa; na mesa local não há servidor (só "conectado"). */
+  /** Nível do ping da pessoa; sem sala não há servidor (só "conectado"). */
   pingLevelOf(person: RoomIdentity): PingLevel | 'local' {
     return this.session.online() ? pingLevel(person.ping) : 'local';
   }
@@ -97,7 +97,7 @@ export class OnlinePlayers {
     return PING_DOT[this.pingLevelOf(person)];
   }
 
-  /** Dica do círculo: qualidade e valor do ping (mesa local: nada). */
+  /** Dica do círculo: qualidade e valor do ping (sem sala: nada). */
   pingTooltip(person: RoomIdentity): string {
     return this.session.online() ? pingText(person.ping) : '';
   }

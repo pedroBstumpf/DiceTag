@@ -1,13 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DEFAULT_STATUS_MAX, defaultSheet, defaultToken } from '../../../core/models/table-session.model';
 import { WORLD_ITEM_META, WorldItem, WorldItemType, rebaseNpcItem, worldItemBlobIds } from '../../../core/models/world-item.model';
-import { worldbuildKey } from '../../../core/models/world.model';
-import { AuthService } from '../../../core/services/auth.service';
-import { FileStore, LocalFileStore } from '../../../core/services/file-store';
+import { FileStore, MemoryFileStore } from '../../../core/services/file-store';
 import { ServerApiService, ServerError } from '../../../core/services/server-api.service';
 import { ServerFileStore } from '../../../core/services/server-file-store';
-import { StorageService } from '../../../core/services/storage.service';
-import { WorldsService } from '../../../core/services/worlds.service';
+import { deskKey } from '../../../core/services/server-worlds.service';
 import { newId } from '../../../core/utils/id';
 import { OpenWindow } from '../../../shared/services/window-manager.service';
 import { mergeItem } from '../utils/merge-item';
@@ -29,7 +26,7 @@ export interface OnlineWorld {
   canEdit: boolean;
 }
 
-/** Espera para agrupar edições antes de gravar no servidor (no navegador: 300 ms). */
+/** Espera para agrupar edições antes de gravar no servidor. */
 const ONLINE_SAVE_MS = 1000;
 /** Espera antes de tentar de novo uma gravação que falhou por conexão ou limite de taxa. */
 const ONLINE_RETRY_MS = 5000;
@@ -44,32 +41,24 @@ function fitsKeepalive(body: unknown): boolean {
 const MAX_CONFLICTS = 3;
 
 /**
- * Fonte única de dados do Worldbuild aberto. Duas origens, com a mesma interface para as telas:
- *
- * - **Navegador** (padrão): o mundo aberto do usuário (`WorldsService.activeId`), salvo no IndexedDB
- *   como um único registro por mundo; trocar de mundo ou de usuário grava as pendências na chave
- *   antiga antes de carregar a nova.
- * - **Servidor** (`openOnline`): o mundo da mesa online. Cada item alterado é gravado sozinho
- *   (agrupado por `ONLINE_SAVE_MS`). O jogador recebe só o que o servidor projeta para ele e busca
- *   de novo quando o mundo muda (`refreshOnline`).
+ * Fonte única de dados do Worldbuild aberto: um mundo do servidor (`openOnline`), o da mesa online
+ * ou o que o mestre prepara na página Worldbuild. Cada item alterado é gravado sozinho (agrupado por
+ * `ONLINE_SAVE_MS`). O jogador recebe só o que o servidor projeta para ele e busca de novo quando o
+ * mundo muda (`refreshOnline`). Sem mundo aberto, a lista fica vazia.
  *
  * Os itens formam uma árvore (parentId). Imagens ficam à parte (`FileStore`), para não pesar a lista.
  */
 @Injectable({ providedIn: 'root' })
 export class WorldbuildService {
-  private readonly storage = inject(StorageService);
-  private readonly auth = inject(AuthService);
-  private readonly worlds = inject(WorldsService);
   private readonly api = inject(ServerApiService);
-  private readonly localFiles = inject(LocalFileStore);
 
-  // --- Origem: navegador ou servidor ---------------------------------------
-  /** Mundo do servidor aberto (null = o mundo deste navegador). */
+  // --- Mundo aberto --------------------------------------------------------
+  /** Mundo do servidor aberto (null = nenhum). */
   readonly online = signal<OnlineWorld | null>(null);
   /** Nome do mundo do servidor (o jogador vê só "Lore"). */
   private readonly onlineName = signal('');
-  /** Onde ficam as imagens do mundo aberto. */
-  private files: FileStore = this.localFiles;
+  /** Onde ficam as imagens do mundo aberto (na memória enquanto nenhum está aberto). */
+  private files: FileStore = new MemoryFileStore();
   /** Problema ao falar com o servidor, para a página mostrar. */
   readonly notice = signal<{ text: string } | null>(null);
   /** Itens alterados e excluídos ainda não enviados. */
@@ -91,7 +80,7 @@ export class WorldbuildService {
   private serverVersions = false;
 
   /** Nome exibido no cabeçalho do explorador: o do mundo aberto. */
-  readonly title = computed(() => (this.online() ? this.onlineName() : (this.worlds.active()?.name ?? 'Worldbuild')));
+  readonly title = computed(() => (this.online() ? this.onlineName() : 'Worldbuild'));
 
   // --- Estado --------------------------------------------------------------
   private readonly _items = signal<WorldItem[]>([]);
@@ -114,8 +103,6 @@ export class WorldbuildService {
    */
   readonly desk = signal<OpenWindow[]>([]);
 
-  /** Chave do usuário cujos dados estão (ou estão sendo) carregados. */
-  private storageKey: string | null = null;
   private saveTimer?: ReturnType<typeof setTimeout>;
   /** Chave da mesa de trabalho do mundo aberto e a gravação pendente dela. */
   private deskKey: string | null = null;
@@ -126,37 +113,26 @@ export class WorldbuildService {
     // Garante que nada se perca ao fechar ou recarregar a aba
     window.addEventListener('pagehide', () => this.flush(true));
 
-    // Recarrega os itens quando o usuário ou o mundo aberto mudam (depois de a lista de mundos carregar)
+    // Recarrega os itens quando o mundo aberto muda
     effect(() => {
-      const user = this.auth.user();
-      const ready = this.worlds.loaded();
-      const worldId = this.worlds.activeId();
       const online = this.online();
       untracked(() => {
-        // Grava as pendências do mundo/usuário anterior antes de trocar a chave
-        this.flush();
+        this.flushDesk();
         this.loaded.set(false);
         this._items.set([]);
         this.desk.set([]);
         this.forgetVersions();
-        this.files = online ? new ServerFileStore(this.api, { worldId: online.worldId }) : this.localFiles;
-        if (online) {
-          this.storageKey = null;
-          // A mesa de trabalho é uma preferência deste navegador, mesmo com o mundo no servidor
-          this.deskKey = online.canEdit ? `desk:servidor:${online.worldId}` : null;
-          void this.loadOnline(online);
-          return;
-        }
-        this.storageKey = user && ready ? worldbuildKey(user.id, worldId) : null;
-        this.deskKey = user && ready ? `desk:${user.id}:${worldId}` : null;
-        if (this.storageKey) void this.load(this.storageKey);
+        this.files = online ? new ServerFileStore(this.api, { worldId: online.worldId }) : new MemoryFileStore();
+        // A mesa de trabalho é uma preferência deste navegador, guardada por mundo (só para o dono)
+        this.deskKey = online?.canEdit ? deskKey(online.worldId) : null;
+        if (online) void this.loadOnline(online);
       });
     });
   }
 
   // --- Mundo do servidor -----------------------------------------------------
 
-  /** Passa a usar um mundo do servidor. O mundo deste navegador fica guardado, sem mudança. */
+  /** Passa a usar um mundo do servidor, gravando antes o que falta enviar do anterior. */
   openOnline(world: OnlineWorld): void {
     const current = this.online();
     if (current?.worldId === world.worldId && current.tableId === world.tableId && current.canEdit === world.canEdit) return;
@@ -166,7 +142,12 @@ export class WorldbuildService {
     this.online.set(world);
   }
 
-  /** Volta ao mundo deste navegador, gravando antes o que falta enviar. */
+  /** O mundo aberto foi renomeado (o servidor já gravou): o cabeçalho mostra o nome novo. */
+  retitle(name: string): void {
+    if (this.online()) this.onlineName.set(name);
+  }
+
+  /** Fecha o mundo aberto, gravando antes o que falta enviar. */
   closeOnline(): void {
     if (!this.online()) return;
     clearTimeout(this.refreshTimer);
@@ -215,8 +196,7 @@ export class WorldbuildService {
       const path = world.canEdit ? `/worlds/${encodeURIComponent(world.worldId)}/items` : `/tables/${encodeURIComponent(world.tableId ?? '')}/lore`;
       const { items, versions } = await this.api.get<{ items: WorldItem[]; versions?: Record<string, number> }>(path);
       const name = world.canEdit ? (await this.api.get<{ worlds: { id: string; name: string }[] }>('/worlds')).worlds.find((w) => w.id === world.worldId)?.name : 'Lore';
-      const deskKey = this.deskKey;
-      const desk = deskKey ? ((await this.storage.get<OpenWindow[]>(deskKey)) ?? []) : [];
+      const desk = readDesk(this.deskKey);
       // Outro carregamento começou, ou o mundo mudou no meio: descarta
       if (seq !== this.loadSeq || this.online() !== world) return;
       this.onlineName.set(name ?? 'Mundo');
@@ -433,7 +413,6 @@ export class WorldbuildService {
     this._items.update((list) => [...list, item]);
     this.dirty.add(item.id);
     this.persist();
-    this.storage.requestPersistence();
     return item;
   }
 
@@ -569,18 +548,6 @@ export class WorldbuildService {
     return name;
   }
 
-  /** Carrega os itens e a mesa de trabalho do mundo. */
-  private async load(key: string): Promise<void> {
-    const deskKey = this.deskKey;
-    const items = ((await this.storage.get<WorldItem[]>(key)) ?? []).map(migrateItem);
-    const desk = deskKey ? ((await this.storage.get<OpenWindow[]>(deskKey)) ?? []) : [];
-    // O usuário ou o mundo mudou durante o carregamento: descarta o resultado antigo
-    if (key !== this.storageKey) return;
-    this._items.set(items);
-    this.desk.set(desk);
-    this.loaded.set(true);
-  }
-
   /** Guarda as janelas abertas na mesa de trabalho do mundo (gravação agrupada, como os itens). */
   saveDesk(windows: OpenWindow[]): void {
     if (!this.loaded() || !this.deskKey) return;
@@ -591,20 +558,20 @@ export class WorldbuildService {
 
   private flushDesk(): void {
     clearTimeout(this.deskTimer);
-    if (this.pendingDesk && this.deskKey) this.storage.set(this.deskKey, this.pendingDesk);
+    if (this.pendingDesk && this.deskKey) writeDesk(this.deskKey, this.pendingDesk);
     this.pendingDesk = null;
   }
 
   /**
-   * Agenda o salvamento da lista (metadados e textos).
+   * Agenda o envio dos itens alterados ao servidor.
    * Várias alterações seguidas (ex.: digitação) viram uma única gravação.
    */
   private persist(): void {
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.flush(), this.online() ? ONLINE_SAVE_MS : 300);
+    this.saveTimer = setTimeout(() => this.flush(), ONLINE_SAVE_MS);
   }
 
-  /** Grava imediatamente o que estiver pendente (itens e mesa de trabalho). */
+  /** Grava imediatamente o que estiver pendente (itens e mesa de trabalho). Sem mundo aberto, não há onde gravar. */
   private flush(closing = false): void {
     clearTimeout(this.saveTimer);
     const world = this.online();
@@ -613,9 +580,30 @@ export class WorldbuildService {
     } else {
       this.dirty.clear();
       this.deleted.clear();
-      if (this.loaded() && this.storageKey) this.storage.set(this.storageKey, this._items());
     }
     this.flushDesk();
+  }
+}
+
+// --- Mesa de trabalho no localStorage ------------------------------------------
+
+/** Janelas salvas de um mundo (lista vazia se não há chave, nada salvo ou o valor está estragado). */
+function readDesk(key: string | null): OpenWindow[] {
+  if (!key) return [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(saved) ? (saved as OpenWindow[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Grava as janelas de um mundo (sem espaço no navegador, fica só a mesa desta visita). */
+function writeDesk(key: string, windows: OpenWindow[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(windows));
+  } catch {
+    // Cota do localStorage cheia: a mesa de trabalho é só uma preferência, nada se perde do mundo
   }
 }
 

@@ -201,7 +201,7 @@ export class SoundMixerService {
     return this.tracks.get(entry.id) ?? (await pending);
   }
 
-  /** Carrega o arquivo do IndexedDB e cria o elemento de áudio. */
+  /** Carrega o arquivo e cria o elemento de áudio. */
   private async load(entry: TableEntry): Promise<Track | undefined> {
     if (!entry.blobId) return undefined;
     const blob = await this.session.getBlob(entry.blobId);

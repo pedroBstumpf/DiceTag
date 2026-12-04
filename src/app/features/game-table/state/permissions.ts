@@ -15,7 +15,7 @@ export interface Viewer {
   userId: string | undefined;
   /**
    * Mesa online: várias contas de verdade, então o personagem de outro jogador é só leitura
-   * (a mesma regra do servidor). Na mesa local há uma pessoa só e os personagens ficam livres.
+   * (a mesma regra do servidor). Sem sala (testes) há uma pessoa só e os personagens ficam livres.
    */
   shared?: boolean;
 }

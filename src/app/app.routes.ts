@@ -64,18 +64,10 @@ export const routes: Routes = [
     ],
   },
   {
-    // Mesa de jogo: tela cheia, fora do Shell, para máxima imersão
-    path: 'mesa/:id',
-    title: "Game Master's Dream — Mesa",
-    canActivate: [ownerGuard],
-    loadComponent: () => import('./features/game-table/game-table').then((m) => m.GameTablePage),
-  },
-  {
-    // Mesa online: a mesma tela, ligada à sala da mesa no servidor (input `online`)
+    // Mesa de jogo: tela cheia, fora do Shell, para máxima imersão; ligada à sala da mesa no servidor
     path: 'mesa-online/:id',
-    title: "Game Master's Dream — Mesa online",
+    title: "Game Master's Dream — Mesa",
     canActivate: [accountGuard],
-    data: { online: true },
     loadComponent: () => import('./features/game-table/game-table').then((m) => m.GameTablePage),
   },
   {
@@ -83,7 +75,7 @@ export const routes: Routes = [
     path: 'mesa-online/:id/transmissao',
     title: "Game Master's Dream — Transmissão",
     canActivate: [ownerGuard],
-    data: { online: true, streamer: true },
+    data: { streamer: true },
     loadComponent: () => import('./features/game-table/game-table').then((m) => m.GameTablePage),
   },
   { path: '**', redirectTo: '' },

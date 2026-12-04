@@ -60,11 +60,9 @@ import {
 } from '../../../core/models/table-session.model';
 import { canPinToQuickbar, emptyQuickbars } from '../state/quickbar';
 import { QuickbarItem, resolveQuickbarSlot } from '../utils/quickbar-slots';
-import { AuthService } from '../../../core/services/auth.service';
-import { LocalFileStore } from '../../../core/services/file-store';
+import { MemoryFileStore } from '../../../core/services/file-store';
 import { ServerApiService } from '../../../core/services/server-api.service';
 import { ServerFileStore } from '../../../core/services/server-file-store';
-import { StorageService } from '../../../core/services/storage.service';
 import { newId } from '../../../core/utils/id';
 import { EMPTY_SKILL_TEXT, Skill } from '../../../core/models/skill.model';
 import { aspectSkills } from '../utils/skills';
@@ -291,36 +289,30 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
  * Estado da mesa aberta: cenas, arquivos (fichas, sons, automações),
  * tokens, ferramenta ativa e papel do usuário (mestre ou jogador).
  *
- * Fornecido no componente da mesa — cada mesa aberta tem sua instância.
- * Salva no IndexedDB com a chave "table-state:<id>".
+ * Fornecido no componente da mesa — cada mesa aberta tem sua instância. O estado vem da sala do
+ * servidor (`connect`), que o grava; sem sala (`openInMemory`, usado pelos testes) ele fica só na memória.
  *
  * É uma FACHADA: os componentes chamam os métodos daqui, e toda alteração do estado
- * salvo vira um comando puro de `state/` aplicado por `dispatch` (gravação agrupada
- * com debounce de 300ms). Aqui ficam só o que não é puro: ids e horários novos,
- * arquivos (Blobs), o Worldbuild (NPCs do bestiário) e o estado da sessão.
- * As regras de permissão moram em `state/permissions.ts`.
+ * vira um comando puro de `state/` aplicado por `dispatch`. Aqui ficam só o que não é
+ * puro: ids e horários novos, arquivos (Blobs), o Worldbuild (NPCs do bestiário) e o
+ * estado da sessão. As regras de permissão moram em `state/permissions.ts`.
  */
 @Injectable()
 export class TableSessionService extends SheetStore {
-  private readonly auth = inject(AuthService);
-  private readonly storage = inject(StorageService);
   private readonly api = inject(ServerApiService);
-  /** Arquivos no navegador (mesa local e Worldbuild); na mesa online, `files` passa a ser o servidor. */
-  private readonly localFiles = inject(LocalFileStore);
   /** Mundo da mesa: bestiário (fichas base dos NPCs-referência), itens e raças. */
   private readonly worldbuild = inject(WorldbuildService);
 
-  // --- Estado persistido ---------------------------------------------------
+  // --- Estado da mesa --------------------------------------------------------
   private readonly state = signal<TableState>(EMPTY_STATE);
   private tableId = '';
-  private saveTimer?: ReturnType<typeof setTimeout>;
 
   readonly loaded = signal(false);
   readonly scenes = computed(() => this.state().scenes);
 
-  // --- Mesa online (servidor) ---------------------------------------------
-  // Sem sala = mesa local (IndexedDB). Com sala, o estado vem do servidor e cada comando vai para
-  // ele (reconciliação pura em state/sync.ts); o papel vem da conta (dono = mestre).
+  // --- Sala da mesa (servidor) ----------------------------------------------
+  // O estado vem do servidor e cada comando vai para ele (reconciliação pura em state/sync.ts);
+  // o papel vem da conta (dono = mestre). Sem sala, só a mesa na memória dos testes.
   private room: TableRoom | null = null;
   private sync: SyncState | null = null;
   /** Rajadas ainda não enviadas (por `burstKey`): vão juntas, só com o último valor, a cada `BURST_MS`. */
@@ -329,9 +321,9 @@ export class TableSessionService extends SheetStore {
   /** Digitação na ficha: envio depois da pausa (`TYPING_PAUSE_MS`) e início da digitação ainda não enviada. */
   private typingTimer?: ReturnType<typeof setTimeout>;
   private typingSince?: number;
-  /** Conta conectada e papel dela, segundo o servidor (null = mesa local). */
+  /** Conta conectada e papel dela, segundo o servidor (null = ainda sem sala). */
   readonly online = signal<RoomIdentity | null>(null);
-  /** Mesa online: quem está na sala agora (mestre primeiro), segundo o servidor. Mesa local: vazio. */
+  /** Quem está na sala agora (mestre primeiro), segundo o servidor. */
   readonly presence = signal<readonly RoomIdentity[]>([]);
   /** Mesa online: conexões com o microfone ligado (número nos quadros de voz → conta). */
   readonly voices = signal<readonly VoiceSpeaker[]>([]);
@@ -374,22 +366,22 @@ export class TableSessionService extends SheetStore {
   readonly roomNotice = signal<{ text: string } | null>(null);
   /** Última rolagem feita pelo servidor a pedido desta conta (a página mostra o resultado). */
   readonly serverRoll = signal<ChatMessage | null>(null);
-  /** Conta atual: a do servidor na mesa online; a local, fora dela. */
+  /** Conta atual, segundo o servidor (null = ainda sem sala). */
   private readonly me = computed(() => {
     const online = this.online();
-    return online ? { id: online.userId, name: online.name } : this.auth.user();
+    return online ? { id: online.userId, name: online.name } : null;
   });
-  /** Id da conta atual (a do servidor, na mesa online). */
+  /** Id da conta atual. */
   readonly accountId = computed(() => this.me()?.id);
   /**
-   * Quem aparece nos cards da mesa (sempre com você, mesmo sozinho): online, a lista do servidor
-   * (ou só você, até ela chegar); na mesa local, só você, com o papel escolhido na barra de ações.
+   * Quem aparece nos cards da mesa (sempre com você, mesmo sozinho): a lista do servidor (ou só
+   * você, até ela chegar); sem sala (testes), só "Você", com o papel escolhido.
    */
   readonly people = computed<readonly RoomIdentity[]>(() => {
     const online = this.online();
     if (online) return this.presence().length ? this.presence() : [online];
-    const me = this.me();
-    return [{ userId: me?.id ?? 'local', name: me?.name ?? 'Você', role: this.role() }];
+    // Sem sala (testes): só você
+    return [{ userId: 'local', name: 'Você', role: this.role() }];
   });
   /** Avisos "digitando" recebidos e ainda na tela: chave `lugar|conta` → onde (chat ou id da ficha) e quem. */
   private readonly typingMarks = signal<ReadonlyMap<string, { target: string; userId: string }>>(new Map());
@@ -579,7 +571,7 @@ export class TableSessionService extends SheetStore {
   readonly tool = signal<TableTool>('select');
   readonly role = signal<TableRole>('gm');
 
-  /** Troca o papel; no de jogador, sai da ferramenta Névoa (que é só do mestre). Online, o papel é da conta. */
+  /** Mesa sem sala (testes): troca o papel; no de jogador, sai da ferramenta Névoa. Com sala, o papel é da conta. */
   setRole(role: TableRole): void {
     if (this.online()) return;
     this.applyRole(role);
@@ -805,7 +797,7 @@ export class TableSessionService extends SheetStore {
 
   // --- Quickbars (barra de baixo, montada à mão; regras em state/quickbar.ts) --------
 
-  /** Chave das barras da conta atual (mesa local sem conta: `local`). */
+  /** Chave das barras da conta atual (sem sala: `local`). */
   private readonly quickbarKey = computed(() => this.accountId() ?? 'local');
   /** Barras gravadas da conta (undefined = ainda não mexeu: a barra 1 é a inicial). */
   private readonly savedQuickbars = computed(() => this.state().quickbars?.[this.quickbarKey()]);
@@ -1289,19 +1281,20 @@ export class TableSessionService extends SheetStore {
     return JSON.stringify([...(state.lore?.revealed ?? []), ...npcs, ...worldItemRefs(state)].sort());
   });
 
-  async load(tableId: string): Promise<void> {
-    // Nessa ordem: com a sala aberta, o flush não grava nada (o estado online nunca vai para o IndexedDB)
-    this.flush();
+  /**
+   * Mesa sem sala, só na memória (nada é gravado): usada pelos testes do serviço. O app sempre
+   * abre a mesa pela sala (`connect`).
+   */
+  openInMemory(state?: TableState): void {
     this.disconnect();
-    this.tableId = tableId;
-    this.loaded.set(false);
-    this.state.set(normalizeState(await this.storage.get<TableState>(this.key())));
+    this.tableId = '';
+    this.state.set(normalizeState(state));
     this.loaded.set(true);
   }
 
   /**
-   * Abre uma mesa online: conecta na sala do servidor e espera o estado inicial (`welcome`).
-   * Até lá, nenhum comando é aplicado (nem gravado no navegador).
+   * Abre a mesa: conecta na sala do servidor e espera o estado inicial (`welcome`).
+   * Até lá, nenhum comando é aplicado.
    */
   connect(tableId: string, options: { streamer?: boolean } = {}): void {
     this.flush();
@@ -1390,7 +1383,7 @@ export class TableSessionService extends SheetStore {
     this.voiceSink = sink;
   }
 
-  /** Sai da sala (ao sair da mesa ou abrir outra). Sem mesa carregada, nada é gravado no navegador. */
+  /** Sai da sala (ao sair da mesa ou abrir outra). */
   disconnect(): void {
     if (!this.room) return;
     // O que foi digitado e ainda espera a pausa vai antes de fechar
@@ -1400,7 +1393,7 @@ export class TableSessionService extends SheetStore {
     this.room = null;
     this.sync = null;
     this.localMoves.set(new Set());
-    this.files = this.localFiles;
+    this.files = new MemoryFileStore();
     this.online.set(null);
     this.presence.set([]);
     this.voices.set([]);
@@ -1517,7 +1510,7 @@ export class TableSessionService extends SheetStore {
     this.remoteFx.set({ from: fx.from, to: fx.to, at: Date.now() });
   }
 
-  /** Marca um ping para os outros na mesa online (na mesa local, só o próprio mapa mostra). */
+  /** Marca um ping para os outros na mesa online (sem sala, só o próprio mapa mostra). */
   sendPing(p: Point): void {
     const sceneId = this.activeSceneId();
     if (this.room && sceneId) this.room.sendEvent({ kind: 'ping', sceneId, x: p.x, y: p.y });
@@ -1903,13 +1896,9 @@ export class TableSessionService extends SheetStore {
     if (entry?.kind === 'guild') this.removeGuildImages(guildBlobIds(this.guildOf(entry)));
   }
 
-  /**
-   * Lê um arquivo. Na mesa online, vem do servidor (arquivos da mesa e do mundo dela); o navegador
-   * vem antes para as imagens de mesas criadas quando o Worldbuild ainda era só local.
-   */
-  async getBlob(blobId: string): Promise<Blob | undefined> {
-    const local = await this.localFiles.get(blobId);
-    return local ?? (this.files === this.localFiles ? undefined : this.files.get(blobId));
+  /** Lê um arquivo do servidor (arquivos da mesa e do mundo dela). */
+  getBlob(blobId: string): Promise<Blob | undefined> {
+    return this.files.get(blobId);
   }
 
   /** Envio recusado (mesa online: cota do servidor, tipo não aceito, sem conexão): aviso na tela. */
@@ -2086,7 +2075,7 @@ export class TableSessionService extends SheetStore {
   // Modelo próprio (`TableEntry.guild`, comandos `patchGuild`/`setGuildMembers`). Inventário,
   // anotações, equipados e rolagens a veem como ficha (`sheetOf`/`sheetData` acima).
 
-  /** Guildas que a conta vê no painel: o mestre (e a mesa local) todas; o jogador online, as de que é membro. */
+  /** Guildas que a conta vê no painel: o mestre (e a mesa sem sala) todas; o jogador online, as de que é membro. */
   readonly guilds = computed(() => this.entries().filter((e) => e.kind === 'guild' && rules.canEdit(e, this.viewer())));
 
   /** Guilda da entrada com os valores padrão dos campos ausentes. */
@@ -2094,7 +2083,7 @@ export class TableSessionService extends SheetStore {
     return normalizeGuild(entry.guild);
   }
 
-  /** A conta faz parte da guilda? (o mestre e a mesa local: todas) */
+  /** A conta faz parte da guilda? (o mestre e a mesa sem sala: todas) */
   canEditGuild(id: string): boolean {
     const entry = this.entryById().get(id);
     return entry?.kind === 'guild' && rules.canEdit(entry, this.viewer());
@@ -2962,7 +2951,7 @@ export class TableSessionService extends SheetStore {
 
   /**
    * Quem ouve o som ambiente nesta máquina: o jogador, pelos tokens que controla (personagem dele,
-   * NPC liberado); o mestre (e a mesa local), pelos tokens selecionados — sem seleção, não ouve.
+   * NPC liberado); o mestre (e a mesa sem sala), pelos tokens selecionados — sem seleção, não ouve.
    */
   private readonly ambientListeners = computed<Listener[]>(() => {
     const tokens = this.resolvedTokens();
@@ -3227,16 +3216,12 @@ export class TableSessionService extends SheetStore {
     return findPlacement(this.scenes(), placementId);
   }
 
-  // --- Comandos e persistência ---------------------------------------------
-
-  private key(): string {
-    return `table-state:${this.tableId}`;
-  }
+  // --- Comandos -------------------------------------------------------------
 
   /**
-   * Único ponto de alteração do estado salvo: aplica o comando puro (state/commands.ts)
-   * e agenda a gravação (alterações seguidas viram uma só). Na mesa online, o comando aparece
-   * na tela na hora e vai para o servidor, que o confirma (`ack`) ou recusa (`nack`).
+   * Único ponto de alteração do estado da mesa: o comando puro (state/commands.ts) aparece na tela
+   * na hora e vai para o servidor, que o confirma (`ack`) ou recusa (`nack`). Sem sala (testes),
+   * é só aplicado na memória.
    */
   private dispatch<K extends TableCommandType>(type: K, payload: TableCommandPayload<K>): void {
     this.run({ type, payload } as TableCommand);
@@ -3270,21 +3255,18 @@ export class TableSessionService extends SheetStore {
       this.sendToRoom(seq, command);
       return;
     }
+    // Mesa sem sala (testes): só na memória
     const next = applyCommand(this.state(), command);
     if (next === this.state()) return;
     this.state.set(next);
     if (inverse) this.recordHistory(command, inverse);
-    clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.flush(), 300);
   }
 
   /**
-   * Grava imediatamente o que estiver pendente. Mesa online: quem grava é o servidor; aqui só
-   * vão as rajadas que ainda esperavam (ex.: o texto digitado antes de fechar a página).
+   * Envia na hora o que estiver pendente: quem grava é o servidor; aqui só vão as rajadas que
+   * ainda esperavam (ex.: o texto digitado antes de fechar a página).
    */
   flush(): void {
-    clearTimeout(this.saveTimer);
-    if (this.room) return void this.sendBursts();
-    if (this.loaded() && this.tableId) this.storage.set(this.key(), this.state());
+    this.sendBursts();
   }
 }

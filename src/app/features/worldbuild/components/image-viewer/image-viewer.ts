@@ -36,7 +36,7 @@ export class ImageViewer {
   private panStart = { x: 0, y: 0, ox: 0, oy: 0 };
 
   constructor() {
-    // Carrega o arquivo do IndexedDB e cria uma URL temporária
+    // Carrega o arquivo e cria uma URL temporária
     effect(async (onCleanup) => {
       const blobId = this.blobId();
       if (!blobId) return;

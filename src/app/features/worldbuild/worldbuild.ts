@@ -6,7 +6,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { WORLD_ITEM_META, WorldItemType } from '../../core/models/world-item.model';
 import { LayoutService } from '../../core/services/layout.service';
-import { ServerAccountService } from '../../core/services/server-account.service';
 import { ServerWorldsService } from '../../core/services/server-worlds.service';
 import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { FloatingWindow } from '../../shared/components/floating-window/floating-window';
@@ -37,12 +36,11 @@ const URL_CREATABLE_TYPES: readonly WorldItemType[] = ['document', 'timeline', '
  * Parâmetros de URL (vindos da barra lateral):
  *   ?novo=document|timeline|folder|item|npc|race → cria um item novo
  *   ?abrir=<id>                    → abre um item existente
- *   ?servidor=<id do mundo>        → abre um mundo do servidor
- *   ?local=1                       → abre o mundo guardado neste navegador
+ *   ?servidor=<id do mundo>        → abre esse mundo do servidor
  *   ?aba=files|document|timeline|npc|race|item|image → abre o explorador nessa aba
  *
- * Com a conta do dono, sem nenhum dos dois, a página vai ao último mundo do servidor usado: é lá que
- * ficam os mundos das mesas. Sem servidor ou sem mundos nele, abre o deste navegador.
+ * Sem `?servidor=`, a página vai ao último mundo usado (ou ao primeiro). Sem resposta do servidor,
+ * mostra o aviso com "Tentar de novo".
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,7 +72,6 @@ export class Worldbuild {
   private readonly layout = inject(LayoutService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly account = inject(ServerAccountService);
   private readonly serverWorlds = inject(ServerWorldsService);
 
   readonly meta = WORLD_ITEM_META;
@@ -82,10 +79,8 @@ export class Worldbuild {
   // --- Parâmetros de URL ---------------------------------------------------
   readonly novo = input<WorldItemType>();
   readonly abrir = input<string>();
-  /** Id de um mundo do servidor: o mestre o prepara aqui, sem abrir a mesa (vem de "Mesas online"). */
+  /** Id do mundo do servidor a abrir: o mestre o prepara aqui, sem abrir a mesa. */
   readonly servidor = input<string>();
-  /** Pede o mundo deste navegador, mesmo com a conta do dono. */
-  readonly local = input<string>();
   /** Aba do explorador pedida (barra lateral: "Documentos", "NPCs"…). */
   readonly aba = input<string>();
 
@@ -95,13 +90,10 @@ export class Worldbuild {
   /** Aba que o explorador deve mostrar (objeto novo a cada pedido; ver `Explorer.startView`). */
   readonly explorerStart = signal<{ view: ExplorerView } | null>(null);
   private readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
-  /** O servidor não tem mundo para abrir (ou não respondeu): fica o deste navegador. */
-  private readonly noServerWorld = signal(false);
-  /**
-   * Ainda decidindo qual mundo abrir. Enquanto isso, o mundo carregado é o deste navegador: nada pode
-   * ser criado nele nem gravado na mesa de trabalho dele, e a tela fica escondida.
-   */
-  readonly resolving = computed(() => this.account.isOwner() && !this.servidor() && !this.local() && !this.noServerWorld());
+  /** O servidor não respondeu com nenhum mundo: a página mostra o aviso com "Tentar de novo". */
+  readonly noServerWorld = signal(false);
+  /** Ainda decidindo qual mundo abrir (sem `?servidor=`): a tela fica escondida e nada é gravado. */
+  readonly resolving = computed(() => !this.servidor() && !this.noServerWorld());
   private destroyed = false;
 
   constructor() {
@@ -187,6 +179,12 @@ export class Worldbuild {
       return;
     }
     await this.router.navigate([], { queryParams: { servidor: worldId }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** "Tentar de novo" do aviso sem servidor: busca a lista de mundos outra vez e volta a escolher. */
+  retry(): void {
+    void this.serverWorlds.load();
+    this.noServerWorld.set(false);
   }
 
   // --- Ações ---------------------------------------------------------------
