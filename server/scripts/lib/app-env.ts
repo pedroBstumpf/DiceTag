@@ -26,12 +26,17 @@ export const secretsFile = join(home, 'segredos.env');
 export const port = Number(process.env['MESA_PORT'] ?? 3000);
 export const localUrl = `http://localhost:${port}`;
 
-/** Segredos gerados na primeira vez e guardados só na pasta do app. Sem eles, ninguém mais entra. */
+/**
+ * Segredos gerados na primeira vez e guardados só na pasta do app. Sem eles, ninguém mais entra.
+ * A criação é exclusiva (`wx`): se o arquivo já existe, nada é gravado por cima (nem por dois
+ * processos ao mesmo tempo), e ele nasce só legível pelo usuário (0o600).
+ */
 function loadSecrets(): { TOKEN_SECRET: string; PASSWORD_PEPPER: string } {
-  if (!existsSync(secretsFile)) {
-    const secret = () => randomBytes(48).toString('base64url');
-    writeFileSync(secretsFile, `# Segredos do app. Não compartilhe. Perder este arquivo invalida a senha do dono e as sessões.\nTOKEN_SECRET=${secret()}\nPASSWORD_PEPPER=${secret()}\n`, { mode: 0o600 });
-    chmodSync(secretsFile, 0o600);
+  const secret = () => randomBytes(48).toString('base64url');
+  try {
+    writeFileSync(secretsFile, `# Segredos do app. Não compartilhe. Perder este arquivo invalida a senha do dono e as sessões.\nTOKEN_SECRET=${secret()}\nPASSWORD_PEPPER=${secret()}\n`, { mode: 0o600, flag: 'wx' });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
   }
   const { TOKEN_SECRET, PASSWORD_PEPPER } = parseEnv(readFileSync(secretsFile, 'utf8'));
   if (!TOKEN_SECRET || !PASSWORD_PEPPER) throw new Error(`O arquivo ${secretsFile} está incompleto.`);

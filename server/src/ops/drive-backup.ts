@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, type DecipherGCM } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, open, readdir, rename, rm, rmdir, stat, utimes, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -54,23 +54,30 @@ export async function encryptFile(src: string, dest: string, key: Buffer): Promi
   }
 }
 
-/** Decifra `src` em `dest`. Chave errada ou arquivo alterado: erro, e nenhum arquivo é gravado. */
+/**
+ * Decifra `src` em `dest`. Chave errada ou arquivo alterado: erro, e nenhum arquivo é gravado.
+ * Tamanho, cabeçalho e corpo vêm do MESMO arquivo aberto: trocar o arquivo no meio do caminho não
+ * mistura um tamanho com o conteúdo de outro.
+ */
 export async function decryptFile(src: string, dest: string, key: Buffer): Promise<void> {
-  const { size } = await stat(src);
-  if (size < HEADER_BYTES + TAG_BYTES) throw new Error(`${src}: não é um backup do app.`);
-  const header = Buffer.alloc(HEADER_BYTES);
-  const tag = Buffer.alloc(TAG_BYTES);
   const handle = await open(src, 'r');
+  let decipher: DecipherGCM;
+  let body: Readable;
   try {
+    const { size } = await handle.stat();
+    if (size < HEADER_BYTES + TAG_BYTES) throw new Error(`${src}: não é um backup do app.`);
+    const header = Buffer.alloc(HEADER_BYTES);
+    const tag = Buffer.alloc(TAG_BYTES);
     await handle.read(header, 0, HEADER_BYTES, 0);
     await handle.read(tag, 0, TAG_BYTES, size - TAG_BYTES);
-  } finally {
+    if (!header.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error(`${src}: não é um backup do app.`);
+    decipher = createDecipheriv('aes-256-gcm', key, header.subarray(MAGIC.length));
+    decipher.setAuthTag(tag);
+    body = size > HEADER_BYTES + TAG_BYTES ? handle.createReadStream({ start: HEADER_BYTES, end: size - TAG_BYTES - 1 }) : Readable.from([]);
+  } catch (err) {
     await handle.close();
+    throw err;
   }
-  if (!header.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error(`${src}: não é um backup do app.`);
-  const decipher = createDecipheriv('aes-256-gcm', key, header.subarray(MAGIC.length));
-  decipher.setAuthTag(tag);
-  const body = size > HEADER_BYTES + TAG_BYTES ? createReadStream(src, { start: HEADER_BYTES, end: size - TAG_BYTES - 1 }) : Readable.from([]);
   const tmp = `${dest}.tmp`;
   try {
     await pipeline(body, decipher, createWriteStream(tmp));
@@ -78,6 +85,9 @@ export async function decryptFile(src: string, dest: string, key: Buffer): Promi
   } catch {
     await rm(tmp, { force: true });
     throw new Error(`${src}: não foi possível decifrar (chave errada ou arquivo alterado).`);
+  } finally {
+    // O fluxo do arquivo já fecha o descritor ao terminar; sem fluxo (corpo vazio), fecha aqui
+    await handle.close().catch(() => undefined);
   }
 }
 

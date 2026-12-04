@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { NotePage, isFixedNotePage } from '../../../../core/models/table-session.model';
+import { NotePage, isBlankNote, isFixedNotePage } from '../../../../core/models/table-session.model';
 import { newId } from '../../../../core/utils/id';
 import { RichTextEditor } from '../../../../shared/components/rich-text-editor/rich-text-editor';
 import { TableSessionService } from '../../services/table-session.service';
@@ -87,8 +87,7 @@ export class SheetNotes {
   /** Exclui a página (as fixas nunca são excluídas). */
   remove(page: NotePage): void {
     if (this.isFixed(page)) return;
-    const hasText = page.content.replace(/<[^>]*>/g, '').trim();
-    if (hasText && !confirm(`Excluir a página "${page.title}"?`)) return;
+    if (!isBlankNote(page.content) && !confirm(`Excluir a página "${page.title}"?`)) return;
     const index = this.pages().indexOf(page);
     const pages = this.pages().filter((p) => p.id !== page.id);
     this.save(pages);
