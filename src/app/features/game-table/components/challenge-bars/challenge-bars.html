@@ -1,6 +1,6 @@
 @for (bar of bars(); track bar.id) {
   @let gm = isGm();
-  @let players = playersOf(bar);
+  @let avatars = assignedOf(bar);
   <section
     class="glass pointer-events-auto absolute flex min-w-64 max-w-[calc(100%-1rem)] items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-3 shadow-xl shadow-black/40 animate-fade-in"
     [style.left.%]="bar.x * 100"
@@ -26,10 +26,10 @@
       <span class="w-1.5 shrink-0"></span>
     }
 
-    <!-- Jogadores atribuídos -->
-    @if (players.length) {
+    <!-- Fichas atribuídas (personagens, NPCs, guildas) -->
+    @if (avatars.length) {
       <div class="flex shrink-0 -space-x-2">
-        @for (p of players; track p.id) {
+        @for (p of avatars; track p.id) {
           <span
             class="grid size-8 place-items-center overflow-hidden rounded-full bg-ink-700 ring-2 ring-astral-500/70"
             [matTooltip]="p.name"
@@ -146,27 +146,32 @@
           </div>
 
           <div class="sheet-label">
-            Jogadores
-            @let characters = session.characters();
-            @if (characters.length) {
-              <div class="flex max-h-48 flex-col overflow-y-auto">
-                @for (c of characters; track c.id) {
-                  <button
-                    type="button"
-                    role="checkbox"
-                    class="flex items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-normal normal-case tracking-normal text-slate-200 hover:bg-white/5"
-                    [attr.aria-checked]="assigned(bar, c.id)"
-                    (click)="toggleCharacter(bar, c.id)"
-                  >
-                    <mat-icon class="!size-5 !text-[20px]" [class.text-astral-300]="assigned(bar, c.id)">
-                      {{ assigned(bar, c.id) ? 'check_box' : 'check_box_outline_blank' }}
-                    </mat-icon>
-                    <span class="truncate">{{ c.name }}</span>
-                  </button>
+            Atribuída a
+            @let groups = assignable();
+            @if (groups.length) {
+              <div class="flex max-h-56 flex-col gap-1 overflow-y-auto">
+                @for (group of groups; track group.label) {
+                  <div role="group" [attr.aria-label]="group.label">
+                    <span class="inscription block px-1 pt-1 text-[10px] text-slate-500">{{ group.label }}</span>
+                    @for (c of group.entries; track c.id) {
+                      <button
+                        type="button"
+                        role="checkbox"
+                        class="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-normal normal-case tracking-normal text-slate-200 hover:bg-white/5"
+                        [attr.aria-checked]="assigned(bar, c.id)"
+                        (click)="toggleCharacter(bar, c.id)"
+                      >
+                        <mat-icon class="!size-5 !text-[20px]" [class.text-astral-300]="assigned(bar, c.id)">
+                          {{ assigned(bar, c.id) ? 'check_box' : 'check_box_outline_blank' }}
+                        </mat-icon>
+                        <span class="truncate">{{ c.name }}</span>
+                      </button>
+                    }
+                  </div>
                 }
               </div>
             } @else {
-              <span class="text-xs font-normal normal-case tracking-normal text-slate-600">Nenhum personagem na mesa.</span>
+              <span class="text-xs font-normal normal-case tracking-normal text-slate-600">Nenhuma ficha na mesa.</span>
             }
           </div>
 

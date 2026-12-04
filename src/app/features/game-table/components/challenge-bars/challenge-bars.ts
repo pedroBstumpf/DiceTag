@@ -24,13 +24,19 @@ interface ChallengeDrag {
   preview: ChallengeBar;
 }
 
+/** Grupo da lista de atribuição do painel de configuração. */
+interface AssignableGroup {
+  label: string;
+  entries: TableEntry[];
+}
+
 /**
  * Barras de Desafio da cena aberta: faixas horizontais presas à tela, sobre o mapa e abaixo
- * das barras da mesa e das janelas. Cada uma mostra os personagens atribuídos (à esquerda), os
- * losangos de avanço (no centro, tantos quanto o nível) e o nível (à direita).
+ * das barras da mesa e das janelas. Cada uma mostra as fichas atribuídas (personagens, NPCs e
+ * guildas, à esquerda), os losangos de avanço (no centro, tantos quanto o nível) e o nível (à direita).
  *
  * Só o mestre interage: arrasta pela alça, redimensiona pela borda direita (só a largura),
- * marca o avanço clicando nos losangos e configura título, nível e personagens no painel da
+ * marca o avanço clicando nos losangos e configura título, nível e fichas atribuídas no painel da
  * engrenagem. Durante o arraste a posição fica só nesta tela; ao soltar vira um comando.
  * Os jogadores só veem.
  */
@@ -65,14 +71,29 @@ export class ChallengeBars {
     return Array.from({ length: bar.level }, (_, i) => i);
   }
 
-  /** Personagens atribuídos que ainda existem na mesa. */
-  playersOf(bar: ChallengeBar): TableEntry[] {
+  /**
+   * O que o mestre pode atribuir a uma barra, em grupos: personagens, NPCs e guildas da mesa.
+   * Grupo vazio não aparece.
+   */
+  readonly assignable = computed<AssignableGroup[]>(() => {
+    const entries = this.session.entries();
+    const groups: AssignableGroup[] = [
+      { label: 'Personagens', entries: entries.filter((e) => e.kind === 'character') },
+      { label: 'NPCs', entries: entries.filter((e) => e.kind === 'npc') },
+      { label: 'Guildas', entries: entries.filter((e) => e.kind === 'guild') },
+    ];
+    return groups.filter((g) => g.entries.length > 0);
+  });
+
+  /** Fichas atribuídas (personagens, NPCs, guildas) que ainda existem na mesa e que esta tela recebe. */
+  assignedOf(bar: ChallengeBar): TableEntry[] {
     const byId = this.session.entryById();
     return bar.characterIds.flatMap((id) => byId.get(id) ?? []);
   }
 
+  /** Avatar da ficha: a imagem da guilda ou a do token (NPC do bestiário inclusive). */
   imageOf(entry: TableEntry): string | null {
-    return this.blobs.url(this.session.tokenOf(entry).blobId);
+    return this.blobs.url(this.session.avatarBlobId(entry));
   }
 
   assigned(bar: ChallengeBar, entryId: string): boolean {
@@ -102,6 +123,7 @@ export class ChallengeBars {
     if (trimmed !== bar.title) this.session.updateChallenge(bar.id, { title: trimmed });
   }
 
+  /** Marca ou desmarca uma ficha (personagem, NPC ou guilda) na barra; vai a lista final. */
   toggleCharacter(bar: ChallengeBar, entryId: string): void {
     const characterIds = this.assigned(bar, entryId) ? bar.characterIds.filter((id) => id !== entryId) : [...bar.characterIds, entryId];
     this.session.updateChallenge(bar.id, { characterIds });

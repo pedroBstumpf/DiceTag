@@ -103,7 +103,8 @@ export interface SoundZone {
 /**
  * Barra de Desafio: faixa horizontal mostrada sobre o mapa, presa à tela (não acompanha zoom
  * nem arraste do mapa), a todos que estão na cena. Só o mestre cria, move, configura e marca.
- * Tem os personagens atribuídos, os losangos de avanço (tantos quanto o nível) e o nível.
+ * Tem as fichas atribuídas (personagens, NPCs, guildas), os losangos de avanço (tantos quanto o
+ * nível) e o nível.
  */
 export interface ChallengeBar {
   id: string;
@@ -113,7 +114,10 @@ export interface ChallengeBar {
   level: number;
   /** Losangos marcados (0 a `level`). */
   progress: number;
-  /** Personagens atribuídos (ids das fichas; nenhum, alguns ou todos). */
+  /**
+   * Fichas atribuídas: personagens, NPCs e guildas (ids das entradas; nenhuma, algumas ou todas).
+   * O nome ficou de quando só havia personagens: mantido para os dados gravados abrirem iguais.
+   */
   characterIds: string[];
   /** Canto superior esquerdo, em fração da área da tela (0 a 1). */
   x: number;

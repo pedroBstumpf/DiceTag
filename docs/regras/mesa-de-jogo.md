@@ -266,18 +266,21 @@ atualize aqui quando a regra mudar.
   mesa e das janelas (`app-challenge-bars`, `z-[5]` em `game-table.html`). É da **cena**: trocar de cena mostra as dela.
 - `ChallengeBar { title, level, progress, characterIds, x, y, width }`: título opcional; **nível** de 4 a 24
   (`CHALLENGE_MIN_LEVEL`/`CHALLENGE_MAX_LEVEL`, padrão 8) = quantidade de losangos de **avanço** no centro;
-  personagens atribuídos (nenhum, alguns ou todos; avatares à esquerda); posição e largura em fração da tela
+  fichas atribuídas em `characterIds` (personagens, NPCs e guildas: nenhuma, algumas ou todas; avatares à esquerda, a
+  guilda com a imagem dela, `avatarBlobId`; o nome do campo ficou de quando só havia personagens); posição e largura em fração da tela
   (largura mínima `CHALLENGE_MIN_WIDTH`, e no mínimo 16rem na tela). `clampChallenge` mantém tudo nos limites (avanço
   nunca acima do nível, barra dentro da tela). Ao abrir, `normalizeState` passa as barras por `validChallenges`: barra
   gravada sem id, título, personagens ou números válidos é descartada (aparecia como faixa vazia "Nível" em 0,0, sem controles).
 - **Só o mestre** cria (botão `sports_score` na barra de ferramentas, abaixo das ferramentas: cria no meio da tela e abre
   a configuração, que aparece **acima** da barra), arrasta (alça à esquerda), redimensiona (borda direita, só a largura), marca o avanço (clique no
   losango marca até ele; no último aceso, desmarca só ele: `progressAfterClick`) e configura no painel da engrenagem
-  (título — enviado no `change`, não por tecla —, nível com −/+, personagens, remover). Arrastar fica só nesta tela
+  (título — enviado no `change`, não por tecla —, nível com −/+, "Atribuída a" em grupos Personagens/NPCs/Guildas,
+  remover). Arrastar fica só nesta tela
   até soltar (um comando). Os jogadores só veem.
 - Comandos `addChallenge`, `updateChallenge` (valor final, por campo), `removeChallenge`; no servidor, esquema em
   `command-schemas.ts` e regra "só o mestre" em `command-rules.ts` (até 20 por cena). A projeção do jogador leva as
-  barras da cena dele sem filtro.
+  barras da cena dele sem filtro e os NPCs atribuídos a elas com nome e imagem, sem a ficha (`listedNpcs` em
+  `projection.ts`). Guilda atribuída só aparece a quem é membro (os outros não recebem a guilda).
 
 ## Rótulos de Cena (`Scene.sceneTags`, `state/scene-tags.ts` + spec, `SceneTagList`)
 - Condições da **cena** ("Escuridão", "Chuva forte"): `SceneTag { id, name, level }`, nível de 1 a 12
