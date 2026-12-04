@@ -306,6 +306,22 @@ describe('Barras de Desafio', () => {
     expect(run('addChallenge', { sceneId: 's1', challenge: { ...challenge, level: 25 } }, gm).ok).toBe(false);
     expect(run('addChallenge', { sceneId: 's1', challenge: { ...challenge, x: 1.5 } }, gm).ok).toBe(false);
   });
+
+  it('NPC atribuído a uma barra da cena do jogador vai com nome e imagem, sem a ficha', () => {
+    const chefe: TableEntry = { id: 'npc-chefe', kind: 'npc', name: 'Chefe', createdAt: 1, token: token(), sheet: sheet(['segredo']) as never };
+    const base: TableState = { ...table(), entries: [...table().entries, chefe] };
+    const bar = { ...challenge, characterIds: ['pc-ana', 'npc-chefe'] };
+    expect(viewOf(base).entries.some((e) => e.id === 'npc-chefe')).toBe(false);
+
+    const seen = viewOf(withScene(base, { challenges: [bar] })).entries.find((e) => e.id === 'npc-chefe');
+    expect(seen?.name).toBe('Chefe');
+    expect(seen?.token).toEqual(chefe.token);
+    expect(seen?.sheet).toBeUndefined();
+
+    // Barra de outra cena não revela o NPC
+    const elsewhere = { ...base, scenes: base.scenes.map((s) => (s.id === 's2' ? { ...s, challenges: [bar] } : s)) };
+    expect(viewOf(elsewhere).entries.some((e) => e.id === 'npc-chefe')).toBe(false);
+  });
 });
 
 describe('Rótulos de Cena', () => {

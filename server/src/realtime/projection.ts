@@ -45,7 +45,8 @@ import type { PlayerScene } from './vision';
  * - anotações públicas vistas ou exploradas; itens no chão e efeitos fixos visíveis, da camada dele.
  *
  * E, das fichas: personagens (sem as anotações pessoais dos outros), NPCs que controla, cujo
- * token está à vista ou que estão na hierarquia de uma guilda dele (sem a ficha base), as guildas
+ * token está à vista, que estão na hierarquia de uma guilda dele ou numa Barra de Desafio da cena
+ * dele (sem a ficha base), as guildas
  * de que é membro e só as ações dele. Sons: só os que estão tocando e os das áreas de som ambiente
  * da camada dele, sem o nome (o nome da faixa pode entregar o que vem por aí); o resto da aba Sons,
  * inclusive as pastas, é do mestre.
@@ -58,19 +59,21 @@ export function projectState(state: TableState, viewer: Viewer, view: PlayerScen
   const onMap = new Set(scene?.tokens?.map((t) => t.entryId));
   // Sons das áreas de som ambiente da cena dele: vão como os que estão tocando (sem o nome)
   const zoneSounds = new Set(scene?.soundZones?.map((z) => z.entryId));
-  // NPCs citados na hierarquia das guildas da conta: vão com nome e imagem (sem a ficha) para o card
-  const inGuilds = new Set(
-    state.entries
+  // NPCs que vão com nome e imagem (sem a ficha): os citados na hierarquia das guildas da conta
+  // (para o card) e os atribuídos às Barras de Desafio da cena dele (para o avatar da barra)
+  const listedNpcs = new Set([
+    ...state.entries
       .filter((e) => isGuildMember(e, viewer))
       .flatMap((g) => normalizeGuild(g.guild).hierarchy.flatMap((r) => r.members.flatMap((m) => (m.entryId ? [m.entryId] : [])))),
-  );
+    ...(scene?.challenges ?? []).flatMap((bar) => bar.characterIds),
+  ]);
   const projected: TableState = {
     ...state,
     sceneFolders: [],
     // A aba Sons é do mestre: as pastas dela não vão (os sons que vão saem sem `folderId`)
     soundFolders: [],
     scenes: scene ? [scene] : [],
-    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, inGuilds, zoneSounds)).map((e) => projectEntry(e, viewer)),
+    entries: state.entries.filter((e) => entryVisible(e, state, viewer, onMap, listedNpcs, zoneSounds)).map((e) => projectEntry(e, viewer)),
     chat,
   };
   // Quickbars: só as da conta, sem as fichas que ela não recebe
@@ -213,14 +216,14 @@ function entryVisible(
   state: TableState,
   viewer: Viewer,
   onMap: ReadonlySet<string>,
-  inGuilds: ReadonlySet<string>,
+  listedNpcs: ReadonlySet<string>,
   zoneSounds: ReadonlySet<string>,
 ): boolean {
   switch (entry.kind) {
     case 'character':
       return true;
     case 'npc':
-      return controlsNpc(entry, viewer) || onMap.has(entry.id) || inGuilds.has(entry.id);
+      return controlsNpc(entry, viewer) || onMap.has(entry.id) || listedNpcs.has(entry.id);
     case 'guild':
       // Só os membros recebem a guilda (com as anotações: são de todos eles)
       return isGuildMember(entry, viewer);
