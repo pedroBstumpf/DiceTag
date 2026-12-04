@@ -103,6 +103,7 @@ import { findDrop } from '../state/drops';
 import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
 import { guildPatchOf } from '../state/guilds';
+import { GUILD_LISTS, SHEET_LISTS, splitListFields } from '../state/sheet-lists';
 import { sheetPatchOf } from '../state/sheets';
 import { EMPTY_UNDO, UndoEntry, UndoStacks, extendLastUndo, inverseOf, inverseOfAll, recordUndo, undoKey } from '../state/undo';
 import { NO_SELECTION, TokenSelection, keepOnly, selectMany, selectOne, toggleInSelection, without } from '../utils/selection';
@@ -2017,7 +2018,7 @@ export class TableSessionService extends SheetStore {
     if (placementId) {
       // Token com cópia própria: só os campos alterados (patchSheet). Token antigo, que ainda usa a
       // ficha do NPC: a primeira alteração grava a cópia inteira (o comando não conhece o bestiário).
-      if (this.findPlacement(placementId)?.sheet) this.dispatch('patchSheet', { sheetId: id, patch: sheetPatchOf(patch) });
+      if (this.findPlacement(placementId)?.sheet) this.patchSheetFields(id, patch);
       else {
         const current = this.sheetData(id)?.sheet;
         if (current) this.dispatch('updatePlacement', { placementId, patch: { sheet: { ...current, ...patch } } });
@@ -2032,10 +2033,19 @@ export class TableSessionService extends SheetStore {
     }
     const base = this.worldNpcOf(entry);
     if (base) this.worldServiceOf(entry).update(base.id, { sheet: { ...npcSheetOf(base), ...patch } });
-    // Só os campos alterados: quem aplica junta com a ficha atual (duas pessoas não se apagam)
-    else this.dispatch('patchSheet', { sheetId: id, patch: sheetPatchOf(patch) });
+    else this.patchSheetFields(id, patch);
     // Item desequipado ou fora do inventário sai das ações que usavam as etiquetas dele
     if (patch.inventory) this.pruneItemTags(id);
+  }
+
+  /**
+   * Só os campos alterados (`patchSheet`), e as listas com id por item, comparadas com a ficha que a
+   * tela mostra: quem aplica junta com a ficha atual, e duas pessoas não se apagam (`sheet-lists.ts`).
+   */
+  private patchSheetFields(id: string, patch: Partial<CharacterSheet>): void {
+    const current = this.sheetData(id)?.sheet;
+    const { fields, lists } = current ? splitListFields(current, patch, SHEET_LISTS) : { fields: patch, lists: undefined };
+    this.dispatch('patchSheet', { sheetId: id, patch: sheetPatchOf(fields), ...(lists && { lists }) });
   }
 
   updateStatus(id: string, patch: { bars?: TokenBar[]; tags?: TokenTag[] }): void {
@@ -2085,11 +2095,16 @@ export class TableSessionService extends SheetStore {
     return entry?.kind === 'guild' && rules.canEdit(entry, this.viewer());
   }
 
-  /** Altera campos da guilda (só os alterados vão no comando; quem aplica junta com a guilda atual). */
+  /**
+   * Altera campos da guilda (só os alterados vão no comando, e as listas com id por item; quem
+   * aplica junta com a guilda atual).
+   */
   updateGuild(id: string, patch: Partial<GuildSheet>): void {
     if (!Object.keys(patch).length) return;
     this.notifyTyping(id);
-    this.dispatch('patchGuild', { entryId: id, patch: guildPatchOf(patch) });
+    const entry = this.entryById().get(id);
+    const { fields, lists } = entry ? splitListFields(this.guildOf(entry), patch, GUILD_LISTS) : { fields: patch, lists: undefined };
+    this.dispatch('patchGuild', { entryId: id, patch: guildPatchOf(fields), ...(lists && { lists }) });
   }
 
   /** Mestre: as contas que fazem parte da guilda (valor final). */
