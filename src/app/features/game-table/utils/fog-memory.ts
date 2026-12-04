@@ -95,7 +95,7 @@ export function markPolygons(mask: ExploredMask, polygons: Point[][]): boolean {
 /**
  * Memória nova da cena depois de somar as áreas visíveis agora, ou null se nada mudou.
  * Mapa de outro tamanho (máscara que não serve) = a memória recomeça. Usada pelo navegador
- * (mesa local) e pelo servidor (mesa online), para os dois marcarem igual.
+ * (mesa sem sala) e pelo servidor (mesa online), para os dois marcarem igual.
  */
 export function nextExplored(current: ExploredData | undefined, size: { w: number; h: number }, polygons: Point[][]): ExploredData | null {
   const saved = current ? decodeMask(current) : null;

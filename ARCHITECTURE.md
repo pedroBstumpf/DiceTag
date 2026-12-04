@@ -10,9 +10,9 @@ rolagens…) estão no [`CLAUDE.md`](CLAUDE.md); este documento explica o **esqu
 
 Aplicação **Angular 21** de página única, **standalone** e **zoneless** (sem zone.js): toda a
 reatividade vem de **signals**, e todo componente é **OnPush** (só é conferido quando um signal, input ou evento dele
-muda; dado comum alterado depois de um `await` não aparece na tela). As telas locais guardam os dados no **IndexedDB** do navegador (diagrama abaixo). A
-**mesa online** e o mundo dela usam o servidor em `server/` (§11 e §12), pelo mesmo `TableSessionService` e pelo mesmo
-`WorldbuildService`, que trocam de origem sem as telas saberem.
+muda; dado comum alterado depois de um `await` não aparece na tela). Os dados (contas, mesas, mundos,
+arquivos) ficam no servidor em `server/` (§11 e §12): a mesa pelo `TableSessionService` (sala por WebSocket), os mundos pelo
+`WorldbuildService` (HTTP). No navegador ficam só preferências (`localStorage`).
 
 ```
 ┌──────────────────────────── Navegador ────────────────────────────┐
@@ -20,17 +20,18 @@ muda; dado comum alterado depois de um `await` não aparece na tela). As telas l
 │  Componentes (templates)  ──lêem signals──►  Serviços (estado)    │
 │          │                                        │               │
 │          └──── chamam métodos de mutação ────────►│               │
-│                                                   │ debounce 300ms│
-│                                                   ▼               │
-│                                         StorageService            │
-│                                    (IndexedDB "dicetag", store kv)│
-└───────────────────────────────────────────────────────────────────┘
+│                                                   │ comandos /    │
+│                                                   ▼ gravações     │
+│                                  TableRoom (WebSocket) · API HTTP │
+└───────────────────────────────────────────────────┬───────────────┘
+                                                    ▼
+                                   servidor (server/, SQLite + arquivos)
 ```
 
 Três princípios guiam o código:
 
 1. **Fonte única por domínio.** Cada conjunto de dados tem um serviço dono (mesas, worldbuild, mesa
-   aberta). Componentes nunca gravam no `StorageService` diretamente para dados de domínio.
+   aberta). Componentes nunca falam com o servidor diretamente para dados de domínio.
 2. **Fluxo unidirecional.** Componentes leem `signal`/`computed` e chamam métodos do serviço; o serviço
    produz um novo objeto de estado (imutável), os `computed` se recalculam e a tela se atualiza.
 3. **Lógica pura separada.** Geometria, visão, dados, inventário e efeitos ficam em `utils/` como
@@ -50,9 +51,8 @@ src/
 └── app/
     ├── app.ts / app.config.ts / app.routes.ts
     ├── core/               # domínio e dados — sem UI
-    │   ├── config/         # flags globais (APP_SETTINGS.requireAuth)
     │   ├── models/         # interfaces, constantes e funções de normalização do domínio
-    │   ├── services/       # serviços globais (storage, auth, mesas, layout, notícias) e contratos (SheetStore, BlobReader)
+    │   ├── services/       # serviços globais (conta, mesas e mundos do servidor, layout, notícias) e contratos (SheetStore, BlobReader, FileStore)
     │   └── utils/          # newId()
     ├── shared/             # reutilizável por qualquer feature
     │   ├── components/     # FloatingWindow, EmptyState, ColorPicker, TagEditor, RichTextEditor
@@ -123,14 +123,15 @@ Definidas em [`app.routes.ts`](src/app/app.routes.ts); **todas as páginas são 
 | `''` | `Home` (só o dono) | `Shell` |
 | `mesas` | `Tables` | `Shell` |
 | `arquivos` | `Library` (só o dono) | `Shell` |
-| `worldbuild` | `Worldbuild` (aceita `?novo=<tipo>` e `?abrir=<id>`) | `Shell` |
-| `mesa/:id` | `GameTablePage` | tela cheia, **fora** do `Shell` |
-| `mesa-online/:id` | `GameTablePage` com `data: { online: true }` (mesa do servidor) | tela cheia, **fora** do `Shell` |
+| `mestre` | `GmPanel` (só o dono) | `Shell` |
+| `worldbuild` | `Worldbuild` (só o dono; aceita `?servidor=<id>`, `?novo=<tipo>`, `?abrir=<id>` e `?aba=`) | `Shell` |
+| `mesa-online/:id` | `GameTablePage` (ligada à sala da mesa no servidor) | tela cheia, **fora** do `Shell` |
+| `mesa-online/:id/transmissao` | `GameTablePage` com `data: { streamer: true }` (Modo Streamer, só o dono) | tela cheia, **fora** do `Shell` |
 | `**` | redireciona para `''` | — |
 
 Sem conta, tudo leva a `entrar` (`core/guards/account.guards.ts`). As proteções só organizam a tela: quem decide é o servidor.
 `withComponentInputBinding()` entrega os parâmetros e os dados da rota como `input()` (ex.: `GameTablePage.id` e
-`GameTablePage.online`).
+`GameTablePage.streamer`).
 A mesa fica fora do `Shell` para ocupar a tela inteira; o chunk dela (`game-table`) só é baixado ao
 abrir uma mesa.
 
@@ -143,33 +144,30 @@ quase toda dúvida de "por que isso sumiu/persistiu".
 
 | Nível | Onde | Vida útil | Exemplos |
 |---|---|---|---|
-| **Persistido global** | serviços `providedIn: 'root'` → IndexedDB | sempre | contas, mesas, mundos e o Worldbuild de cada mundo |
-| **Persistido por mesa** | `TableSessionService.state` → `table-state:<id>` | enquanto a mesa existir | cenas, tokens, paredes, fichas, chat, pastas da lore reveladas |
+| **No servidor** | serviços `providedIn: 'root'` → API HTTP | sempre | contas, mesas, mundos e o Worldbuild de cada mundo, arquivos |
+| **No servidor, por mesa** | `TableSessionService.state` ↔ sala da mesa (WebSocket) | enquanto a mesa existir | cenas, tokens, paredes, fichas, chat, pastas da lore reveladas |
 | **Sessão da mesa** (não persistido) | signals do `TableSessionService` e serviços da página | até sair da mesa | ferramenta ativa, papel, tokens selecionados, tokens copiados, pincel, barras visíveis, efeitos na tela, desfazer |
 | **Local do componente** | `signal` dentro do componente | enquanto o componente existir | campo em edição, aba aberta, arraste em andamento |
 
-Fora do IndexedDB, o `localStorage` guarda a sessão (`dicetag.session`, id do usuário logado) e uma
-preferência de interface (`dicetag.sidebarCollapsed`).
+No navegador, o `localStorage` guarda só preferências (barra lateral, último mundo, janelas do Worldbuild, volumes e
+microfone): lista em `docs/regras/persistencia.md`. A sessão é um cookie HttpOnly do servidor.
 
 ### 4.1 Serviços globais (`providedIn: 'root'`)
 
-| Serviço | Estado | Chave no IndexedDB |
+| Serviço | Estado | Onde grava |
 |---|---|---|
-| `StorageService` | conexão com o banco (wrapper chave/valor `get`/`set`/`delete`) e pedido de armazenamento persistente (`requestPersistence`) | — |
-| `AuthService` | `user` (conta logada ou visitante), `isLoggedIn`, `isGuest` | `users` + `localStorage dicetag.session` |
-| `GameTablesService` | lista de mesas, filtrada pelo usuário atual | `tables` |
 | `ServerApiService` | cliente HTTP da API do servidor (`/api`, URLs relativas, erros em `ServerError`) | — (servidor) |
 | `ServerAccountService` | conta do servidor (`user`, `checked`): entrar, criar conta, sair, exportar, excluir | — (cookie HttpOnly do servidor) |
-| `OnlineTablesService` | mesas online da conta do servidor (`tables`) e convites | — (servidor) |
-| `WorldsService` | mundos do usuário (até 2) e o mundo aberto (`activeId`); criar, renomear, excluir | `worlds:<userId>` + `localStorage dicetag.world.<userId>` |
-| `WorldbuildService` | árvore de `WorldItem` do **mundo aberto** (`items`, `byId`, `worldItems`, `worldNpcs`, `worldRaces`) | `worldbuild:<userId>` (1º mundo) ou `worldbuild:<userId>:<worldId>` |
+| `OnlineTablesService` | mesas da conta (`tables`): criar, excluir, convites | — (servidor) |
+| `ServerWorldsService` | mundos do dono (até 2): listar, criar, renomear, excluir; o último aberto | servidor + `localStorage dicetag.serverWorld` |
+| `WorldbuildService` | árvore de `WorldItem` do **mundo aberto** (`items`, `byId`, `worldItems`, `worldNpcs`, `worldRaces`) e a mesa de trabalho | servidor (`/worlds/:id/items`, por item) + `localStorage dicetag.desk.<mundo>` |
 | `LayoutService` | barra lateral recolhida / modo mobile | `localStorage dicetag.sidebarCollapsed` |
 | `NewsService` | notícias do mural (vazio por enquanto) | — |
 | `QuickActionsService` (`features/tables/services`) | atalhos da Home e de Minhas mesas (criar mesa, abrir worldbuild) — sem estado próprio | — |
 
 Arquivos binários (mapas, imagens, áudios, imagens de token) são gravados à parte pela `FileStore`
-(`core/services/file-store.ts`): `LocalFileStore` = IndexedDB, chaves `blob:<id>`; `ServerFileStore` = `/api/files`
-(mesa online). Os objetos de domínio guardam só o `blobId`; a mesa grava por `SheetStore.files`.
+(`core/services/file-store.ts`): `ServerFileStore` = `/api/files`; `MemoryFileStore` = na memória, antes de a sala ou o
+mundo abrir (e nos testes). Os objetos de domínio guardam só o `blobId`; a mesa grava por `SheetStore.files`.
 
 ### 4.2 Serviços por página (fornecidos no componente)
 
@@ -185,8 +183,8 @@ Estes serviços existem **uma vez por página aberta** e morrem com ela:
 - **`VoiceService`** — voz da mesa online: microfone → Opus (WebCodecs + worklet `public/voice-worklet.js`) → quadros
   binários pela sala; as vozes recebidas são decodificadas e misturadas no worklet. Microfone desligado ao sair.
 - **`BlobUrlService`** (`shared/services`) — cache de *object URLs* dos Blobs (imagens de token, mapas), liberados ao
-  sair. Lê pelo **`BlobReader`** (`core/services/blob-reader.ts`) que a página fornece: na mesa, a sessão (navegador ou
-  servidor); no Worldbuild, o mundo aberto.
+  sair. Lê pelo **`BlobReader`** (`core/services/blob-reader.ts`) que a página fornece: na mesa, a sessão; no Worldbuild,
+  o mundo aberto.
 - **`WindowManagerService`** — lista de janelas abertas (`id`, geometria, z-index, minimizada, fixada).
 
 ---
@@ -196,10 +194,10 @@ Estes serviços existem **uma vez por página aberta** e morrem com ela:
 ### 5.1 Leitura → mutação → persistência
 
 Os serviços com edição frequente (`TableSessionService` e `WorldbuildService`) seguem este
-ciclo. `GameTablesService` e `AuthService` mudam pouco e gravam na hora (`await storage.set`), sem debounce.
+ciclo.
 
 ```
-componente                    serviço                           IndexedDB
+componente                    serviço                           servidor
     │  lê session.scenes()       │                                  │
     │◄───────────────────────────│ computed(() => state().scenes)   │
     │                            │                                  │
@@ -207,15 +205,16 @@ componente                    serviço                           IndexedDB
     │───────────────────────────►│ dispatch('moveToken', payload)   │
     │                            │   ├─ applyCommand (state/, puro) │
     │                            │   ├─ state.set(novo estado)      │
-    │◄── computed recalculam ────│   └─ agenda flush() em 300ms     │
-    │                            │                                  │
-    │                            │ flush() ────── storage.set ─────►│
+    │◄── computed recalculam ────│   └─ envia o comando à sala      │
+    │                            │ ───────── TableRoom.send ───────►│
+    │◄── ack / cmd dos outros ───│◄─────────────────────────────────│
 ```
 
-Na mesa, a mutação é um **comando** (ver §6.1). No `WorldbuildService`, ela ainda é feita direto
-no signal (`_items.update`), seguida do mesmo `persist()` com debounce.
+Na mesa, a mutação é um **comando** (ver §6.1), enviado à sala (rajadas agrupadas: `mesa-online.md`). No
+`WorldbuildService`, ela é feita direto no signal (`_items.update`) e cada item alterado vai ao servidor depois de 1 s
+sem mudanças (`persist()` com debounce).
 
-- **Debounce de 300ms**: várias alterações seguidas viram uma gravação só.
+- **Debounce**: várias alterações seguidas viram uma gravação só.
 - **`flush()` imediato** em `pagehide` e ao destruir a página, para não perder a última alteração.
 - **Imutabilidade**: mutações sempre criam objetos novos (spread). Mutação de token por id troca só a
   cena que o contém — as outras mantêm a mesma referência e os `computed` delas não recalculam.
@@ -230,13 +229,9 @@ Ao carregar, o dado salvo passa por uma função de normalização que preenche 
 
 Por isso **todo campo novo nos modelos é opcional** e tem valor padrão na leitura.
 
-**Troca de usuário ou de mundo:** `WorldsService`, `WorldbuildService` e `GameTablesService` observam
-`auth.user()` com um `effect`; o `WorldbuildService` também observa o mundo aberto (`WorldsService.activeId`).
-
-- `WorldbuildService` grava as pendências do mundo/usuário anterior antes de trocar a chave e descarta
-  carregamentos que terminem depois da troca.
-- `GameTablesService` só recarrega a lista (todas as mesas ficam numa chave e são filtradas por
-  `ownerId`); não tem pendências nem proteção contra um carregamento antigo terminar depois.
+**Troca de mundo:** o `WorldbuildService` observa o mundo aberto (`online`, definido por `openOnline`). Antes de trocar,
+envia as pendências do mundo anterior; carregamentos que terminem depois da troca são descartados (`loadSeq`). A lista
+de mundos (`ServerWorldsService`) e a de mesas seguem a conta (`ServerAccountService.user`).
 
 ### 5.3 Injeção de dependência como "escopo de dados"
 
@@ -386,7 +381,7 @@ tokens + paredes da camada em foco
          └─► computeVisibilityPolygon (utils/visibility.ts) por token
                ├─► FogLayer redesenha o <canvas> (agrupado em requestAnimationFrame)
                └─► nextExplored (utils/fog-memory.ts) → Scene.explored (persistido)
-                     mesa local: pelo navegador; mesa online: pela sala do servidor (Room.explore),
+                     pela sala do servidor (Room.explore),
                      com a visão dos jogadores e o tamanho do mapa que o mestre informa (Scene.mapSize)
 ```
 
@@ -394,15 +389,15 @@ Mudar o volume de um som ou o nome de uma ficha não muda as origens de visão, 
 
 ---
 
-## 7. Mundos e Worldbuild (`core/services/worlds.service.ts`, `features/worldbuild`)
+## 7. Mundos e Worldbuild (`core/services/server-worlds.service.ts`, `features/worldbuild`)
 
-- **Mundos**: cada usuário tem até 2 (`WorldsService`, em `core/` porque Worldbuild, mesas e barra lateral o usam).
+- **Mundos**: o dono tem até 2, no servidor (`ServerWorldsService`, em `core/` porque Worldbuild, mesas e barra lateral o usam).
   Cada mundo é um Worldbuild separado; cada mesa se passa num mundo (`GameTable.worldId`).
 - **Página** `Worldbuild`: explorador (com seletor de mundo no cabeçalho) à esquerda + área de janelas flutuantes.
 - **Dados**: lista plana de `WorldItem` com `parentId` (árvore). Tipos: `folder`, `document`, `timeline`,
-  `image`, `item`, `npc`, `race`. Uma lista por mundo (`worldbuild:<userId>` no primeiro, `worldbuild:<userId>:<worldId>` nos demais).
+  `image`, `item`, `npc`, `race`. No servidor, um registro por item (`/worlds/:id/items`, com versão para juntar edições ao mesmo tempo).
 - **Mesa de trabalho persistida**: as janelas da página Worldbuild são salvas por mundo (`WorldbuildService.desk`,
-  `desk:<userId>:<worldId>`) e restauradas pelo `WindowManagerService.restore`. Pastas abrem como janela (`FolderView`).
+  `localStorage dicetag.desk.<worldId>`) e restauradas pelo `WindowManagerService.restore`. Pastas abrem como janela (`FolderView`).
 - **Componentes**: `Explorer` (abas em ícones: Arquivos/Itens/NPCs/Raças/Linhas do tempo/Documentos/Mapas), `RaceCard`, `DocumentEditor` (sobre o `RichTextEditor`/Tiptap),
   `TimelineEditor` (mapa mental; layout puro em `utils/timeline-layout.ts`), `ImageViewer`,
   `ItemCard`/`ItemCardView`, e a ficha de NPC reaproveitada da mesa com `appWorldNpcSheet`.
@@ -521,8 +516,8 @@ regras de segurança em [`BACKEND_SECURITY.md`](BACKEND_SECURITY.md) e operaçã
 
 ## 12. Rumo ao backend
 
-O servidor já existe (§11) e a **mesa online** o usa por inteiro, com o mundo dela; contas, mesas e mundos locais continuam
-no navegador. O plano completo está no [`SPEC.md`](SPEC.md).
+O servidor já existe (§11) e o app o usa em tudo: contas, mesas, mundos e arquivos (o modo local saiu na #95). O plano
+completo está no [`SPEC.md`](SPEC.md).
 
 ### 12.1 Mesa online (já ligada)
 
@@ -539,11 +534,11 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
                                   └─ worldbuild.openOnline(...) ── /worlds/:id/items (dono) · /tables/:id/lore (jogador)
 ```
 
-- O `TableSessionService` é o mesmo nas duas mesas: sem sala, grava no IndexedDB; com sala, nunca grava no
-  navegador. O papel vem do `welcome`; as rolagens são pedidas ao servidor; o jogador com névoa usa a visão do servidor.
+- O `TableSessionService` nunca grava no navegador: com sala, tudo vai ao servidor; sem sala (`openInMemory`, só nos
+  testes), fica na memória. O papel vem do `welcome`; as rolagens são pedidas ao servidor; o jogador com névoa usa a visão do servidor.
 - Arquivos da mesa online e do mundo vão para o servidor (`ServerFileStore`, único caminho de envio: é ela que tira os
-  metadados das imagens); a leitura tenta o navegador antes (mesas antigas).
-- **Mundo:** o `WorldbuildService` tem duas origens com a mesma interface. No servidor, o dono grava item a item (agrupado
+  metadados das imagens).
+- **Mundo:** o `WorldbuildService` abre um mundo do servidor. O dono grava item a item (agrupado
   em 1 s); o jogador recebe só o que `projectLore` libera. Quem controla um NPC do bestiário grava por uma rota própria.
 - **Sons:** `TableState.playing` é a fonte: o mixer de todas as máquinas segue essa lista e entra no ponto certo da faixa.
 - **Voz:** vai pelo servidor (não há ligação direta entre navegadores): a sala repassa os quadros Opus de quem anunciou o
@@ -560,11 +555,7 @@ Minhas mesas → OnlineTables ── OnlineTablesService / ServerAccountService 
     será enviado ao servidor, e o servidor aplicará a mesma função;
   - permissões e visão do jogador são funções puras que o servidor pode reaproveitar;
   - a rolagem recebe o sorteio como parâmetro.
-- **O que ainda não é a interface de uma API:**
-  - o `StorageService` é chave/valor (`get`/`set` de `worldbuild:<userId>`…), e não operações de domínio;
-  - o `AuthService` guarda contas no IndexedDB, sem tokens nem expiração.
-
-  Ambos serão trocados por **repositórios por domínio** fornecidos por injeção de dependência (SPEC §2).
+- **O que saiu (#95):** o `StorageService` chave/valor e o `AuthService` local (contas no IndexedDB). Os serviços do
+  front falam direto com a API; as interfaces de repositório do SPEC §2 ficaram como desenho de referência.
 - **O que só o servidor pode garantir:** a projeção do estado por jogador (névoa, segredos do mestre),
-  as rolagens e a validação de cada comando (SPEC §3). Na mesa local o papel é escolhido na mesa; na online,
-  já vem da conta e do convite.
+  as rolagens e a validação de cada comando (SPEC §3). O papel vem da conta e do convite.

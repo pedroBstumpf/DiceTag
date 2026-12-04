@@ -11,8 +11,8 @@ atualize aqui quando a regra mudar.
 - **Minhas mesas → "Mesas online"** (`features/tables/online-tables`): menu da conta (Baixar meus dados, Excluir a conta,
   Sair), criar mesa pelo nome (dono) e, por mesa, o papel da conta, "Gerar convite" (link de uso único, mostrado uma vez),
   "Jogadores" (nome + id, link de retorno, tirar da mesa), "Excluir mesa" ou "Sair da mesa" e "Abrir mesa online". O convidado
-  só vê as mesas dele; as mesas locais são do dono, em "Neste navegador".
-- **A mesa online é a mesma `GameTablePage`** (input `online` = dado da rota): busca a mesa (`OnlineTablesService.get`,
+  só vê as mesas dele.
+- **A mesa de jogo é sempre online** (`GameTablePage`, rota `mesa-online/:id`): busca a mesa (`OnlineTablesService.get`,
   com o motivo na tela se não abrir) e chama `session.connect(id)`. A conexão é a `TableRoom`
   (`services/table-room.ts` + spec com WebSocket falso: WebSocket, `seq`, `ready` = conectada e com o `welcome`).
   **Reconexão** sem limite de tentativas: espera dobrando de 1 s até `MAX_RETRY_MS` = 15 s, e na hora com os eventos
@@ -22,8 +22,8 @@ atualize aqui quando a regra mudar.
   ("Sem conexão com o servidor. Tentando de novo…").
 - **Na sessão** (`TableSessionService`): com sala, `dispatch` aplica pela reconciliação pura de `state/sync.ts`
   (confirmado + pendentes = tela; `ack` confirma com o payload final, `nack` desfaz e avisa, `cmd` de outra pessoa entra
-  no confirmado, `state` do jogador substitui) e envia; `flush` não grava nada (o estado online nunca vai para o
-  IndexedDB). **Rajadas** (`burstKey`: mover tokens, memória da névoa e controles de volume) vão agrupadas a cada `BURST_MS` = 100 ms, só com
+  no confirmado, `state` do jogador substitui) e envia; `flush` só envia as rajadas pendentes (o estado não é
+  gravado no navegador). **Rajadas** (`burstKey`: mover tokens, memória da névoa e controles de volume) vão agrupadas a cada `BURST_MS` = 100 ms, só com
   o último valor (`mergeBurst`/`squashPending`), por causa do limite de mensagens do servidor. **Digitação na ficha**
   (`isSheetTyping`: `patchSheet` só com relações, temas, estudos ou anotações, inteiros ou por item em `lists`, sem
   barras) também é rajada, por ficha e campos; as diferenças por item da rajada são somadas (`composeFieldPatches` em
@@ -45,7 +45,7 @@ atualize aqui quando a regra mudar.
   depois por nome: `presenceOf` em `server/src/realtime/presence.ts` + teste), enviada a todos por `Room.broadcastPresence`
   quando alguém entra ou sai (o `RealtimeHub.presence` do Painel do Mestre conta pela mesma função). Na sessão,
   `session.presence` (a lista do servidor) e `session.people` (o que os cards mostram: **sempre com você**, mesmo
-  sozinho; até a lista chegar, só você; na mesa local, só você, com o papel da barra de ações).
+  sozinho; até a lista chegar, só você; sem sala — `openInMemory`, usado pelos testes —, só você, com o papel de `setRole`).
   Na tela, `OnlinePlayers` (`components/online-players`):
   cards pequenos no canto inferior esquerdo (inicial, nome, "Mestre", "(você)"), recolhíveis até só a contagem e
   escondidos no modo imersivo. É o lugar das câmeras (SPEC §6.2, item 7, ainda pendentes).
@@ -54,7 +54,7 @@ atualize aqui quando a regra mudar.
   ping passa a ser o tempo esperado). Vai em `presence` (`ping`, ms, arredondado em 10 ms, o melhor entre as abas da
   conta; `presenceOf` + teste) e a lista só é reenviada quando muda (`Room.refreshPresence`). Na tela, o ponto no
   canto do círculo do card fica verde (< 100 ms), amarelo (< 250 ms) ou vermelho; cinza = medindo (`utils/ping.ts` +
-  spec), com o valor na dica. Na mesa local, o ponto fica verde ("conectado").
+  spec), com o valor na dica.
 - **Opções do jogador (mestre):** três pontos em cada jogador do card (`canManage`), com um menu (`playerMenu`) onde
   entram as opções novas. Hoje: **Expulsar da sessão** (confirma antes) → mensagem `kick { userId }` (só do mestre;
   não tira o mestre nem quem não está na sala). O servidor fecha as conexões do jogador com **4410** e guarda a conta em
@@ -188,19 +188,18 @@ atualize aqui quando a regra mudar.
 - **Rolagens no servidor:** `useAction` devolve `RollSent` e `quickRoll` devolve `null`; o resultado chega no chat e em
   `session.serverRoll` (aviso da página). O servidor soma temas e itens equipados (`equippedTagLevels`), gasta a Mana e
   treina os estudos (`realtime/rolls.ts`). O "Rolar" envia o que foi escolhido (`RollConfig` com os ids); só o modificador
-  digitado e as etiquetas de status vão como número (são livres também na mesa local).
+  digitado e as etiquetas de status vão como número (livres).
 - **Névoa do jogador:** usa os polígonos `vision` do servidor (`serverVision`), que não envia as paredes.
 - **Memória da névoa no servidor:** a sala (`Room.explore`, agrupado em 200 ms depois de cada mudança) soma à memória
   da cena aberta o que os jogadores enxergam na camada deles, com as posições oficiais (`nextExplored` em
-  `utils/fog-memory.ts`, a mesma função da mesa local), e grava por um `setExplored` do "servidor". Funciona com o
+  `utils/fog-memory.ts`, a mesma do navegador), e grava por um `setExplored` do "servidor". Funciona com o
   mestre em outra cena ou com a aba dele em segundo plano. O servidor não lê a imagem do mapa: o mestre informa o
-  tamanho ao abrir a cena (`Scene.mapSize`, comando `setMapSize`, só do mestre). Na mesa local, quem marca é o navegador.
+  tamanho ao abrir a cena (`Scene.mapSize`, comando `setMapSize`, só do mestre).
 - **Barra superior:** situação da conexão (Online, Reconectando…, Desconectado com o motivo na dica).
-- **Arquivos** (`FileStore`, SPEC §2): `SheetStore.files` é a `LocalFileStore` (IndexedDB) e o `connect` troca por
+- **Arquivos** (`FileStore`, SPEC §2): `SheetStore.files` começa como `MemoryFileStore` e o `connect` troca por
   uma `ServerFileStore` da mesa (mapas, camadas, tokens/fichas, sons, itens da mesa, imagens personalizadas do
   inventário vão para `/api/files`; o servidor confere tipo, cotas e quem baixa). Gravar arquivo = `uploadFile`
-  (null + aviso `uploadFailed` se o servidor recusar; nada muda). Ler = `session.getBlob` / `BlobUrlService`: primeiro
-  o navegador (mesas antigas), depois o servidor. Nunca gravar `blob:` direto no `StorageService`.
+  (null + aviso `uploadFailed` se o servidor recusar; nada muda). Ler = `session.getBlob` / `BlobUrlService`, do servidor.
   **`ServerFileStore.put` é o único caminho de envio:** imagens saem dali sem metadados (`withoutImageMetadata`), com a
   orientação da foto preservada, e PNG/JPEG a partir de 200 KB viram WebP no navegador (`compressImage`, canvas,
   qualidade 0,9; fica o original se o navegador não gerar WebP, se a imagem passar de 40 MP ou se economizar menos de 10%).
@@ -234,8 +233,7 @@ atualize aqui quando a regra mudar.
   sem ids, só quando a mudança pode alterar o que ele vê (`realtime/world-change.ts`, `playersAffected`: Raças, NPCs
   usados na mesa, itens citados nos inventários e no chão, e itens que entram, saem ou mudam numa pasta revelada). A sala
   só recalcula a visão quando muda um NPC usado na mesa.
-  Minhas mesas → menu da mesa: "Preparar o mundo da mesa" (`/worldbuild?servidor=<id>`) e "Enviar … deste navegador"
-  (`WorldImportService`; o mundo local não muda).
+  Minhas mesas → menu da mesa: "Preparar o mundo da mesa" (`/worldbuild?servidor=<id>`).
 - **Pings e efeitos** (`TableRoom.sendEvent`, mensagem `event`): repassados sem gravar; o efeito leva a semente, então
   todas as máquinas desenham o mesmo. A névoa vale (`eventVisibleTo`).
 - **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor; avançar ou

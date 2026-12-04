@@ -79,8 +79,8 @@ Em caso de conflito entre uma regra daqui e um pedido, **avise antes de agir**.
   componentes.
 - **Campos novos nos modelos são opcionais** e recebem valor padrão na função de normalização
   correspondente (`normalizeState`, `normalizeSheet` etc.). Nunca quebre dados já salvos.
-- Novos acessos a dados devem ser pensados para virar **repositórios por domínio** (interface +
-  implementação em IndexedDB fornecida por DI), facilitando a troca pelo back-end.
+- Novos acessos a dados passam por um **serviço do domínio** (ex.: `OnlineTablesService`, `ServerWorldsService`),
+  nunca pela API direto no componente; contratos trocáveis por DI quando houver mais de uma fonte (`SheetStore`, `FileStore`).
 - Ao mudar a estrutura (pastas, serviços, rotas, fluxo de dados), **atualize o `ARCHITECTURE.md`**
   na mesma tarefa.
 
@@ -104,8 +104,8 @@ Em caso de conflito entre uma regra daqui e um pedido, **avise antes de agir**.
 
 ## 9. Dados e persistência
 
-- Os dados do usuário vivem só no **IndexedDB** e podem ser perdidos. Qualquer mudança no formato
-  salvo precisa de normalização compatível com o formato antigo.
+- Os dados do usuário vivem no **servidor** (SQLite e arquivos, com backup). Qualquer mudança no formato salvo precisa
+  de normalização compatível com o formato antigo (no front e no servidor). O navegador guarda só preferências.
 - Nunca apague ou sobrescreva dados salvos em migrações sem aviso e sem forma de recuperar.
 - Mantenha o `flush()` imediato em `pagehide` e na destruição da página.
 - Não use dados pessoais reais em testes ou exemplos.

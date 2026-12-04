@@ -8,7 +8,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { NPC_TOKEN_SHEET, ROLL_OUTCOMES, RollResult, TABLE_ENTRY_META, TableEntry, hasSheet } from '../../core/models/table-session.model';
 import { WORLD_ITEM_META } from '../../core/models/world-item.model';
-import { GameTablesService } from '../../core/services/game-tables.service';
 import { OnlineTable, OnlineTablesService } from '../../core/services/online-tables.service';
 import { FloatingWindow } from '../../shared/components/floating-window/floating-window';
 import { WindowManagerService } from '../../shared/services/window-manager.service';
@@ -19,8 +18,6 @@ import { RaceCard } from '../worldbuild/components/race-card/race-card';
 import { TimelineEditor } from '../worldbuild/components/timeline-editor/timeline-editor';
 import { WorldNpcSheet } from '../worldbuild/directives/world-npc-sheet.directive';
 import { WorldbuildService } from '../worldbuild/services/worldbuild.service';
-import { DEFAULT_WORLD_ID } from '../../core/models/world.model';
-import { WorldsService } from '../../core/services/worlds.service';
 import { ActionBar } from './components/action-bar/action-bar';
 import { CharacterSheetView } from './components/character-sheet/character-sheet';
 import { GuildSheetView } from './components/guild-sheet/guild-sheet';
@@ -139,8 +136,8 @@ const PEEK_SIDE_SPACE = 360;
  * Arquivos abrem em janelas que podem ser movidas, redimensionadas,
  * minimizadas e fixadas em qualquer ponto da tela.
  *
- * Mesa online (rota /mesa-online/:id): a mesma tela, com o estado vindo da sala do servidor
- * (`TableSessionService.connect`); o papel é o da conta e as rolagens são feitas no servidor.
+ * Rota /mesa-online/:id: o estado vem da sala do servidor (`TableSessionService.connect`); o papel é
+ * o da conta e as rolagens são feitas no servidor.
  * Visão do Modo Streamer (rota /mesa-online/:id/transmissao, `streamer`): só o mapa, as Barras de
  * Desafio e o `StreamerOverlay` (câmera automática e cartões); sem barras, janelas nem atalhos.
  */
@@ -213,20 +210,16 @@ const PEEK_SIDE_SPACE = 360;
 export class GameTablePage {
   readonly session = inject(TableSessionService);
   readonly windows = inject(WindowManagerService);
-  private readonly tables = inject(GameTablesService);
   private readonly onlineTables = inject(OnlineTablesService);
   private readonly worldbuild = inject(WorldbuildService);
-  private readonly worlds = inject(WorldsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly mixer = inject(SoundMixerService);
   /** Criado com a página (não com os cards): as vozes tocam mesmo no modo imersivo. */
   private readonly voice = inject(VoiceService);
   private readonly mirror = inject(ShowcaseMirror);
 
-  /** Id da mesa (parâmetro da rota /mesa/:id ou /mesa-online/:id). */
+  /** Id da mesa (parâmetro da rota /mesa-online/:id). */
   readonly id = input.required<string>();
-  /** Mesa do servidor? (dado da rota /mesa-online/:id) */
-  readonly online = input(false);
   /**
    * Visão do Modo Streamer (dado da rota /mesa-online/:id/transmissao): só o mapa, com o que os
    * jogadores veem, câmera automática e nada para clicar. Muda; sem avisos na tela.
@@ -239,15 +232,13 @@ export class GameTablePage {
   private readonly presentedHere = new Set<string>();
   private readonly openedByPresent = new Set<string>();
 
-  /** Mesa online aberta (dados vindos do servidor) e o erro, se não abriu. */
-  private readonly onlineTable = signal<OnlineTable | null>(null);
-  private readonly onlineChecked = signal(false);
+  /** Mesa aberta (dados vindos do servidor), se já conferida, e o erro, se não abriu. */
+  readonly table = signal<OnlineTable | null>(null);
+  readonly tablesLoaded = signal(false);
   readonly onlineError = signal('');
 
-  readonly table = computed(() => (this.online() ? this.onlineTable() : this.tables.getById(this.id())));
   /** Mestre: único que edita a lore na mesa (o jogador só lê o que foi revelado). */
   readonly isGm = computed(() => this.session.role() === 'gm');
-  readonly tablesLoaded = computed(() => (this.online() ? this.onlineChecked() : this.tables.loaded()));
 
   protected readonly map = viewChild(MapStage);
   private readonly windowLayer = viewChild<ElementRef<HTMLElement>>('windowLayer');
@@ -315,14 +306,10 @@ export class GameTablePage {
       }, SKILL_REMINDER_MS);
       onCleanup(() => clearTimeout(timer));
     });
-    // Carrega o estado da mesa quando o id muda (untracked: só o id dispara o efeito)
+    // Abre a mesa quando o id muda (untracked: só o id dispara o efeito): confere a mesa no
+    // servidor (mensagem clara se não abrir), abre o mundo dela e entra na sala
     effect((onCleanup) => {
       const id = this.id();
-      if (!this.online()) {
-        untracked(() => this.session.load(id));
-        return;
-      }
-      // Mesa online: confere a mesa no servidor (mensagem clara se não abrir) e entra na sala
       let cancelled = false;
       onCleanup(() => (cancelled = true));
       untracked(() => this.openOnline(id, () => cancelled));
@@ -331,14 +318,6 @@ export class GameTablePage {
       this.session.flush();
       this.session.disconnect();
       this.worldbuild.closeOnline();
-    });
-
-    // Abre o mundo da mesa: a aba Lore, o bestiário, os itens e as raças vêm dele
-    // (mesa online: o mundo vem do servidor, em openOnline)
-    effect(() => {
-      const table = this.table();
-      if (!table || this.online() || !this.worlds.loaded()) return;
-      untracked(() => this.worlds.select(table.worldId ?? DEFAULT_WORLD_ID));
     });
 
     // O navegador bloqueou os sons da mesa até a pessoa interagir com a página
@@ -387,15 +366,15 @@ export class GameTablePage {
     });
   }
 
-  /** Abre a mesa online: busca os dados dela no servidor e conecta na sala. */
+  /** Abre a mesa: busca os dados dela no servidor e conecta na sala. */
   private async openOnline(id: string, cancelled: () => boolean): Promise<void> {
-    this.onlineChecked.set(false);
-    this.onlineTable.set(null);
+    this.tablesLoaded.set(false);
+    this.table.set(null);
     this.onlineError.set('');
     try {
       const table = await this.onlineTables.get(id);
       if (cancelled()) return;
-      this.onlineTable.set(table);
+      this.table.set(table);
       // A visão do streamer só lê o mundo (para desenhar os tokens), nunca grava
       const streamer = this.streamer();
       this.worldbuild.openOnline({ worldId: table.worldId, tableId: id, canEdit: table.role === 'gm' && !streamer });
@@ -406,7 +385,7 @@ export class GameTablePage {
       if (cancelled()) return;
       this.onlineError.set(e instanceof Error ? e.message : 'Não foi possível abrir a mesa.');
     } finally {
-      if (!cancelled()) this.onlineChecked.set(true);
+      if (!cancelled()) this.tablesLoaded.set(true);
     }
   }
 
@@ -420,7 +399,7 @@ export class GameTablePage {
   content(id: string, trusted = false): WindowContent | null {
     // Painel do Modo Streamer (mestre, mesa online)
     if (id === STREAMER_WINDOW) {
-      return this.online() && this.isGm() && !this.streamer() ? { title: 'Modo Streamer', icon: 'live_tv', color: 'text-astral-300', type: 'streamer' } : null;
+      return this.isGm() && !this.streamer() ? { title: 'Modo Streamer', icon: 'live_tv', color: 'text-astral-300', type: 'streamer' } : null;
     }
     // Lista de Habilidades da mesa (todos abrem; só o mestre edita). A visão do streamer não tem janelas
     if (id === SKILLS_WINDOW) {
@@ -510,7 +489,7 @@ export class GameTablePage {
 
   /** O mestre pode mostrar janelas deste tipo (na transmissão e/ou aos jogadores; não configurações). */
   canShowcase(type: WindowContent['type']): boolean {
-    return this.online() && this.isGm() && !this.streamer() && !!SHOW_TARGETS[type]?.length;
+    return this.isGm() && !this.streamer() && !!SHOW_TARGETS[type]?.length;
   }
 
   /** O tipo de janela pode ir à tela dos jogadores. */

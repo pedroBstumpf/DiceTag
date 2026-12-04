@@ -99,8 +99,7 @@ Jogadores ─HTTPS/WSS─▶ Caddy (TLS) ─▶ servidor Node (127.0.0.1) ─▶
   (`docs/superpowers/specs/2026-11-06-tailscale-embutido-design.md`) é descartado.
 - **Fontes do Google** (item S3 do ADR-0001): servir pelo próprio app antes do caminho C (LGPD: o Google recebe o IP
   dos jogadores).
-- **Modo local** (etapa 7 do plano da revisão): os dados que estiverem no IndexedDB passam ao servidor pela cópia
-  `.zehenia` antes de ele sair.
+- ~~**Modo local** (etapa 7 do plano da revisão)~~: saiu na #95, sem dados a levar (decisão do dono).
 
 ## 7. Etapas
 

@@ -8,7 +8,7 @@ export interface GameTable {
   maxPlayers: number;
   /** Cor de destaque usada no cartão da mesa. */
   accent: string;
-  /** Mundo onde a mesa se passa (a aba Lore mostra os itens dele). Ausente = o primeiro mundo. */
+  /** Mundo onde a mesa se passa (a aba Lore mostra os itens dele). Ausente = o servidor escolhe o primeiro do dono. */
   worldId?: string;
   createdAt: number;
 }

@@ -13,7 +13,7 @@ export type TableTool = 'select' | 'pan' | 'ruler' | 'ping' | 'draw' | 'fog' | '
 export interface Scene {
   id: string;
   name: string;
-  /** Imagem do mapa salva no IndexedDB (opcional: cena pode começar vazia). */
+  /** Arquivo da imagem do mapa (opcional: cena pode começar vazia). */
   blobId?: string;
   /** Tamanho de um quadrado da grade, em pixels da imagem. */
   gridSize: number;
@@ -338,7 +338,7 @@ export interface TableEntry {
   kind: TableEntryKind;
   name: string;
   createdAt: number;
-  /** sound: arquivo de áudio no IndexedDB. */
+  /** sound: arquivo de áudio. */
   blobId?: string;
   /** sound: volume da faixa (0–1). Padrão: DEFAULT_SOUND_VOLUME. */
   volume?: number;
@@ -484,7 +484,7 @@ export interface InventoryEntry {
   tags?: Tag[];
   /** Descrição personalizada (ausente = a do original). */
   description?: string;
-  /** Imagem personalizada no IndexedDB (ausente = a do original). Apagada ao tirar o item. */
+  /** Imagem personalizada (ausente = a do original). Apagada ao tirar o item. */
   blobId?: string;
   /** Inventário de NPC (loja): preço em Eiros (ausente = não está à venda). */
   price?: number;
@@ -994,7 +994,7 @@ export interface TableItem {
   tags?: Tag[];
   /** Descrição do cartão. Padrão: ''. */
   description?: string;
-  /** Imagem do cartão no IndexedDB (apagada ao excluir a mesa). */
+  /** Imagem do cartão. */
   blobId?: string;
   /** Conta de quem criou o item. */
   ownerUserId?: string;
@@ -1038,7 +1038,7 @@ export interface TokenVision {
 
 /** Configuração do token de um personagem/NPC (fica na ficha). */
 export interface TokenSettings {
-  /** Imagem do token no IndexedDB. Sem imagem: inicial do nome num círculo. */
+  /** Arquivo da imagem do token. Sem imagem: inicial do nome num círculo. */
   blobId?: string;
   /** Tamanho em quadrados da grade (0.5 a 6; a alça usa passos de 0.5). */
   size: number;

@@ -16,7 +16,7 @@ export class WorldNpcStore extends SheetStore {
 
   constructor() {
     super();
-    // Imagens do inventário no mesmo lugar do mundo aberto (navegador ou servidor)
+    // Imagens do inventário no mesmo lugar do mundo aberto (o servidor)
     this.files = this.service.fileStore;
   }
 

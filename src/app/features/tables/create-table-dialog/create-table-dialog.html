@@ -29,17 +29,19 @@
       </mat-form-field>
     </div>
 
-    <!-- Mundo: a aba Lore da mesa traz os itens dele -->
-    <mat-form-field appearance="outline" class="w-full">
-      <mat-label>Mundo</mat-label>
-      <!-- select nativo (matNativeControl): mesmo visual, sem carregar o MatSelect no bundle inicial -->
-      <select matNativeControl formControlName="worldId">
-        @for (world of worlds.worlds(); track world.id) {
-          <option [value]="world.id">{{ world.name }}</option>
-        }
-      </select>
-      <mat-hint>Os itens deste mundo aparecem na aba Lore da mesa.</mat-hint>
-    </mat-form-field>
+    <!-- Mundo: a aba Lore da mesa traz os itens dele (sem mundos ainda, o servidor cria o primeiro) -->
+    @if (worlds.worlds().length) {
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Mundo</mat-label>
+        <!-- select nativo (matNativeControl): mesmo visual, sem carregar o MatSelect no bundle inicial -->
+        <select matNativeControl formControlName="worldId">
+          @for (world of worlds.worlds(); track world.id) {
+            <option [value]="world.id">{{ world.name }}</option>
+          }
+        </select>
+        <mat-hint>Os itens deste mundo aparecem na aba Lore da mesa.</mat-hint>
+      </mat-form-field>
+    }
 
     <!-- Descrição -->
     <mat-form-field appearance="outline" class="w-full">
@@ -65,6 +67,10 @@
         }
       </div>
     </div>
+
+    @if (error()) {
+      <p class="mt-2 text-sm text-red-300" role="alert">{{ error() }}</p>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

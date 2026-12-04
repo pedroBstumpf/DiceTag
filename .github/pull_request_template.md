@@ -11,7 +11,7 @@ Closes #
 2.
 
 ## Evidências
-<!-- Prints (desktop e mobile, Mestre e jogador), mesa local e online quando aplicável. -->
+<!-- Prints (desktop e mobile, Mestre e jogador; Modo Streamer quando aplicável). -->
 
 ## Checklist
 - [ ] Segui os checklists aplicáveis: [Front](../blob/main/docs/standards/01-FRONTEND.md#17-checklist-de-pr-front) · [Back](../blob/main/docs/standards/02-BACKEND.md#15-checklist-de-pr-back) · [Banco](../blob/main/docs/standards/03-DATABASE.md#15-checklist-de-pr-banco)

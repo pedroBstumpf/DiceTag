@@ -1,10 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { DEFAULT_STATUS_MAX, TableState } from '../../../core/models/table-session.model';
-import { StorageService } from '../../../core/services/storage.service';
 import { WorldbuildService } from '../../worldbuild/services/worldbuild.service';
 import { TableSessionService } from './table-session.service';
 
-/** Deixa rodar os effects e as leituras assíncronas do armazenamento. */
+/** Deixa rodar os effects e as tarefas assíncronas. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 8; i++) {
     TestBed.tick();
@@ -12,39 +11,20 @@ async function settle(): Promise<void> {
   }
 }
 
-/** IndexedDB em memória (o jsdom não tem IndexedDB). */
-class MemoryStorage {
-  readonly data = new Map<string, unknown>();
-  async get<T>(key: string): Promise<T | undefined> {
-    return this.data.get(key) as T | undefined;
-  }
-  async set<T>(key: string, value: T): Promise<void> {
-    this.data.set(key, value);
-  }
-  async delete(key: string): Promise<void> {
-    this.data.delete(key);
-  }
-  async requestPersistence(): Promise<boolean> {
-    return false;
-  }
-}
-
 /**
- * Fachada da mesa: os métodos públicos continuam funcionando como antes, agora passando
- * pelos comandos puros de state/. Testa a ligação serviço → comando → gravação.
+ * Fachada da mesa: os métodos públicos passam pelos comandos puros de state/. Testa a ligação
+ * serviço → comando → estado, com a mesa só na memória (`openInMemory`, sem sala).
  */
 describe('TableSessionService (fachada)', () => {
-  let storage: MemoryStorage;
   let session: TableSessionService;
 
-  beforeEach(async () => {
-    storage = new MemoryStorage();
-    TestBed.configureTestingModule({ providers: [TableSessionService, { provide: StorageService, useValue: storage }] });
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [TableSessionService] });
     session = TestBed.inject(TableSessionService);
-    await session.load('mesa');
+    session.openInMemory();
   });
 
-  it('cards da mesa: sozinho na mesa local, só você, com o papel escolhido', () => {
+  it('cards da mesa: sem sala, só você, com o papel escolhido', () => {
     expect(session.people()).toHaveLength(1);
     expect(session.people()[0].role).toBe(session.role());
     session.setRole('player');
@@ -287,13 +267,11 @@ describe('TableSessionService (fachada)', () => {
     expect(session.resolvedTokenById(npc.id)?.size).toBe(3);
   });
 
-  it('flush grava o estado na chave da mesa', async () => {
+  it('sem sala, os comandos valem na memória', async () => {
     await session.addScene();
     session.sendChat('olá');
-    session.flush();
-    const saved = storage.data.get('table-state:mesa') as TableState;
-    expect(saved.scenes.length).toBe(1);
-    expect(saved.chat?.[0].text).toBe('olá');
+    expect(session.scenes().length).toBe(1);
+    expect(session.chat()[0].text).toBe('olá');
   });
 
   it('desenho: Ctrl+Z desfaz a borracha e depois o traço; Ctrl+Y refaz', async () => {
@@ -417,14 +395,12 @@ describe('TableSessionService (fachada)', () => {
         { id: 'geral', kind: 'automation', name: 'Trovão', createdAt: 0 },
       ],
     };
-    storage.data.set('table-state:antiga', old);
-    await session.load('antiga');
+    session.openInMemory(old);
     await settle();
     expect(worldbuild.byId().get(base.id)?.abilities?.map((a) => a.id)).toEqual(['uivo']);
     expect(session.automationsOf('ref').map((a) => a.id)).toEqual(['uivo']);
-    session.flush();
-    const saved = storage.data.get('table-state:antiga') as TableState;
-    expect(saved.entries.map((e) => e.id)).toEqual(['ref', 'geral']);
+    // Saiu da mesa e voltou uma vez só, vinda do NPC do mundo (no fim da lista)
+    expect(session.entries().map((e) => e.id)).toEqual(['ref', 'geral', 'uivo']);
   });
 
   it('permissões seguem o papel: o jogador não edita NPC que não controla', () => {

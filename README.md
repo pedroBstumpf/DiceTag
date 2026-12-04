@@ -25,12 +25,6 @@ Tudo o que é seu fica em `Documentos\Cronicas de Zehenia`, fora deste repositó
 lá pelo Explorador ou pela página **Arquivos**. Faça cópias dessa pasta de vez em quando: é o seu backup.
 Esqueceu a senha? `npm run dono` na pasta `server`.
 
-**Trazer o que está no navegador** (mundos, mesas e imagens criados em `localhost:4200`, que não aparecem em `localhost:3000`):
-1. Com o `Iniciar mesa` fechado, rode `ng serve` e abra `localhost:4200/mesas`. Em **Neste navegador**, clique em **Salvar cópia**.
-2. Abra o `Iniciar mesa` e, em **Mesas online**, clique em **Importar cópia** e escolha o arquivo `.zehenia`.
-
-A importação só acrescenta: o navegador de origem e o arquivo não mudam. Guarde o arquivo: ele também é uma cópia de segurança.
-
 ## Como desenvolver
 
 ```bash
@@ -50,8 +44,8 @@ A cada envio ao GitHub, o Actions (`.github/workflows/verificacao.yml`) roda o b
 
 O back-end fica em [`server/`](server/README.md), com instruções completas para preparar, abrir e testar.
 Resumo: `cd server && npm install && npm run setup && npm run seed`, depois `npm run dev` (porta 3000).
-O `npm start` do front repassa `/api` e `/ws` para ele (`proxy.conf.json`). A mesa online e o mundo dela usam o
-servidor; as mesas "Neste navegador" ainda usam o IndexedDB (o destino delas é uma decisão pendente, `SPEC.md` §6).
+O `npm start` do front repassa `/api` e `/ws` para ele (`proxy.conf.json`). O app usa o servidor em tudo (contas, mesas,
+mundos, arquivos): para testar, deixe o `npm run dev` aberto e entre com uma conta do `npm run seed`.
 
 Hoje a mesa roda no computador do Mestre (`npm run mesa`, pelo Tailscale). O plano para deixá-la no ar o tempo todo
 (servidor numa VPS, rumo à plataforma pública: caminhos comparados, custo e etapas) está em [`PUBLISH.md`](PUBLISH.md).
@@ -69,9 +63,8 @@ src/
     ├── app.config.ts          # providers globais
     ├── app.routes.ts          # rotas lazy (Shell + mesa em tela cheia)
     ├── core/                  # regras e dados, sem UI
-    │   ├── config/            # app-settings (ex.: exigir conta ou não)
     │   ├── models/            # interfaces (User, GameTable, TableState, WorldItem, Point…)
-    │   ├── services/          # auth, mesas, notícias, layout, storage (IndexedDB)
+    │   ├── services/          # conta, mesas e mundos do servidor, notícias, layout
     │   └── utils/
     ├── shared/                # peças reutilizáveis
     │   ├── components/        # floating-window (janela arrastável), empty-state, color-picker,
@@ -87,7 +80,7 @@ src/
         ├── auth/              # entrada do dono e página do convite
         ├── library/           # página Arquivos (imagens e sons)
         ├── tables/            # "Minhas mesas" + diálogo de criação + atalhos da página inicial
-        ├── game-table/        # a mesa de jogo (rota /mesa/:id, tela cheia)
+        ├── game-table/        # a mesa de jogo (rota /mesa-online/:id, tela cheia)
         │   ├── components/    # map-stage (orquestrador), map-layers/ (desenhos, notas, névoa,
         │   │                  # tokens, paredes), barras, submenus, ficha de personagem (abas),
         │   │                  # janelas de NPC e token, mixer
@@ -258,12 +251,10 @@ itens desse mundo.
   imagem, nome e etiquetas e pode ir para o inventário dos personagens. Também acessível dentro da mesa.
 - **Raças**: características, imagens padrão e modificadores de status; escolhidas na ficha (raça e sub-raça).
 
-## Dados (provisório)
+## Dados
 
-O back-end já existe ([`server/`](server/README.md)). A **mesa online** (seção "Mesas online" em Minhas mesas) o usa por
-inteiro: conta do servidor, convites, a mesa em tempo real, o mundo da mesa, sons, pings e efeitos. O resto (contas, mesas e
-mundos locais) fica no **IndexedDB do navegador** (`core/services/storage.service.ts`). Um mundo local pode ser enviado ao
-servidor pelo menu da mesa online.
+Tudo fica no back-end ([`server/`](server/README.md)): contas, convites, mesas (em tempo real), mundos, arquivos, sons,
+pings e efeitos. O navegador guarda só preferências (`docs/regras/persistencia.md`).
 
 ## Versões e branches
 

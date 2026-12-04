@@ -10,8 +10,6 @@ export type InviteInfo = { kind: 'new' } | { kind: 'return'; name: string; nameT
  * A conta do app (sessão real, cookie HttpOnly): o dono, que entra com e-mail e senha, ou um
  * convidado, que nasce pelo link de convite (nome + senha) e depois entra pelo nome. Não há cadastro. O token de sessão nunca chega ao
  * JavaScript: aqui só há os dados públicos da conta (`User`).
- *
- * A conta local do `AuthService` continua existindo só como dona dos dados guardados neste navegador.
  */
 @Injectable({ providedIn: 'root' })
 export class ServerAccountService {
@@ -26,11 +24,6 @@ export class ServerAccountService {
   readonly error = signal('');
   /** É o dono do app? */
   readonly isOwner = computed(() => this.user()?.kind === 'owner');
-  /**
-   * Sem servidor (só o `ng serve`, em desenvolvimento): não há conta, e tudo é o que está guardado neste
-   * navegador. As telas do dono abrem (ver `ownerGuard`) e usam os dados locais.
-   */
-  readonly localOnly = computed(() => !this.user() && !!this.error());
   /** Id curto, para diferenciar pessoas de mesmo nome na tela. */
   readonly shortId = computed(() => shortAccountId(this.user()?.id ?? ''));
   private checking: Promise<void> | null = null;

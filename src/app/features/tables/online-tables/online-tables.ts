@@ -11,12 +11,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { TABLE_ACCENTS } from '../../../core/models/game-table.model';
 import { OnlineTable, OnlineTablesService, TableInvite, TableMember } from '../../../core/services/online-tables.service';
-import { World } from '../../../core/models/world.model';
 import { ServerAccountService, shortAccountId } from '../../../core/services/server-account.service';
-import { WorldImportService } from '../../../core/services/world-import.service';
-import { WorldsService } from '../../../core/services/worlds.service';
 import { EmptyState } from '../../../shared/components/empty-state/empty-state';
-import { CopyImport } from '../copy-import/copy-import';
 
 /**
  * Seção "Mesas online" da página Minhas mesas: a conta (sair, baixar os dados e excluir: LGPD) e as
@@ -26,14 +22,12 @@ import { CopyImport } from '../copy-import/copy-import';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-online-tables',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatTooltipModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatProgressSpinnerModule, EmptyState, CopyImport],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatTooltipModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatProgressSpinnerModule, EmptyState],
   templateUrl: './online-tables.html',
 })
 export class OnlineTables {
   readonly account = inject(ServerAccountService);
   readonly service = inject(OnlineTablesService);
-  readonly worlds = inject(WorldsService);
-  readonly importer = inject(WorldImportService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
 
@@ -129,17 +123,6 @@ export class OnlineTables {
     if (!confirm(`Tirar ${member.name} da mesa "${table.name}"? A pessoa perde o acesso. As fichas dela continuam na mesa.`)) return;
     const done = await this.run(() => this.service.removeMember(table.id, member.userId), `${member.name} saiu da mesa.`);
     if (done) this.members.update((list) => list.filter((m) => m.userId !== member.userId));
-  }
-
-  /** Envia um mundo deste navegador para o mundo da mesa no servidor (o local continua aqui). */
-  async importWorld(table: OnlineTable, world: World): Promise<void> {
-    if (!confirm(`Enviar "${world.name}" para o mundo da mesa "${table.name}"? As imagens contam na sua cota do servidor. O mundo deste navegador não muda.`)) return;
-    await this.run(async () => {
-      const done = await this.importer.run(world.id, table.worldId);
-      const failed = done.failedItems + done.failedFiles;
-      const text = `Enviados ${done.items} itens e ${done.files} imagens${failed ? `; ${failed} não foram (tipo não aceito, tamanho ou cota).` : '.'}`;
-      this.snackBar.open(text, 'OK', { duration: 8000 });
-    });
   }
 
   async remove(table: OnlineTable): Promise<void> {

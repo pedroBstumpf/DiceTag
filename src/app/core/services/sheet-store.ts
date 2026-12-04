@@ -1,4 +1,4 @@
-import { Injectable, inject, untracked } from '@angular/core';
+import { Injectable, untracked } from '@angular/core';
 import { Tag } from '../models/tag.model';
 import { CharacterSheet, InventoryEntry, TableEntry, TokenBar } from '../models/table-session.model';
 import {
@@ -11,7 +11,7 @@ import {
   sheetStep,
   undoValues,
 } from '../utils/sheet-history';
-import { FileStore, LocalFileStore } from './file-store';
+import { FileStore, MemoryFileStore } from './file-store';
 
 /**
  * Onde a ficha exibida mora:
@@ -53,8 +53,8 @@ export interface SheetData {
  */
 @Injectable()
 export abstract class SheetStore {
-  /** Onde ficam as imagens (do inventário e da ficha): o navegador; a mesa online troca pelo servidor. */
-  protected files: FileStore = inject(LocalFileStore);
+  /** Onde ficam as imagens (do inventário e da ficha): o servidor, quando a mesa ou o mundo abrem. */
+  protected files: FileStore = new MemoryFileStore();
 
   /** Dados da ficha `id` (null se não existir). Lê signals: use dentro de computed. */
   abstract sheetData(id: string): SheetData | null;

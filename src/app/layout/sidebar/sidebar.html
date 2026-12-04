@@ -119,9 +119,6 @@
             />
           }
           @for (table of tableLinks(); track table.id) {
-            @if (table.firstLocal) {
-              <li class="mt-2 px-2 text-[10px] uppercase tracking-widest text-slate-600">Neste navegador</li>
-            }
             <li>
               <a
                 [routerLink]="table.route"
@@ -212,9 +209,6 @@
             }
             @for (world of worldLinks(); track world.id) {
               @let active = isOpenWorld(world);
-              @if (world.firstLocal) {
-                <li class="mt-2 px-2 text-[10px] uppercase tracking-widest text-slate-600">Neste navegador</li>
-              }
               <li>
                 <button
                   type="button"

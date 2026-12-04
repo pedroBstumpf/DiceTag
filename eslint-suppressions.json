@@ -9,24 +9,6 @@
       "count": 9
     }
   },
-  "src/app/core/services/auth.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
-    }
-  },
-  "src/app/core/services/browser-copy.service.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
-  "src/app/core/services/game-tables.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    }
-  },
   "src/app/core/services/server-api.service.ts": {
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -38,46 +20,6 @@
   "src/app/core/services/server-worlds.service.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
-    }
-  },
-  "src/app/core/services/storage.service.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-promise-reject-errors": {
-      "count": 2
-    }
-  },
-  "src/app/core/services/world-import.service.ts": {
-    "@typescript-eslint/no-dynamic-delete": {
-      "count": 1
-    }
-  },
-  "src/app/core/services/worlds.service.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 4
-    }
-  },
-  "src/app/core/services/worlds.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
-  "src/app/core/utils/browser-copy.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
     }
   },
   "src/app/core/utils/id.ts": {
@@ -208,7 +150,7 @@
   },
   "src/app/features/game-table/game-table.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -220,19 +162,13 @@
     }
   },
   "src/app/features/game-table/services/table-session.service.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
     "@typescript-eslint/require-await": {
-      "count": 5
+      "count": 1
     }
   },
   "src/app/features/game-table/services/table-session.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    },
     "@typescript-eslint/no-meaningless-void-operator": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -327,11 +263,6 @@
       "count": 1
     }
   },
-  "src/app/features/worldbuild/components/explorer/explorer.ts": {
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    }
-  },
   "src/app/features/worldbuild/components/image-viewer/image-viewer.ts": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -370,22 +301,6 @@
       "count": 1
     }
   },
-  "src/app/features/worldbuild/services/worldbuild.service.spec.ts": {
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
-    "@typescript-eslint/require-await": {
-      "count": 4
-    }
-  },
-  "src/app/features/worldbuild/services/worldbuild.service.ts": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    }
-  },
   "src/app/features/worldbuild/utils/timeline-layout.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 13
@@ -407,9 +322,6 @@
   "src/app/layout/sidebar/sidebar.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 6
     }
   },
   "src/app/shared/components/color-picker/color-picker.ts": {

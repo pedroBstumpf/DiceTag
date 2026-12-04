@@ -30,4 +30,4 @@ body:
         - label: Requer migração de banco
         - label: Envolve contas, senhas, convites ou dados pessoais (exige modelagem de ameaças)
         - label: Muda o que o jogador vê (permissions.ts / player-view.ts / projection.ts)
-        - label: Precisa de flag (app-settings.ts)
+        - label: Precisa de flag (configuração liga/desliga)

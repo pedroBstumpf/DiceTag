@@ -64,13 +64,13 @@ export interface WorldItem {
   events?: TimelineEvent[];
   /** timeline: conexões entre eventos. */
   links?: TimelineLink[];
-  /** image / item: id da imagem salva no IndexedDB (no item, é opcional). */
+  /** image / item: id do arquivo da imagem (no item, é opcional). */
   blobId?: string;
   /** item: etiquetas do cartão (raças antigas também usavam este campo). Padrão: []. */
   tags?: Tag[];
   /** race: características fixas (texto, sem cor nem nível), aplicadas aos rótulos do personagem. Padrão: []. */
   traits?: string[];
-  /** race: imagens padrão opcionais (masculina e feminina), salvas no IndexedDB. */
+  /** race: imagens padrão opcionais (masculina e feminina). */
   maleBlobId?: string;
   femaleBlobId?: string;
   /** race: modificadores do máximo das barras de status (Corpo, Mente, Espírito). Padrão: 0. */

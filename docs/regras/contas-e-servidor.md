@@ -21,25 +21,15 @@ atualize aqui quando a regra mudar.
   A página pergunta antes o que o código é (`POST /invites/info`: `new` ou `return` com o nome e `nameTaken`).
   **Link de retorno** (`/tables/:id/members/:userId/access-link`, `target_user_id`): devolve a uma conta existente, uma vez,
   **definindo uma senha nova** (e um nome novo se o atual já é de outra conta); encerra as outras sessões da conta.
-- O `AuthService` local continua só como dono dos dados guardados no navegador do dono (visitante fixo `guest`, `requireAuth: false`).
 - **Senhas no servidor:** contas usam senha de 8 a 128 caracteres (sem as mais comuns), scrypt com pimenta e sessão por cookie HttpOnly; o papel na mesa vem da conta (dono = mestre, convite = jogador).
 - **Recuperação de senha** (conta do servidor): `POST /auth/password/forgot` e `/reset`, token de uso único, 30 minutos, só o
   HMAC no banco; o link usa `PUBLIC_URL` e leva o token no fragmento da URL. E-mail por `MAIL_PROVIDER` (`none`, `log` só em
   desenvolvimento, `resend`); sem serviço de e-mail, `npm run reset-link -- <e-mail>`.
-- Contas locais (provisórias): e-mail único (normalizado em minúsculas), senha com mínimo de 6 caracteres, hash SHA-256 (`dicetag:` + senha).
-  Sessão = id do usuário em `localStorage['dicetag.session']`. **É provisório** — não é segurança real.
-- Todos os dados são separados por usuário (o visitante tem os próprios dados).
+- Todos os dados são separados por conta, no servidor. Não há mais conta local nem dados do jogo no navegador (issue #95).
 
-## Cópia do navegador (`.zehenia`) — `utils/browser-copy.ts`, `BrowserCopyService`, `CopyImport`
-- O IndexedDB é separado por endereço, e o servidor do `npm run mesa` só aceita a própria origem: o que foi criado em
-  `localhost:4200` não chega a ele direto. Por isso a passagem é um arquivo, **sem relaxar a checagem de origem**.
-- **Salvar** ("Neste navegador" → "Salvar cópia"): só lê. Leva `tables`, `worlds:*`, `worldbuild:*`, `table-state:*` e `blob:*` (`isCopyKey`);
-  **nunca `users`** (hashes das senhas locais). A seção aparece também sem servidor (`ng serve` sozinho).
-- **Importar** (Mesas online → "Importar cópia", só o dono): só acrescenta. Mundo vai para o de mesmo nome, senão um vazio (renomeado), senão
-  um novo (limite de `MAX_WORLDS`). **Ids dos itens são mantidos** (a mesa acha NPCs, itens e pastas reveladas por eles); os de arquivos
-  são regerados. O que parece já estar no servidor vem desmarcado. Mesa que falha é removida.
-- **Mesa:** `stateForServer` troca arquivos e contas: personagem fica **sem dono** (o amigo usa "Vincular à minha conta"), o controle de NPC
-  é tirado e o resto passa ao dono. `PUT /tables/:id/state` só aceita o dono do app, mesa sem estado e sala fechada: nunca sobrescreve uma partida.
+## Cópia do navegador (`.zehenia`) — removida
+- A tela de salvar e importar a cópia saiu com o modo local (issue #95). No servidor ficam `PUT /tables/:id/state` (só o dono
+  do app, mesa sem estado e sala fechada: nunca sobrescreve uma partida) e a criação de mundos, sem tela que os use para isso.
 
 ## Iniciar a mesa (`npm run mesa`, `Iniciar mesa.cmd`)
 - **Pasta do app** (`scripts/lib/app-env.ts`): `Documentos\Cronicas de Zehenia` (ou `ZEHENIA_HOME`), FORA do repositório: `dados/`

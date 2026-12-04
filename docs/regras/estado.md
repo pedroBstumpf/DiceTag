@@ -40,7 +40,6 @@ organizar toda a atmosfera de uma campanha.
 | **Barras de Desafio** (presas à tela, por cena: jogadores, avanço em losangos e nível de 4 a 24; só o mestre) | Pronto |
 | **Rótulos de Cena** (condições da cena, nível 1 a 12, janela na barra de ferramentas; somam ou subtraem na janela Rolar; só o mestre edita) | Pronto |
 | **Servidor** (`server/`: API HTTP + sala da mesa por WebSocket, SQLite, contas/convites reais, visão no servidor, LGPD, backup) | Pronto, testado, auditado contra o `BACKEND_SECURITY.md` |
-| **Cópia do navegador** (arquivo `.zehenia`): leva mundos, mesas e imagens de um endereço ou navegador para o servidor | Pronto; testado com uma cópia de dados reais |
 | **Mesa online**: conta do servidor, convites, mesa ligada à sala (WebSocket), Worldbuild e bestiário no servidor, sons, pings e efeitos em tempo real | Pronto (testado com dois navegadores: `npm run e2e` em `server/`) |
 | **Recuperação de senha** da conta do servidor (por e-mail ou por `npm run reset-link`) e remoção de metadados (EXIF) das imagens enviadas | Pronto |
 | **Mesa online robusta**: comandos com o valor final, ficha por campo, memória da névoa marcada pelo servidor | Pronto |
@@ -48,7 +47,7 @@ organizar toda a atmosfera de uma campanha.
 | **Modo Streamer** (aba "só olhar" com a visão dos jogadores, câmera automática, cartão de rolagem, painel do mestre) | Pronto; sem as câmeras dos jogadores |
 | **Mostrar aos jogadores** (o mestre abre uma ficha ou só o inventário na tela de todos, em só leitura) | Pronto para fichas da mesa; itens do mundo, documentos e mapas ainda não |
 | **Qualidade**: OnPush em todos os componentes, camadas verificadas no build, CI no GitHub (Windows) | Pronto |
-| Front-end usando o servidor em tudo (contas e mesas locais substituídas) | Não iniciado: as duas coisas convivem. **Decidido: o modo local sai** (SPEC §6) |
+| **Só o servidor**: contas, mesas, mundos e arquivos no servidor; o modo local (IndexedDB) e a cópia do navegador saíram | Pronto (issue #95) |
 
-Fora da mesa online, as telas guardam tudo **no navegador (IndexedDB)**. A **mesa online** (seção "Mesas online" em Minhas
-mesas) usa a conta, as mesas, os convites, a sala e o mundo do servidor.
+Todas as telas usam o **servidor**: a conta, as mesas, os convites, a sala e os mundos. No navegador ficam só
+preferências (`persistencia.md`).

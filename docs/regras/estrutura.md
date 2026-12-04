@@ -12,7 +12,6 @@ src/
     ├── app.ts / app.config.ts / app.routes.ts
     ├── core/                   # regras e dados — sem UI
     │   ├── guards/account.guards.ts    # accountGuard, ownerGuard: sem conta, tudo leva a /entrar
-    │   ├── config/app-settings.ts      # flags globais (requireAuth)
     │   ├── models/                     # interfaces e constantes de domínio
     │   │   ├── geometry.model.ts       # Point, Rect
     │   │   ├── user.model.ts
@@ -22,29 +21,22 @@ src/
     │   │   ├── guild.model.ts          # GuildSheet (ficha de guilda), GUILD_STATUS_BARS, normalizeGuild, guildAsSheet + spec
     │   │   ├── tag.model.ts            # Tag (etiqueta: texto, cor, nível) e TAG_COLORS
     │   │   ├── world-item.model.ts     # WorldItem (inclui `item`), TimelineEvent, TimelineLink, WORLD_ITEM_META, TIMELINE_COLORS
-    │   │   ├── world.model.ts          # World (mundo), MAX_WORLDS = 2, DEFAULT_WORLD_ID, worldbuildKey
+    │   │   ├── world.model.ts          # MAX_WORLDS = 2 (também no servidor)
     │   │   └── news.model.ts
     │   ├── services/
-    │   │   ├── storage.service.ts      # wrapper chave/valor do IndexedDB (get/set/delete)
-    │   │   ├── auth.service.ts         # contas locais + visitante
     │   │   ├── sheet-store.ts          # SheetStore: contrato da fonte de dados da ficha + inventário em comum
     │   │   ├── blob-reader.ts          # BlobReader: quem lê os arquivos da página (mesa: a sessão; Worldbuild: o mundo)
-    │   │   ├── file-store.ts           # FileStore (put/get/remove/copy por id) + LocalFileStore (IndexedDB, blob:<id>)
+    │   │   ├── file-store.ts           # FileStore (put/get/remove/copy por id) + MemoryFileStore (na memória, antes da sala ou do mundo)
     │   │   ├── server-file-store.ts    # ServerFileStore: arquivos da mesa online em /api/files
-    │   │   ├── game-tables.service.ts  # CRUD de mesas (excluir apaga table-state e blobs)
     │   │   ├── server-api.service.ts   # cliente HTTP da API do servidor (/api, ServerError, SERVER_OFFLINE)
     │   │   ├── library.service.ts      # biblioteca do dono: listar, enviar, mover, apagar
     │   │   ├── host.service.ts         # abrir e fechar a mesa aos jogadores
-    │   │   ├── world-import.service.ts # envia ao servidor um mundo guardado neste navegador + spec
-    │   │   ├── browser-copy.service.ts # salva a cópia do navegador e a traz ao servidor
     │   │   ├── server-account.service.ts # conta do servidor (cookie HttpOnly): entrar, sair, exportar, excluir
     │   │   ├── online-tables.service.ts  # mesas online: listar, criar, excluir, convidar, entrar, sair
-    │   │   ├── server-worlds.service.ts # lista dos mundos do servidor (barra lateral, Worldbuild) e o último aberto
-    │   │   ├── worlds.service.ts       # mundos do usuário (lista, aberto, criar/renomear/excluir) + spec
+    │   │   ├── server-worlds.service.ts # mundos do servidor: listar, criar, renomear, excluir; o último aberto; deskKey
     │   │   ├── layout.service.ts       # barra lateral (recolhida/mobile)
     │   │   └── news.service.ts         # notícias (vazio por enquanto)
     │   └── utils/id.ts                 # newId() com fallback fora de HTTPS
-    │       utils/browser-copy.ts       # formato do arquivo .zehenia, conteúdo e ajustes da mesa para o servidor + spec
     │       utils/file-name.ts          # uploadName: nome com extensão coerente para o servidor + spec
     │       utils/image-metadata.ts     # tira EXIF/XMP/IPTC de JPEG, PNG e WebP antes do envio + spec
     │       utils/image-compression.ts  # PNG/JPEG grandes viram WebP antes do envio (canvas, sem biblioteca) + spec
@@ -74,7 +66,7 @@ src/
         ├── auth/invite/        # entrada do convidado, pelo link (rota convite)
         ├── auth/reset-password/ # página aberta pelo link de recuperação de senha
         ├── library/            # página Arquivos: imagens e sons, em pastas
-        ├── tables/             # "Minhas mesas" + create-table-dialog + online-tables + host-panel (abrir a mesa) + copy-import (trazer uma cópia)
+        ├── tables/             # "Minhas mesas" + create-table-dialog + online-tables + host-panel (abrir a mesa)
         │                       # + services/quick-actions.service.ts (atalhos da Home e de Minhas mesas: criar mesa, abrir o Worldbuild)
         ├── worldbuild/
         │   ├── worldbuild.ts           # página: explorador (com seletor de mundo) + área de janelas
@@ -87,7 +79,7 @@ src/
         │   └── components/ explorer (abas Arquivos/Itens/NPCs/Raças/Linhas do tempo/Documentos/Mapas), race-card,
         │                   document-editor, timeline-editor, image-viewer,
         │                   item-card (ItemCard + ItemCardView)
-        └── game-table/         # MESA DE JOGO (rotas /mesa/:id e /mesa-online/:id, tela cheia, fora do Shell)
+        └── game-table/         # MESA DE JOGO (rota /mesa-online/:id, tela cheia, fora do Shell)
             ├── game-table.ts           # página: orquestra barras, janelas e atalhos
             ├── services/
             │   ├── table-session.service.ts  # FACHADA da mesa: signals, Blobs, sessão; toda mutação via dispatch + spec
@@ -181,9 +173,8 @@ http/routes/frontend.ts   # entrega o app compilado (FRONTEND_DIR): lista fixa d
 `proxy.conf.json` (raiz) liga o `ng serve` ao servidor em desenvolvimento.
 
 Rotas (`app.routes.ts`, todas lazy):
-- Abertas: `entrar` · `convite` · `redefinir-senha`. O resto exige conta (`accountGuard`); Home, Arquivos, Worldbuild e `mesa/:id` são só do dono (`ownerGuard`).
-- `''` (Shell) → `''` Home · `mesas` Tables · `mestre` Painel do Mestre (dono) · `arquivos` Library · `worldbuild` Worldbuild do mundo aberto (aceita `?novo=<tipo>`, `?abrir=<id>`, `?servidor=<id do mundo>`, `?local=1` e `?aba=<aba do explorador>`) · `redefinir-senha` recuperação de senha.
-- `mesa/:id` → GameTablePage (tela cheia, **fora** do Shell)
-- `mesa-online/:id` → a mesma GameTablePage com `data: { online: true }` (mesa do servidor)
-- `mesa-online/:id/transmissao` → a mesma GameTablePage com `data: { online: true, streamer: true }` (visão do Modo Streamer, `ownerGuard`)
+- Abertas: `entrar` · `convite` · `redefinir-senha`. O resto exige conta (`accountGuard`); Home, Arquivos, Worldbuild e Painel do Mestre são só do dono (`ownerGuard`).
+- `''` (Shell) → `''` Home · `mesas` Tables · `mestre` Painel do Mestre (dono) · `arquivos` Library · `worldbuild` Worldbuild do mundo aberto (aceita `?novo=<tipo>`, `?abrir=<id>`, `?servidor=<id do mundo>` e `?aba=<aba do explorador>`) · `redefinir-senha` recuperação de senha.
+- `mesa-online/:id` → GameTablePage (tela cheia, **fora** do Shell), ligada à sala da mesa no servidor
+- `mesa-online/:id/transmissao` → a mesma GameTablePage com `data: { streamer: true }` (visão do Modo Streamer, `ownerGuard`)
 - `**` → redireciona para `''`

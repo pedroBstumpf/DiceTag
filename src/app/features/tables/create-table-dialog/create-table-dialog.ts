@@ -6,12 +6,12 @@ import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dial
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { GAME_SYSTEMS, GameTable, TABLE_ACCENTS } from '../../../core/models/game-table.model';
-import { GameTablesService } from '../../../core/services/game-tables.service';
-import { WorldsService } from '../../../core/services/worlds.service';
+import { GAME_SYSTEMS, TABLE_ACCENTS } from '../../../core/models/game-table.model';
+import { OnlineTable, OnlineTablesService } from '../../../core/services/online-tables.service';
+import { ServerWorldsService } from '../../../core/services/server-worlds.service';
 
 /**
- * Diálogo de criação de mesa.
+ * Diálogo de criação de mesa (no servidor; só o dono do app cria).
  * Fecha retornando a mesa criada (ou undefined se cancelado).
  */
 @Component({
@@ -29,13 +29,15 @@ import { WorldsService } from '../../../core/services/worlds.service';
   templateUrl: './create-table-dialog.html',
 })
 export class CreateTableDialog {
-  private readonly tables = inject(GameTablesService);
-  readonly worlds = inject(WorldsService);
-  private readonly dialogRef = inject(MatDialogRef<CreateTableDialog, GameTable>);
+  private readonly tables = inject(OnlineTablesService);
+  readonly worlds = inject(ServerWorldsService);
+  private readonly dialogRef = inject(MatDialogRef<CreateTableDialog, OnlineTable>);
 
   readonly systems = GAME_SYSTEMS;
   readonly accents = TABLE_ACCENTS;
   readonly saving = signal(false);
+  /** Motivo de a mesa não ter sido criada (servidor fora do ar, limite…). */
+  readonly error = signal('');
 
   // --- Formulário ----------------------------------------------------------
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -44,13 +46,20 @@ export class CreateTableDialog {
     description: ['', Validators.maxLength(400)],
     maxPlayers: [5, [Validators.required, Validators.min(1), Validators.max(20)]],
     accent: [TABLE_ACCENTS[0] as string],
-    // Mundo onde a mesa se passa (começa no mundo aberto no Worldbuild)
-    worldId: [this.worlds.activeId()],
+    // Mundo onde a mesa se passa (começa no último aberto no Worldbuild; vazio = o primeiro, regra do servidor)
+    worldId: [this.worlds.preferred() ?? ''],
   });
+
+  constructor() {
+    // A lista de mundos pode ainda não ter chegado: escolhe o preferido quando chegar
+    void this.worlds.ensure().then(() => {
+      if (!this.form.controls.worldId.value) this.form.controls.worldId.setValue(this.worlds.preferred() ?? '');
+    });
+  }
 
   /** Abre o diálogo de criação. */
   static open(dialog: MatDialog) {
-    return dialog.open<CreateTableDialog, void, GameTable>(CreateTableDialog, {
+    return dialog.open<CreateTableDialog, void, OnlineTable>(CreateTableDialog, {
       width: '520px',
       maxWidth: '94vw',
     });
@@ -62,7 +71,14 @@ export class CreateTableDialog {
       return;
     }
     this.saving.set(true);
-    const table = await this.tables.create(this.form.getRawValue());
-    this.dialogRef.close(table);
+    this.error.set('');
+    const { worldId, ...data } = this.form.getRawValue();
+    try {
+      const table = await this.tables.create({ ...data, ...(worldId && { worldId }) });
+      this.dialogRef.close(table);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'Não foi possível criar a mesa.');
+      this.saving.set(false);
+    }
   }
 }
