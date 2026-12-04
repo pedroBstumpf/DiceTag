@@ -998,6 +998,23 @@ async function run(gm: Page, player: Page, cdp: Cdp): Promise<void> {
     }
   }
 
+  section('Nova mesa pelo diálogo');
+  await gm.goto(`${BASE}/`);
+  await gm.waitText('Criar mesa');
+  await gm.clickButton('Criar mesa');
+  const dialogOpen = await until(() => gm.eval<boolean>(`!!document.querySelector('mat-dialog-container input[formcontrolname="name"]')`), 'diálogo de mesa', 6000).then(
+    () => true,
+    () => false,
+  );
+  check(dialogOpen, 'o atalho do Início abre o diálogo de nova mesa');
+  await gm.fill('mat-dialog-container input[formcontrolname="name"]', 'Mesa do diálogo');
+  await gm.eval(`document.querySelector('mat-dialog-container button[type="submit"]').click()`);
+  let dialogTable: { id: string; worldId: string } | undefined;
+  await until(async () => !!(dialogTable = (await gm.api('GET', '/tables')).tables.find((t: { name: string }) => t.name === 'Mesa do diálogo')), 'mesa do diálogo', 6000).catch(() => undefined);
+  check(!!dialogTable, 'o diálogo cria a mesa no servidor');
+  check(!!dialogTable && (await listWorlds()).some((w) => w.id === dialogTable!.worldId), 'num mundo do dono');
+  if (dialogTable) await gm.api('DELETE', `/tables/${dialogTable.id}`);
+
   section('Nada guardado no navegador');
   // O perfil do Chrome é novo: depois de mesa, mundo e arquivos, o app não pode ter criado banco nenhum
   const databases = await gm.eval<string[]>('indexedDB.databases().then((list) => list.map((d) => d.name))');
