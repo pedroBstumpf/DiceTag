@@ -17,6 +17,12 @@ const LEVELS = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
 /** Grau a partir do qual o aviso reprova. */
 const BLOCK_FROM = LEVELS.high;
 
+// Avisos corrigidos à força: `overrides` no package.json (o package.json não aceita comentários).
+// O Angular CLI 21 (pacote → cacache, @npmcli/package-json, npm-packlist, sigstore) ainda pede o
+// glob 13 e o minimatch 10, com avisos corrigidos no glob 14.0.6 e no minimatch 11.0.8. Os pacotes
+// que os usam só chamam a API que continua igual (glob(), Minimatch, match, negate). Ao atualizar o
+// Angular CLI, confira se ainda são necessários (`npm ls glob minimatch`) e tire-os. Issue #89.
+
 /** Avisos aceitos de propósito: pacote, ids, motivo e até quando valem (AAAA-MM-DD). */
 const EXCEPTIONS = [
   {
