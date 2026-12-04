@@ -520,8 +520,16 @@ export function isFixedNotePage(page: NotePage): boolean {
  */
 export function withFixedNotePages(notes: NotePage[]): NotePage[] {
   const fixed = FIXED_NOTE_PAGES.map((f) => ({ content: '', ...notes.find((p) => p.id === f.id), ...f }));
-  const others = notes.filter((p) => !isFixedNotePage(p) && !(p.id === 'page-1' && !p.content.replace(/<[^>]*>/g, '').trim()));
+  const others = notes.filter((p) => !isFixedNotePage(p) && !(p.id === 'page-1' && isBlankNote(p.content)));
   return [...fixed, ...others];
+}
+
+/**
+ * A página não tem texto (só tags e espaços)? Olha o que sobra entre as tags, sem montar HTML
+ * nenhum: o resultado só decide se a página está vazia, nunca é exibido.
+ */
+export function isBlankNote(html: string): boolean {
+  return html.split(/<[^>]*>/).every((part) => !part.trim());
 }
 
 /**

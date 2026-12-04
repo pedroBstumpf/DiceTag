@@ -5,6 +5,7 @@ import {
   TokenBar,
   defaultSheet,
   defaultToken,
+  isBlankNote,
   isDown,
   isStatusBar,
   normalizeSheet,
@@ -112,5 +113,13 @@ describe('páginas fixas das anotações', () => {
   it('descarta a antiga página padrão vazia, mas não a que tem texto', () => {
     expect(normalizeSheet({ notes: [{ id: 'page-1', title: 'Página 1', content: '<p></p>' }] }).notes).toHaveLength(2);
     expect(normalizeSheet({ notes: [{ id: 'page-1', title: 'Página 1', content: '<p>oi</p>' }] }).notes).toHaveLength(3);
+  });
+
+  it('página vazia: só tags e espaços', () => {
+    expect(isBlankNote('')).toBe(true);
+    expect(isBlankNote('<p></p><p> <br></p>')).toBe(true);
+    expect(isBlankNote('<p>oi</p>')).toBe(false);
+    expect(isBlankNote('texto sem tags')).toBe(false);
+    expect(isBlankNote('<p>1 < 2</p>')).toBe(false);
   });
 });

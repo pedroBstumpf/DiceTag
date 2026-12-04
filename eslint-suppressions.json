@@ -82,7 +82,7 @@
   },
   "src/app/core/utils/id.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 3
+      "count": 2
     }
   },
   "src/app/core/utils/image-metadata.spec.ts": {
