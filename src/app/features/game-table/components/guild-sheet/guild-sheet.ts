@@ -1,5 +1,5 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, output, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -12,6 +12,7 @@ import { LibraryPicker } from '../../../../shared/components/library-picker/libr
 import { TagEditor } from '../../../../shared/components/tag-editor/tag-editor';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
 import { readableTextOn } from '../../../../shared/utils/color';
+import { handleUndoKeys } from '../../../../shared/utils/undo-keys';
 import { WorldbuildService } from '../../../worldbuild/services/worldbuild.service';
 import { TableSessionService } from '../../services/table-session.service';
 import { ShowcaseMirror } from '../../services/showcase-mirror.service';
@@ -63,10 +64,16 @@ const TABS: { id: GuildTab; icon: string; label: string }[] = [
     GuildHierarchy,
   ],
   templateUrl: './guild-sheet.html',
-  host: { class: 'flex h-full flex-col' },
+  host: {
+    class: 'flex h-full flex-col outline-none',
+    // Focável: clicar em qualquer ponto da guilda leva o Ctrl+Z / Ctrl+Y para ela
+    tabindex: '-1',
+    '(keydown)': 'onUndoKeys($event)',
+  },
 })
 export class GuildSheetView {
   readonly session = inject(TableSessionService);
+  private readonly injector = inject(Injector);
   readonly blobs = inject(BlobUrlService);
   readonly textOn = readableTextOn;
   private readonly account = inject(ServerAccountService);
@@ -117,6 +124,14 @@ export class GuildSheetView {
   readonly editors = computed(() => this.session.editorsOf(this.guildId()));
   editingText(editors: string[]): string {
     return typingText(editors, 'editando esta guilda');
+  }
+
+  // --- Desfazer e refazer --------------------------------------------------
+
+  /** Ctrl+Z / Ctrl+Y na guilda: desfaz e refaz as alterações desta pessoa nela (`SheetStore`). */
+  onUndoKeys(event: KeyboardEvent): void {
+    const id = this.guildId();
+    handleUndoKeys(event, this.injector, () => this.session.undoSheet(id), () => this.session.redoSheet(id));
   }
 
   // --- Rolar pela guilda ---------------------------------------------------

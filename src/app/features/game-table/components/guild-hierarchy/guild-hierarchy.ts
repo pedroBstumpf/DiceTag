@@ -93,7 +93,9 @@ export class GuildHierarchy {
   }
 
   private saveRemoval(removal: HierarchyRemoval): void {
-    this.save(removal.hierarchy);
+    // Cards de imagem removidos têm a imagem apagada: aí o Ctrl+Z da ficha não volta a remoção
+    if (removal.blobIds.length) this.session.withoutSheetHistory(() => this.save(removal.hierarchy));
+    else this.save(removal.hierarchy);
     this.session.removeGuildImages(removal.blobIds);
   }
 

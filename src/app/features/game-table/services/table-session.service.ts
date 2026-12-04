@@ -104,6 +104,7 @@ import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
 import { guildPatchOf } from '../state/guilds';
 import { GUILD_LISTS, SHEET_LISTS, splitListFields } from '../../../core/utils/sheet-lists';
+import { SheetTarget } from '../../../core/utils/sheet-history';
 import { sheetPatchOf } from '../state/sheets';
 import { EMPTY_UNDO, UndoEntry, UndoStacks, extendLastUndo, inverseOf, inverseOfAll, recordUndo, undoKey } from '../state/undo';
 import { NO_SELECTION, TokenSelection, keepOnly, selectMany, selectOne, toggleInSelection, without } from '../utils/selection';
@@ -1990,6 +1991,7 @@ export class TableSessionService extends SheetStore {
 
   renameSheet(id: string, name: string): void {
     const trimmed = name.trim();
+    if (trimmed) this.recordSheetChange(id, 'name', { name: trimmed });
     const placementId = tokenSheetPlacement(id);
     if (placementId) {
       // Nome próprio do token (vazio = volta ao nome do NPC)
@@ -2016,6 +2018,7 @@ export class TableSessionService extends SheetStore {
     this.notifyTyping(id);
     const placementId = tokenSheetPlacement(id);
     if (placementId) {
+      this.recordSheetChange(id, 'sheet', patch);
       // Token com cópia própria: só os campos alterados (patchSheet). Token antigo, que ainda usa a
       // ficha do NPC: a primeira alteração grava a cópia inteira (o comando não conhece o bestiário).
       if (this.findPlacement(placementId)?.sheet) this.patchSheetFields(id, patch);
@@ -2031,6 +2034,7 @@ export class TableSessionService extends SheetStore {
       this.updateGuild(id, guildFieldsOf(patch));
       return;
     }
+    this.recordSheetChange(id, 'sheet', patch);
     const base = this.worldNpcOf(entry);
     if (base) this.worldServiceOf(entry).update(base.id, { sheet: { ...npcSheetOf(base), ...patch } });
     else this.patchSheetFields(id, patch);
@@ -2054,6 +2058,7 @@ export class TableSessionService extends SheetStore {
       this.updateGuild(id, { ...(patch.bars && { bars: withGuildBars(patch.bars) }), ...(patch.tags && { tags: patch.tags }) });
       return;
     }
+    this.recordSheetChange(id, 'status', patch);
     const placementId = tokenSheetPlacement(id);
     if (!placementId) return void this.updateEntryToken(id, patch);
     // Token de NPC: barras e etiquetas são só dele
@@ -2102,6 +2107,7 @@ export class TableSessionService extends SheetStore {
   updateGuild(id: string, patch: Partial<GuildSheet>): void {
     if (!Object.keys(patch).length) return;
     this.notifyTyping(id);
+    this.recordSheetChange(id, 'guild', patch);
     const entry = this.entryById().get(id);
     const { fields, lists } = entry ? splitListFields(this.guildOf(entry), patch, GUILD_LISTS) : { fields: patch, lists: undefined };
     this.dispatch('patchGuild', { entryId: id, patch: guildPatchOf(fields), ...(lists && { lists }) });
@@ -2109,7 +2115,22 @@ export class TableSessionService extends SheetStore {
 
   /** Mestre: as contas que fazem parte da guilda (valor final). */
   setGuildMembers(id: string, userIds: string[]): void {
+    this.recordSheetChange(id, 'members', { memberUserIds: userIds });
     this.dispatch('setGuildMembers', { entryId: id, userIds });
+  }
+
+  /** Guilda (campos e membros) no desfazer da ficha; o resto, como em toda ficha. */
+  protected override sheetValuesOf(id: string, target: SheetTarget): object | null {
+    if (target !== 'guild' && target !== 'members') return super.sheetValuesOf(id, target);
+    const entry = untracked(() => this.entryById().get(id));
+    if (entry?.kind !== 'guild') return null;
+    return target === 'guild' ? this.guildOf(entry) : { memberUserIds: entry.memberUserIds ?? [] };
+  }
+
+  protected override writeSheetValues(id: string, target: SheetTarget, values: Record<string, unknown>): void {
+    if (target === 'guild') this.updateGuild(id, values);
+    else if (target === 'members') this.setGuildMembers(id, (values['memberUserIds'] as string[] | undefined) ?? []);
+    else super.writeSheetValues(id, target, values);
   }
 
   /** Troca a imagem da guilda (apaga a anterior). */
@@ -2119,7 +2140,8 @@ export class TableSessionService extends SheetStore {
     const old = this.guildOf(entry).blobId;
     const blobId = await this.uploadFile(file);
     if (!blobId) return;
-    this.updateGuild(id, { blobId });
+    // Imagem nova (a antiga é apagada): o Ctrl+Z da ficha não a volta
+    this.withoutSheetHistory(() => this.updateGuild(id, { blobId }));
     if (old) void this.files.remove(old);
   }
 
@@ -2221,7 +2243,8 @@ export class TableSessionService extends SheetStore {
     if (data.kind === 'character') {
       const { sheet, events } = trainSheetStudies(data.sheet, ids, gain, () => newId());
       if (sheet === data.sheet) return [];
-      this.updateSheet(sheetId, { themes: sheet.themes, studies: sheet.studies });
+      // Resultado de rolagem: fora do Ctrl+Z da ficha
+      this.withoutSheetHistory(() => this.updateSheet(sheetId, { themes: sheet.themes, studies: sheet.studies }));
       const text = studyEventsText(events);
       if (text) this.pushChat({ author: data.name, text });
       return text ? text.split('\n') : [];
@@ -2236,7 +2259,7 @@ export class TableSessionService extends SheetStore {
       if (trained.leveledUp) levelUps.push(s.text.trim());
       return trained.study;
     });
-    this.updateSheet(sheetId, { studies });
+    this.withoutSheetHistory(() => this.updateSheet(sheetId, { studies }));
     if (!levelUps.length) return [];
     const text = levelUpText(levelUps);
     this.pushChat({ author: data.name, text });
@@ -2304,7 +2327,8 @@ export class TableSessionService extends SheetStore {
     const data = cost > 0 && sheetId ? this.sheetData(sheetId) : null;
     if (!data || !sheetId) return;
     const bars = data.bars.map((b) => (b.id === MANA_BAR ? { ...b, value: Math.max(0, b.value - cost) } : b));
-    this.updateStatus(sheetId, { bars });
+    // Custo de uma rolagem: fora do Ctrl+Z da ficha
+    this.withoutSheetHistory(() => this.updateStatus(sheetId, { bars }));
   }
 
   // --- Lojas (inventário de NPC com preços em Eiros) -----------------------

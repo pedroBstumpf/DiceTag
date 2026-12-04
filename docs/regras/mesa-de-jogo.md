@@ -256,8 +256,10 @@ atualize aqui quando a regra mudar.
 - Cobre: tokens (colocar, mover, tamanho/camada/opções, tirar, liberar ficha/inventário), o token da ficha
   (`updateEntry` só com `token`), paredes e portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de
   Desafio (o inverso de `updateChallenge` volta a barra inteira: baixar o nível também corta o avanço).
-- Não cobre: rolagens, chat, compras e transferências, fichas, cenas e camadas, nem remoções que apagam imagens (token de
+- Não cobre: rolagens, chat, compras e transferências, cenas e camadas, nem remoções que apagam imagens (token de
   NPC ou item no chão com imagem própria). Campo que não existia antes da alteração não tem como voltar e fica de fora.
+- **Fichas** têm o desfazer próprio, com o foco nelas (a tecla não chega ao mapa): `fichas.md`, "Desfazer e refazer na
+  ficha".
 - `Scene.notes: MapNote { x, y, title, text, color, gmOnly }`. Clique com a ferramenta Anotação cria;
   marcadores arrastáveis com Anotação ou Selecionar; clique abre o popover; Esc fecha.
 

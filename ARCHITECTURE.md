@@ -300,7 +300,6 @@ fica em `state/`:
 | `fog.ts`, `drawings.ts`, `notes.ts`, `chat.ts`, `lore.ts` | névoa, tamanho do mapa e paredes, desenhos, anotações, chat, pastas da Lore reveladas e itens da mesa |
 | `challenges.ts` | Barras de Desafio da cena (presas à tela; só o mestre): criar, alterar por campo, remover, limites (`clampChallenge`) |
 | `sheets.ts` | ficha por campo (`patchSheet`: só os campos alterados, `null` apaga; quem aplica junta com a ficha atual) |
-| `sheet-lists.ts` | listas da ficha e da guilda por item (`lists`: novos, campos alterados, removidos, ordem): diferença, aplicação e soma das rajadas; o servidor junta à ficha atual e confere pelo esquema |
 | `undo.ts` | desfazer/refazer: o comando que desfaz cada ação do mapa (`inverseOf`), gestos contínuos (`undoKey`) e as pilhas. Não é comando: o `dispatch` guarda o passo e o Ctrl+Z envia comandos comuns |
 | `skills.ts` | Habilidades da mesa (só o mestre: criar, alterar por campo, remover) e `skillSlotsChangeAllowed`, a regra dos espaços de Habilidade nos Aspectos que o servidor aplica à ficha do jogador |
 | `npc-automations.ts` | automações dos NPCs do bestiário: moram no NPC do mundo (`WorldItem.abilities`) e viram ações do NPC-referência na mesa (não é comando: o `TableSessionService` grava no `WorldbuildService`) |
@@ -314,7 +313,8 @@ valor final (`setDoorOpen { open }`, nunca "alternar"), para duas pessoas ao mes
 
 **Desfazer:** antes de aplicar, o `dispatch` calcula `inverseOf(estado, comando)`; se o comando mudou algo, o passo vai
 para a pilha da cena (`undoStacks`). Ctrl+Z aplica esses comandos (sem gerar passo novo) e guarda o caminho de volta
-para o Ctrl+Y (`inverseOfAll`).
+para o Ctrl+Y (`inverseOfAll`). As fichas têm o desfazer próprio (§9, `core/utils/sheet-history.ts`): o passo guarda os
+valores de antes e de depois dos campos alterados, e o Ctrl+Z grava os de antes por item sobre a ficha atual.
 
 Regras com dono único: vínculo dos tokens (`state/tokens.ts`), quem age (`actor`), permissões
 (`state/permissions.ts`) e transferência de itens (`state/inventory.ts`; o serviço só duplica a imagem antes).
@@ -433,6 +433,9 @@ Funções sem Angular, testadas com **Vitest** (`npx ng test --watch=false`):
 | Arquivo | Responsabilidade |
 |---|---|
 | `shared/utils/viewport.ts` | zoom no cursor, enquadramento, tela↔mundo |
+| `core/utils/sheet-lists.ts` | listas da ficha e da guilda por item (`lists`: novos, campos alterados, removidos, ordem): diferença, aplicação e soma das rajadas; o servidor junta à ficha atual e confere pelo esquema. Em `core` porque a ficha do Worldbuild também a usa |
+| `core/utils/sheet-history.ts` | desfazer/refazer da ficha: passos (antes/depois dos campos alterados), chave do gesto, valores por item sobre a ficha atual, pilhas (no `SheetStore`) |
+| `shared/utils/undo-keys.ts` | Ctrl+Z / Ctrl+Y de um painel com histórico próprio (a ficha): para a tecla e cuida do campo em edição |
 | `worldbuild/utils/timeline-layout.ts` | layouts, setas e hit test do mapa mental |
 | `game-table/utils/geometry.ts` | snap de token/canto, alça de tamanho, distâncias |
 | `game-table/utils/projection.ts` | matriz isométrica, `project`/`unproject`, "em pé" |

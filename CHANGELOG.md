@@ -11,6 +11,9 @@ pode trazer mudanças incompatíveis. Como versionar e organizar as branches: `R
 - **Desfazer e refazer no mapa:** Ctrl+Z desfaz e Ctrl+Y (ou Ctrl+Shift+Z) refaz tokens (colocar, mover, tamanho,
   tirar), paredes e portas, desenhos, anotações, itens no chão e efeitos fixos. Cada pessoa desfaz o que ela fez, na
   cena aberta; arrastar é um passo só. Vale na mesa online (o servidor confere como qualquer outra ação).
+- **Desfazer e refazer na ficha:** com a ficha (personagem, NPC ou guilda) em foco, Ctrl+Z desfaz e Ctrl+Y refaz o
+  que você mudou nela: textos, nomes, níveis, números, barras, itens, páginas e membros. Digitar seguido no mesmo
+  campo volta de uma vez; o que outra pessoa mudou depois na ficha fica. Rolagens, compras e imagens ficam de fora.
 - Verificação automática no GitHub (Actions) a cada envio: build e testes do front e `npm run check` do servidor.
 
 ### Mudado

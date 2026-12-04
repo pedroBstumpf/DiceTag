@@ -224,7 +224,11 @@ texto, cor e opção "só o mestre vê".
 **Ctrl+Z** desfaz e **Ctrl+Y** (ou Ctrl+Shift+Z) refaz o que se faz no mapa: colocar, mover, redimensionar e tirar
 tokens, paredes e portas, desenhos, anotações, itens no chão e efeitos fixos. Cada pessoa desfaz só o que ela fez, na
 cena aberta, até 100 passos; arrastar um token é um passo só. Vale também na mesa online. Rolagens, chat, compras,
-fichas, cenas e camadas não são desfeitos.
+cenas e camadas não são desfeitos.
+
+Nas **fichas** (personagem, NPC e guilda), com a ficha em foco (basta clicar nela), as mesmas teclas desfazem e refazem
+o que você mudou nela: textos, nomes, níveis, números, barras, itens, páginas e membros. Digitar seguido no mesmo campo
+volta de uma vez, e o que outra pessoa mudou depois na mesma ficha fica.
 
 ### Itens no mapa
 Itens podem ser **largados no chão**: o mestre arrasta um item da aba Lore (ou de "Itens da mesa") até o mapa, e

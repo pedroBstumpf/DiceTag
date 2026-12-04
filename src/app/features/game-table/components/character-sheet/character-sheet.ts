@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, output, signal } from '@angular/core';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -36,6 +36,7 @@ import { LibraryPicker } from '../../../../shared/components/library-picker/libr
 import { newId } from '../../../../core/utils/id';
 import { TagEditor } from '../../../../shared/components/tag-editor/tag-editor';
 import { readableTextOn } from '../../../../shared/utils/color';
+import { handleUndoKeys } from '../../../../shared/utils/undo-keys';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
 import { SheetStore } from '../../../../core/services/sheet-store';
 import { TableSessionService } from '../../services/table-session.service';
@@ -104,10 +105,16 @@ const TAB_META: Record<SheetTab, { icon: string; label: string }> = {
   selector: 'app-character-sheet',
   imports: [NgTemplateOutlet, MatAutocompleteModule, MatIconModule, MatMenuModule, MatTooltipModule, TagEditor, LevelPips, LevelDiamond, SkillCard, SheetInventory, SheetNotes],
   templateUrl: './character-sheet.html',
-  host: { class: 'flex h-full flex-col' },
+  host: {
+    class: 'flex h-full flex-col outline-none',
+    // Focável: clicar em qualquer ponto da ficha leva o Ctrl+Z / Ctrl+Y para ela
+    tabindex: '-1',
+    '(keydown)': 'onUndoKeys($event)',
+  },
 })
 export class CharacterSheetView {
   readonly store = inject(SheetStore);
+  private readonly injector = inject(Injector);
   /** Presente só na mesa. */
   readonly session = inject(TableSessionService, { optional: true });
   /** Espelho do Modo Streamer (só na mesa): a aba aberta vai para a transmissão. */
@@ -251,6 +258,14 @@ export class CharacterSheetView {
 
   readonly maxLevel = SHEET_MAX_LEVEL;
 
+  // --- Desfazer e refazer --------------------------------------------------
+
+  /** Ctrl+Z / Ctrl+Y na ficha: desfaz e refaz as alterações desta pessoa nela (`SheetStore`). */
+  onUndoKeys(event: KeyboardEvent): void {
+    const id = this.sheetId();
+    handleUndoKeys(event, this.injector, () => this.store.undoSheet(id), () => this.store.redoSheet(id));
+  }
+
   // --- Básico --------------------------------------------------------------
 
   rename(value: string): void {
@@ -329,8 +344,11 @@ export class CharacterSheetView {
     const option = this.raceOptions().find((o) => o.key === key);
     const choice = option ? { ref: option.ref, name: option.item.name, traits: raceTraitsOf(option.item), statusMods: option.item.statusMods } : null;
     const result = applyRace(sheet, data.bars, slot, choice);
-    this.update(result.sheet);
-    this.store.updateStatus(this.sheetId(), { bars: result.bars });
+    // Ficha e barras mudam juntas: um Ctrl+Z volta as duas
+    this.store.sheetGesture(() => {
+      this.update(result.sheet);
+      this.store.updateStatus(this.sheetId(), { bars: result.bars });
+    });
   }
 
   // --- Tamanho e idade (listas fixas; a ficha guarda o número, de 1 a 6) --
