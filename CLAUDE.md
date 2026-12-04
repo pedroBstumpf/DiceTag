@@ -237,7 +237,8 @@ Antes de mexer numa parte, leia o arquivo dela; ao mudar uma regra, atualize o a
 | [`pendencias.md`](docs/regras/pendencias.md) | Pendências conhecidas e próximos passos |
 
 Outros documentos: `ARCHITECTURE.md` (camadas e fluxos), `BACKEND_SECURITY.md` (obrigatório em `server/`), `SPEC.md`
-(decisões do multiplayer e fila de features, §6), `CONTRIBUTING.md` e `docs/standards/` (fluxo de trabalho),
+(decisões do multiplayer e fila de features, §6), `PUBLISH.md` (plano de publicação: VPS rumo à plataforma pública),
+`CONTRIBUTING.md` e `docs/standards/` (fluxo de trabalho),
 `docs/adr/` (decisões), `docs/GUIA-DA-MESA.md` (guia de uso).
 
 ---

@@ -53,6 +53,9 @@ Resumo: `cd server && npm install && npm run setup && npm run seed`, depois `npm
 O `npm start` do front repassa `/api` e `/ws` para ele (`proxy.conf.json`). A mesa online e o mundo dela usam o
 servidor; as mesas "Neste navegador" ainda usam o IndexedDB (o destino delas é uma decisão pendente, `SPEC.md` §6).
 
+Hoje a mesa roda no computador do Mestre (`npm run mesa`, pelo Tailscale). O plano para deixá-la no ar o tempo todo
+(servidor numa VPS, rumo à plataforma pública: caminhos comparados, custo e etapas) está em [`PUBLISH.md`](PUBLISH.md).
+
 ## Estrutura
 
 Arquitetura detalhada (camadas, fluxos de dados e onde fica o estado) em [`ARCHITECTURE.md`](ARCHITECTURE.md).
