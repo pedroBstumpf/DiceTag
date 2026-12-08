@@ -5,7 +5,7 @@ import { backupKey, databasePath, home, tableFilesDir } from './lib/app-env';
 import { backupTarget } from './lib/drive-backup';
 
 /**
- * `npm run restaurar`: decifra um backup do Google Drive numa pasta nova e confere se ele está
+ * `npm run restaurar`: decifra um backup (pasta `backups` do app) numa pasta nova e confere se ele está
  * inteiro (como numa restauração de verdade). Não mexe na pasta do app: os passos para colocar a
  * cópia em uso aparecem no fim. Serve também para testar o backup de vez em quando.
  *
@@ -18,10 +18,6 @@ import { backupTarget } from './lib/drive-backup';
  */
 const { values } = parseArgs({ options: { banco: { type: 'string' }, de: { type: 'string' }, para: { type: 'string' } } });
 const target = values.de ? resolve(values.de) : backupTarget();
-if (!target) {
-  console.error('Backup não encontrado: instale o Google Drive para computador ou use --de <pasta do backup>.');
-  process.exit(1);
-}
 const out = resolve(values.para ?? join(home, 'restauracoes', new Date().toISOString().replace(/[:.]/g, '-')));
 
 const { dir, database, report } = await restoreDriveBackup({ target, out, key: backupKey(false), database: values.banco });

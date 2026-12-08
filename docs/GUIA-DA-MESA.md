@@ -3,7 +3,7 @@
 Este guia é para a **máquina principal**: o computador que vai rodar a mesa durante as sessões. Siga na ordem
 na primeira vez. Depois, para cada sessão, basta a seção 6.
 
-> Resumo: o seu computador é o servidor. O **Google Drive para computador** guarda um backup cifrado e o
+> Resumo: o seu computador é o servidor. O backup, cifrado, fica na própria pasta do app e o
 > **Tailscale** cria um endereço `https://…ts.net` para os amigos entrarem de qualquer lugar. Os amigos **não
 > instalam nada**: só abrem o endereço no navegador.
 
@@ -15,16 +15,13 @@ na primeira vez. Depois, para cada sessão, basta a seção 6.
 |---|---|---|
 | **Node.js LTS** (22 ou 24) | Roda o app | https://nodejs.org |
 | **GitHub Desktop** | Baixa o projeto e as atualizações | https://desktop.github.com |
-| **Google Drive para computador** | Backup automático | https://www.google.com/drive/download/ |
 | **Tailscale** | Endereço público para os amigos | https://tailscale.com/download |
 
 Depois de instalar:
 
 1. **Projeto:** no GitHub Desktop, *File → Clone repository* → `pedroBStumpf/DiceTag`. Guarde onde quiser (ex.:
    `Documentos\Projetos\dicetag`).
-2. **Google Drive:** entre com a sua conta Google. Confira no Explorador do Windows que apareceu o **"Meu Drive"**
-   (numa unidade como `G:` ou numa pasta da sua conta do Windows). O app procura sozinho nos dois lugares.
-3. **Tailscale:** entre com uma conta (dá para usar a mesma do Google). O ícone do Tailscale aparece perto do
+2. **Tailscale:** entre com uma conta (dá para usar a mesma do Google). O ícone do Tailscale aparece perto do
    relógio e deve dizer *Connected*.
 
 > **Importante:** o Tailscale precisa estar **conectado antes** de iniciar a mesa. O app lê o endereço público
@@ -53,25 +50,25 @@ Tudo o que é seu fica em **`Documentos\Cronicas de Zehenia`**, fora do projeto:
 > `Documentos\Cronicas de Zehenia` (inclusive o `segredos.env`) para o mesmo lugar na máquina principal.
 ---
 
-## 3. Testar o backup no Google Drive
+## 3. O backup
 
-Com o Drive instalado, o backup é automático: **ao abrir a mesa, a cada 1 hora e, só o banco, ao fechar**.
+O backup é automático: **ao abrir a mesa, a cada 1 hora e, só o banco, ao fechar**. Ele fica em
+**`Documentos\Cronicas de Zehenia\backups`**, fora do projeto (nunca vai para o git). O Google Drive ficou de lado
+(decisão de 2026-12-07); para voltar a mandar à nuvem, basta definir `ZEHENIA_BACKUP_DIR` com uma pasta sincronizada.
 
 1. Abra a mesa (`Iniciar mesa.cmd`). Na janela preta deve aparecer:
    ```
-   Backup no Google Drive: G:\Meu Drive\Cronicas de Zehenia - backup
-   Backup no Drive: banco ok · 0 arquivo(s) da mesa novo(s) · biblioteca +0 −0.
+   Backup em: C:\Users\<você>\Documents\Cronicas de Zehenia\backups
+   Backup: banco ok · 0 arquivo(s) da mesa novo(s) · biblioteca +0 −0.
    ```
-   Se aparecer *"o Google Drive para computador não foi encontrado"*, confira se o "Meu Drive" está visível no
-   Explorador e abra a mesa de novo.
-2. **Guarde o `segredos.env` agora.** O primeiro backup acrescenta nele a `BACKUP_KEY`, a chave que abre os
-   backups. Copie `Documentos\Cronicas de Zehenia\segredos.env` para **fora da nuvem**: um pendrive ou um
-   gerenciador de senhas. Ele **não** vai para o Drive, de propósito.
-3. Abra o Google Drive (no navegador) e veja a pasta **Cronicas de Zehenia - backup**:
+2. **O que tem na pasta `backups`:**
    - `banco\` — cópias cifradas do banco (ficam as 14 mais novas);
    - `arquivos-da-mesa\` — arquivos das mesas, cifrados;
-   - `biblioteca\` — a sua biblioteca, legível (dá para abrir as imagens de qualquer aparelho);
+   - `biblioteca\` — espelho da sua biblioteca;
    - `LEIA-ME.txt`.
+3. **O backup fica no mesmo disco.** Se o disco quebrar, vai junto. De vez em quando, com a mesa fechada, copie a
+   pasta `Documentos\Cronicas de Zehenia` inteira (com o `segredos.env`, que tem a `BACKUP_KEY` que abre os backups)
+   para um pendrive.
 4. **Teste a restauração** (sem medo: não mexe nos seus dados). Abra um terminal na pasta `server` do projeto
    (no Explorador, clique na barra de endereço, digite `cmd` e Enter) e rode:
    ```
@@ -90,8 +87,8 @@ Outros comandos (na pasta `server`):
 | `npm run mesa -- --sem-backup` | Abre a mesa sem backup |
 
 **Se o computador quebrar:** num computador novo, faça as seções 1 e 2 (pode criar um dono qualquer), feche a
-mesa, coloque o seu `segredos.env` guardado em `Documentos\Cronicas de Zehenia\`, rode `npm run restaurar` e siga
-os passos que ele mostra no fim.
+mesa e copie de volta a pasta `Documentos\Cronicas de Zehenia` guardada no pendrive (é a mesa como estava na
+cópia). Para voltar a um backup mais antigo, rode `npm run restaurar` e siga os passos que ele mostra no fim.
 
 ---
 
@@ -135,7 +132,7 @@ senhas, nem você.
 
 1. **Antes:** confira que o Tailscale está conectado e desligue a suspensão do computador (Configurações →
    Sistema → Energia: "Nunca" enquanto joga).
-2. Dois cliques em **`Iniciar mesa.cmd`**. Espere a linha *"Backup no Drive: banco ok"*.
+2. Dois cliques em **`Iniciar mesa.cmd`**. Espere a linha *"Backup: banco ok"*.
 3. **Minhas mesas → Abrir para os jogadores.**
 4. Mande o endereço `https://…ts.net` para o grupo (é sempre o mesmo). Cada amigo abre, entra com **nome e
    senha** e clica em **Abrir mesa online**.
@@ -149,7 +146,7 @@ senhas, nem você.
 | Você esqueceu a sua senha | Na pasta `server`: `npm run dono` |
 | "A mesa não abriu" | Veja a mensagem no painel; confira o Tailscale (ícone *Connected*) e tente de novo |
 | Endereço não abre no celular | A mesa está aberta? Use os dados móveis para testar; confira se o computador não suspendeu |
-| Backup não aparece | O "Meu Drive" está no Explorador? `npm run backup-drive` mostra o erro, se houver |
+| Backup não aparece | Na pasta `server`, `npm run backup-drive` faz um agora e mostra o erro, se houver |
 
 ---
 

@@ -243,9 +243,9 @@ Pendências conhecidas, em ordem sugerida. Nenhuma bloqueia o uso com os amigos.
 
 | # | Item | Por que importa | O que fazer |
 |---|---|---|---|
-| 1 | **Testes reais na máquina principal** | Tailscale Funnel e backup no Google Drive só foram testados com versões de mentira e pastas temporárias | Seguir o `docs/GUIA-DA-MESA.md` §3–4 (backup, `npm run restaurar`, abrir para os jogadores) e jogar uma sessão |
+| 1 | ~~**Testes reais na máquina principal**~~ — **feito (2026-12-07)** | Tailscale Funnel e backup só tinham sido testados com versões de mentira | O dono abriu a mesa pelo Tailscale e jogou com os amigos: tudo funcionou. O Google Drive saiu do padrão: o backup fica em `<pasta do app>\backups` (backup e `npm run restaurar` conferidos) |
 | 2 | ~~**Remover as mesas e contas locais** (navegador)~~ — **feito (#95)** | Eram dois caminhos de código: "Neste navegador" (IndexedDB, contas de mentira) e o servidor | Saíram as mesas, os mundos, a conta e a cópia do navegador; não havia dados a levar (decisão do dono). A mesa sem sala ficou só para os testes (`openInMemory`) |
-| 3 | **Tailscale embutido** (ponte `tsnet`) | Tiraria a instalação do Tailscale | Desenho em `docs/superpowers/specs/2026-11-06-tailscale-embutido-design.md`, pausado até a máquina principal |
+| 3 | **Tailscale embutido** (ponte `tsnet`) | Tiraria a instalação do Tailscale | Desenho em `docs/superpowers/specs/2026-11-06-tailscale-embutido-design.md`. **Guardado (2026-12-07):** o Tailscale instalado atende; se for retomado, o `.exe` da ponte é baixado à mão (o repositório continua privado). Com o caminho B do `PUBLISH.md` (VPS), deixa de ser necessário |
 | 4 | **Exportar uma mesa do servidor** | A cópia `.zehenia` saiu com o modo local (#95): hoje não há como exportar | Rota do dono que monta o arquivo com a mesa e os arquivos dela |
 | 5 | **Arquivos esquecidos** | Excluir mesa não apaga imagens das camadas, do inventário e das cópias de ficha dos tokens; desfazer o "colar" de token de NPC com imagens deixa as cópias | Varredura de arquivos sem referência no servidor |
 | 6 | **A ficha fora de `game-table`** | Última exceção da regra de camadas | A `CharacterSheetView` (e inventário, anotações) passar a usar só o `SheetStore`, com as operações da mesa (ações, janelas, rolagens) num contrato próprio; depois, mover para uma feature de fichas |

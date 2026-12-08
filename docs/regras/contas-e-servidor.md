@@ -42,9 +42,10 @@ atualize aqui quando a regra mudar.
 - **`/api/host`:** só o dono vê; abrir, fechar e abrir a pasta exigem `isDirectLocal` (127.0.0.1, sem cabeçalhos de proxy, Host
   local). O endereço `*.ts.net` vira origem aceita (`allowPublicOrigin`). Painel: `HostPanel`, em Minhas mesas.
 - **Testes sem o Tailscale real:** `TAILSCALE_ARGV` aponta para `scripts/lib/tailscale-falso.mjs`.
-- **Backup no Google Drive** (`src/ops/drive-backup.ts` + teste; agenda em `scripts/lib/drive-backup.ts`): o processo principal
-  (nunca o servidor isolado) grava em `ZEHENIA_BACKUP_DIR` ou `<Meu Drive>\Cronicas de Zehenia - backup` (Google Drive para
-  computador, `findDriveFolder`): `banco/` (cópia `VACUUM INTO` conferida e cifrada, 14 mais novas), `arquivos-da-mesa/` (cifrados,
+- **Backup local** (`src/ops/drive-backup.ts` + teste; agenda em `scripts/lib/drive-backup.ts`): o processo principal
+  (nunca o servidor isolado) grava em `ZEHENIA_BACKUP_DIR` ou `<pasta do app>\backups`, fora do repositório. O Google Drive saiu
+  do padrão em 2026-12-07 (decisão do dono); `findDriveFolder` ficou sem uso, e apontar `ZEHENIA_BACKUP_DIR` para uma pasta
+  sincronizada volta a mandar à nuvem. Conteúdo: `banco/` (cópia `VACUUM INTO` conferida e cifrada, 14 mais novas), `arquivos-da-mesa/` (cifrados,
   só os novos) e `biblioteca/` (espelho legível, `planMirror`). Cifra AES-256-GCM (`ZHB1 | iv | dados | etiqueta`) com a `BACKUP_KEY`,
   criada no primeiro backup e guardada só no `segredos.env` (que não vai para a nuvem; `backupKey`). Quando: ao abrir, a cada hora e,
   só o banco, ao fechar (com prazo de 4 s). `--sem-backup` desliga (o `npm run e2e` usa). `npm run restaurar` monta e confere uma cópia.

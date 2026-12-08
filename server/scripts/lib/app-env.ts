@@ -54,7 +54,7 @@ export function backupKey(create = true): Buffer {
   if (!BACKUP_KEY && !create) throw new Error(`${secretsFile} não tem a BACKUP_KEY: use o segredos.env guardado fora da nuvem.`);
   if (!BACKUP_KEY) {
     BACKUP_KEY = randomBytes(32).toString('base64url');
-    appendFileSync(secretsFile, `# Chave dos backups no Google Drive. Sem ela, os backups não podem ser lidos.\nBACKUP_KEY=${BACKUP_KEY}\n`);
+    appendFileSync(secretsFile, `# Chave dos backups. Sem ela, os backups não podem ser lidos.\nBACKUP_KEY=${BACKUP_KEY}\n`);
     chmodSync(secretsFile, 0o600);
   }
   const key = Buffer.from(BACKUP_KEY, 'base64url');
