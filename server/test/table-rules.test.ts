@@ -462,6 +462,43 @@ describe('Quickbars', () => {
   });
 });
 
+// --- Camadas -------------------------------------------------------------------------------
+
+describe('camada do Mestre', () => {
+  const stroke = (id: string, extra: object = {}) => ({ id, points: [{ x: 0, y: 0 }], color: '#fff', width: 4, opacity: 1, ...extra });
+  const secret = (): TableState =>
+    withScene(table(), {
+      tokens: [
+        { id: 't-ana', entryId: 'pc-ana', x: 100, y: 100 },
+        { id: 't-orc', entryId: 'npc-orc', x: 500, y: 100, layer: 'gm' },
+        { id: 't-orc2', entryId: 'npc-orc', x: 600, y: 100, layer: 'gm' },
+        { id: 't-arvore', entryId: 'npc-pet', x: 700, y: 100, layer: 'map' },
+      ],
+      drops: [
+        { id: 'bau', x: 0, y: 0, layer: 'gm', item: { id: 'i1', itemId: 'espada' } },
+        { id: 'moeda', x: 0, y: 0, item: { id: 'i2', itemId: 'espada' } },
+      ],
+      drawings: [stroke('rota-secreta', { layer: 'gm' }), stroke('placa'), stroke('telhado', { level: 1 })],
+    });
+
+  it('não chega ao jogador: tokens, itens, desenhos e a ficha do NPC que só está nela', () => {
+    const scene = viewOf(secret()).scenes[0];
+    expect(scene.tokens?.map((t) => t.id)).toEqual(['t-ana', 't-arvore']);
+    expect(scene.drops?.map((d) => d.id)).toEqual(['moeda']);
+    // Desenhos: só os do andar dele (o do andar 1 também fica de fora)
+    expect(scene.drawings?.map((s) => s.id)).toEqual(['placa']);
+    expect(viewOf(secret()).entries.some((e) => e.id === 'npc-orc')).toBe(false);
+    expect(JSON.stringify(viewOf(secret()))).not.toContain('rota-secreta');
+  });
+
+  it('o mestre recebe tudo', () => {
+    const scene = viewOf(secret(), gm).scenes[0];
+    expect(scene.tokens).toHaveLength(4);
+    expect(scene.drops).toHaveLength(2);
+    expect(scene.drawings).toHaveLength(3);
+  });
+});
+
 // --- Ficha ---------------------------------------------------------------------------------
 
 describe('sons em tempo real', () => {

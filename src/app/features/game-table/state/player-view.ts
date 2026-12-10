@@ -1,8 +1,18 @@
 import { Point } from '../../../core/models/geometry.model';
-import { ChatMessage, DoorWall, DroppedItem, METERS_PER_SQUARE, MapNote, TableRole } from '../../../core/models/table-session.model';
+import {
+  ChatMessage,
+  DoorWall,
+  DroppedItem,
+  METERS_PER_SQUARE,
+  MapNote,
+  StoredLayer,
+  Stroke,
+  TableRole,
+} from '../../../core/models/table-session.model';
 import { ExploredMask, isExploredAt } from '../utils/fog-memory';
 import { Segment, circleTouchesPolygon, computeVisibilityPolygon, pointInPolygon } from '../utils/visibility';
 import { levelOf } from './helpers';
+import { layerOf } from './layers';
 import { ResolvedToken } from './tokens';
 
 /**
@@ -28,7 +38,8 @@ export interface VisionSource {
  */
 export function visionSourcesOf(tokens: readonly ResolvedToken[], level: number, gridSize: number): VisionSource[] {
   return tokens
-    .filter((t) => t.vision.enabled && levelOf(t.placement) === level)
+    // A camada do Mestre é secreta: os tokens dela não revelam o mapa aos jogadores
+    .filter((t) => t.vision.enabled && levelOf(t.placement) === level && layerOf(t.placement) !== 'gm')
     .map((t) => ({ x: t.placement.x, y: t.placement.y, range: (t.vision.range / METERS_PER_SQUARE) * gridSize }));
 }
 
@@ -65,24 +76,38 @@ function seenOrExplored(p: Point, fog: FogView): boolean {
   return isPointVisible(p, fog) || (!!fog.explored && isExploredAt(fog.explored, p));
 }
 
+/** Fora da camada do Mestre (a secreta): o que pode chegar ao jogador. */
+function notSecret(item: { layer?: StoredLayer }): boolean {
+  return layerOf(item) !== 'gm';
+}
+
 /**
- * Tokens que o papel vê: o jogador, com névoa, só os visíveis agora (personagens sempre aparecem).
- * Visível = qualquer parte do token (círculo de `size` quadrados de diâmetro) dentro de alguma
- * área de visão, não só o centro: um token grande aparece assim que a borda dele entra na visão.
+ * Tokens que o papel vê: o jogador nunca vê os da camada do Mestre e, com névoa, só os visíveis
+ * agora (personagens sempre aparecem). Visível = qualquer parte do token (círculo de `size`
+ * quadrados de diâmetro) dentro de alguma área de visão, não só o centro: um token grande aparece
+ * assim que a borda dele entra na visão.
  */
 export function visibleTokensFor(tokens: ResolvedToken[], role: TableRole, fog: FogView, gridSize: number): ResolvedToken[] {
-  if (role !== 'player' || !fog.enabled) return tokens;
-  return tokens.filter((t) => {
+  if (role !== 'player') return tokens;
+  const open = tokens.every((t) => notSecret(t.placement)) ? tokens : tokens.filter((t) => notSecret(t.placement));
+  if (!fog.enabled) return open;
+  return open.filter((t) => {
     if (t.entry.kind === 'character') return true;
     const r = (t.size * gridSize) / 2;
     return fog.polygons.some((poly) => circleTouchesPolygon(t.placement, r, poly));
   });
 }
 
-/** Itens no chão que o papel vê: o jogador, com névoa, só os que algum token enxerga agora. */
+/** Itens no chão que o papel vê: o jogador nunca vê os da camada do Mestre e, com névoa, só os que algum token enxerga agora. */
 export function visibleDropsFor(drops: DroppedItem[], role: TableRole, fog: FogView): DroppedItem[] {
-  if (role !== 'player' || !fog.enabled) return drops;
-  return drops.filter((d) => isPointVisible(d, fog));
+  if (role !== 'player') return drops;
+  const open = drops.every(notSecret) ? drops : drops.filter(notSecret);
+  return fog.enabled ? open.filter((d) => isPointVisible(d, fog)) : open;
+}
+
+/** Desenhos do andar `level` (sem andar = térreo); o jogador não vê os da camada do Mestre. */
+export function visibleStrokesFor(strokes: readonly Stroke[], role: TableRole, level: number): Stroke[] {
+  return strokes.filter((s) => levelOf(s) === level && (role !== 'player' || notSecret(s)));
 }
 
 /** Anotações que o papel vê: o jogador não vê as "só mestre" nem as fora da visão e da memória. */

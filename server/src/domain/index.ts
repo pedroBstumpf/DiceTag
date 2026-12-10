@@ -67,6 +67,7 @@ export {
   visibleDoorsFor,
   visibleDropsFor,
   visibleNotesFor,
+  visibleStrokesFor,
   visibleTokensFor,
   visionPolygonsOf,
   visionSourcesOf,
