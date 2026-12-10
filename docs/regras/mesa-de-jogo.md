@@ -62,7 +62,9 @@ atualize aqui quando a regra mudar.
   quem edita a ficha (fichas da mesa, não a base do bestiário), **uma unidade** por arraste (comando `dropFromInventory`, em
   `state/inventory.ts`, como `transferItem` e `pickUpDrop`: imagem duplicada enquanto sobra unidade). Alinha ao centro do quadrado com a grade visível; vai para a
   camada em foco. Camada `drops-layer` (losango com imagem e "×N", borda na cor `color` — padrão `DROP_COLOR` —, lado
-  `size` em quadrados — padrão `DROP_SIZE` = 0,8; Selecionar). **Clique** seleciona (`session.selectedDropId`,
+  `size` em quadrados — padrão `DROP_SIZE` = 0,8; Selecionar). **Mouse em cima** amplia o item até ~180 px na tela
+  (`hoverScale` em `utils/drop-hover.ts` + spec, no mínimo 1,5×; só `transform`), por cima das outras peças; volta ao
+  apertar o botão (arrastar) e não vale no selecionado com a alça do mestre. **Clique** seleciona (`session.selectedDropId`,
   exclusivo com a seleção de tokens: `selectDrop` limpa os tokens e `selectToken` limpa o item); o mestre arrasta,
   usa a **alça** (passos de 0,5, como os tokens) e **Delete** tira do mapa; Esc desmarca. **Duplo clique** abre a
   janela `DropWindow` (`drop:<id>`, fecha sozinha quando o item sai do mapa): cartão só leitura, cor da borda
