@@ -1714,7 +1714,7 @@ export class TableSessionService extends SheetStore {
   addLevel(): void {
     const scene = this.activeScene();
     if (!scene || this.levelCount() >= MAX_MAP_LEVELS) return;
-    const level: MapLevel = { id: newId(), name: `Camada ${this.levelCount() + 1}` };
+    const level: MapLevel = { id: newId(), name: `Andar ${this.levelCount() + 1}` };
     this.dispatch('addLevel', { sceneId: scene.id, level });
     this.viewLevel(this.levelCount() - 1);
   }

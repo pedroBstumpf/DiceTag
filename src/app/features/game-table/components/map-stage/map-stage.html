@@ -295,7 +295,7 @@
     </div>
   }
 
-  <!-- 9. Interface: camada em foco (quando a cena tem mais de uma) -->
+  <!-- 9. Interface: andar em foco (quando a cena tem mais de um) -->
   @if (session.levelCount() > 1 && session.isometric()) {
     @let level = session.mapLevels()[session.currentLevel()];
     <div class="pointer-events-none absolute bottom-28 left-1/2 -translate-x-1/2">
@@ -305,7 +305,7 @@
           <span class="font-display text-star-300">{{ level.name }}</span>
           <span class="text-slate-500">{{ session.currentLevel() + 1 }}/{{ session.levelCount() }}</span>
           @if (session.role() === 'gm' && session.currentLevel() !== session.playerLevel()) {
-            <span class="text-amber-300/80">· jogadores na {{ session.playerLevel() + 1 }}</span>
+            <span class="text-amber-300/80">· jogadores no andar {{ session.playerLevel() + 1 }}</span>
           }
         </div>
       }

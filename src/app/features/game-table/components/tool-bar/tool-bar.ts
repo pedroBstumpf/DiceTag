@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TableRole, TableTool } from '../../../../core/models/table-session.model';
+import { SCENE_LAYER_META, TableRole, TableTool } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
 import { DrawMenu } from '../draw-menu/draw-menu';
 import { FogMenu } from '../fog-menu/fog-menu';
@@ -56,6 +56,8 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 })
 export class ToolBar {
   readonly session = inject(TableSessionService);
+  /** Ícone da camada de trabalho (selo do botão de camadas). */
+  readonly activeLayerIcon = computed(() => SCENE_LAYER_META[this.session.activeLayer()].icon);
   /** Faixa fina do modo imersivo (botões menores, sem "esconder"). */
   readonly compact = input(false, { transform: booleanAttribute });
   /** Ferramentas do papel atual (a Névoa some no papel de jogador). */

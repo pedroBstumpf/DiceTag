@@ -71,20 +71,25 @@
     </button>
   }
 
-  <!-- Camadas do mapa (mestre, vista isométrica) -->
-  @if (session.role() === 'gm' && session.isometric()) {
+  <!-- Camadas e andares (mestre; andares só na vista isométrica) -->
+  @if (session.role() === 'gm') {
     <button
       type="button"
       class="relative grid size-9 place-items-center rounded-lg transition-colors"
       [class]="session.levelsOpen() ? 'bg-astral-400 text-ink-950 ring-1 ring-astral-500' : 'text-slate-300 hover:bg-white/10 hover:text-white'"
-      matTooltip="Camadas do mapa (PageUp/PageDown)"
+      [matTooltip]="session.isometric() ? 'Camadas e andares (PageUp/PageDown: andares)' : 'Camadas'"
       matTooltipPosition="right"
-      aria-label="Camadas do mapa"
+      aria-label="Camadas"
       [attr.aria-pressed]="session.levelsOpen()"
       (click)="session.levelsOpen.set(!session.levelsOpen())"
     >
       <mat-icon>layers</mat-icon>
-      @if (session.levelCount() > 1) {
+      <!-- Selo: a camada de trabalho fora de Tokens tem prioridade sobre o número do andar -->
+      @if (session.activeLayer() !== 'tokens') {
+        <span class="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-ink-950 text-astral-300 ring-1 ring-astral-500">
+          <mat-icon class="!size-3 !text-[11px]">{{ activeLayerIcon() }}</mat-icon>
+        </span>
+      } @else if (session.isometric() && session.levelCount() > 1) {
         <span class="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-ink-950 text-[9px] font-bold text-astral-300 ring-1 ring-astral-500">
           {{ session.currentLevel() + 1 }}
         </span>
@@ -129,7 +134,7 @@
       }
     }
   }
-  @if (session.levelsOpen() && session.role() === 'gm' && session.isometric()) {
+  @if (session.levelsOpen() && session.role() === 'gm') {
     <app-levels-menu class="animate-fade-in" />
   }
 </div>
