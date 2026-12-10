@@ -48,6 +48,22 @@ describe('desfazer: o comando que volta atrás', () => {
     expect(roundTrip(drops, { type: 'setDropOrder', payload: { dropId: 'a', index: 1 } })).toEqual(drops);
   });
 
+  it('camada: token e item no chão voltam à camada antiga (Tokens = sem o campo)', () => {
+    const base = table(scene({ tokens: [{ id: 't', entryId: 'pc', x: 10, y: 20 }], drops: [{ id: 'd', x: 0, y: 0, item: { id: 'i', itemId: 'x' } }] }));
+    expect(inverseOf(base, { type: 'setTokenLayer', payload: { placementId: 't', layer: 'gm' } })).toEqual([
+      { type: 'setTokenLayer', payload: { placementId: 't', layer: 'tokens' } },
+    ]);
+    const back = roundTrip(base, { type: 'setTokenLayer', payload: { placementId: 't', layer: 'gm' } });
+    expect(back).toEqual(base);
+    expect('layer' in findPlacement(back.scenes, 't')!).toBe(false);
+    expect(roundTrip(base, { type: 'setDropLayer', payload: { dropId: 'd', layer: 'map' } })).toEqual(base);
+    const onMap = applyCommand(base, { type: 'setDropLayer', payload: { dropId: 'd', layer: 'map' } });
+    expect(roundTrip(onMap, { type: 'setDropLayer', payload: { dropId: 'd', layer: 'gm' } })).toEqual(onMap);
+    // Mesma camada: nada para desfazer
+    expect(inverseOf(base, { type: 'setTokenLayer', payload: { placementId: 't', layer: 'tokens' } })).toBeNull();
+    expect(inverseOf(base, { type: 'setDropLayer', payload: { dropId: 'd', layer: 'tokens' } })).toBeNull();
+  });
+
   it('o token da ficha (tamanho do personagem) volta inteiro', () => {
     const base = withToken();
     const token = { ...base.entries[0].token!, size: 3 };

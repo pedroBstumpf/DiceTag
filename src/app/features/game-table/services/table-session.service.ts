@@ -31,6 +31,9 @@ import {
   MapNote,
   NOTE_COLORS,
   Scene,
+  SCENE_LAYERS,
+  SceneLayer,
+  StoredLayer,
   Stroke,
   TABLE_ENTRY_META,
   TableEntry,
@@ -93,6 +96,7 @@ import {
   visibleDoorsFor,
   visibleDropsFor,
   visibleNotesFor,
+  visibleStrokesFor,
   visibleTokensFor,
   visionPolygonsOf,
   visionSourcesOf,
@@ -127,6 +131,7 @@ import { RoomIdentity, RoomMessage, RoomRoll, RoomEvent, RoomStatus, StreamerVie
 import { normalizeStreamer } from '../state/streamer';
 import { strokesToErase } from '../state/drawings';
 import { findPlacement, levelOf, tokenSheetPlacement, uniqueName } from '../state/helpers';
+import { byLayer, layerOf, withLayer } from '../state/layers';
 import { clampLevelIn, levelCountOf } from '../state/levels';
 import * as rules from '../state/permissions';
 import { SheetAccess, Viewer } from '../state/permissions';
@@ -283,6 +288,11 @@ export interface LevelView {
 /** Mesmos itens, na mesma ordem (igualdade de listas filtradas: evita recálculos). */
 function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+/** Mesmos itens em cada camada (Mapa, Tokens, Mestre). */
+function sameLayers<T>(a: Record<SceneLayer, T[]>, b: Record<SceneLayer, T[]>): boolean {
+  return SCENE_LAYERS.every((layer) => sameItems(a[layer], b[layer]));
 }
 
 /**
@@ -457,8 +467,14 @@ export class TableSessionService extends SheetStore {
   /** Quem está olhando a mesa (papel + conta), para as regras de `state/permissions.ts`. */
   private readonly viewer = computed<Viewer>(() => ({ role: this.role(), userId: this.me()?.id, shared: !!this.online() }));
 
-  /** Desenhos da cena ativa. */
-  readonly drawings = computed(() => this.activeScene()?.drawings ?? NO_STROKES);
+  /** Desenhos do andar em foco que o papel vê, por camada (o jogador não recebe os da camada do Mestre). */
+  readonly layerStrokes = computed(
+    () => byLayer(visibleStrokesFor(this.activeScene()?.drawings ?? NO_STROKES, this.role(), this.currentLevel()), layerOf),
+    // Mover um token muda a cena, mas não os desenhos: mesma lista = a camada não redesenha
+    { equal: sameLayers },
+  );
+  /** Desenhos da camada de trabalho no andar em foco (os que a borracha alcança). */
+  readonly drawings = computed(() => this.layerStrokes()[this.workLayer()]);
   /** Anotações da cena ativa. */
   readonly notes = computed(() => this.activeScene()?.notes ?? NO_NOTES);
 
@@ -553,10 +569,26 @@ export class TableSessionService extends SheetStore {
     return byLevel;
   });
 
-  /** Tokens exibidos na camada em foco (interativos). */
-  readonly visibleTokens = computed(() => this.tokensByLevel().get(this.currentLevel()) ?? NO_RESOLVED);
+  // --- Camadas (Mapa, Tokens, Mestre) -------------------------------------
 
-  /** Itens no chão da camada em foco (mesma referência enquanto não mudam). */
+  /** Camada em que o mestre trabalha (só nesta sessão): o que ele coloca entra nela e só ela responde ao clique. */
+  readonly activeLayer = signal<SceneLayer>('tokens');
+  /** Camada de trabalho na tela: o jogador fica sempre na camada Tokens. */
+  readonly workLayer = computed<SceneLayer>(() => (this.role() === 'player' ? 'tokens' : this.activeLayer()));
+
+  /** Mestre: troca a camada de trabalho (a seleção de tokens e de item fica para trás). */
+  setActiveLayer(layer: SceneLayer): void {
+    if (this.role() !== 'gm' || layer === this.activeLayer()) return;
+    this.activeLayer.set(layer);
+    this.selectToken(null);
+  }
+
+  /** Tokens exibidos no andar em foco, por camada. */
+  readonly layerTokens = computed(() => byLayer(this.tokensByLevel().get(this.currentLevel()) ?? NO_RESOLVED, (t) => layerOf(t.placement)));
+  /** Tokens da camada de trabalho no andar em foco (interativos). */
+  readonly visibleTokens = computed(() => this.layerTokens()[this.workLayer()]);
+
+  /** Itens no chão do andar em foco (mesma referência enquanto não mudam). */
   private readonly drops = computed(
     () => {
       const level = this.currentLevel();
@@ -564,8 +596,10 @@ export class TableSessionService extends SheetStore {
     },
     { equal: sameItems },
   );
-  /** Itens no chão exibidos: na visão de jogador com névoa, só os que algum token enxerga. */
-  readonly visibleDrops = computed(() => visibleDropsFor(this.drops(), this.role(), this.fogView()));
+  /** Itens no chão exibidos, por camada: na visão de jogador com névoa, só os que algum token enxerga. */
+  readonly layerDrops = computed(() => byLayer(visibleDropsFor(this.drops(), this.role(), this.fogView()), layerOf), { equal: sameLayers });
+  /** Itens no chão da camada de trabalho (interativos). */
+  readonly visibleDrops = computed(() => this.layerDrops()[this.workLayer()]);
 
   // --- Estado da sessão (não persistido) -----------------------------------
   readonly tool = signal<TableTool>('select');
@@ -1659,7 +1693,6 @@ export class TableSessionService extends SheetStore {
     const scene = this.activeScene();
     if (!scene) return;
     this.updateScene(scene.id, { isometric: !scene.isometric });
-    if (scene.isometric) this.levelsOpen.set(false);
   }
 
   // --- Pastas de cenas -----------------------------------------------------
@@ -1705,7 +1738,7 @@ export class TableSessionService extends SheetStore {
   addLevel(): void {
     const scene = this.activeScene();
     if (!scene || this.levelCount() >= MAX_MAP_LEVELS) return;
-    const level: MapLevel = { id: newId(), name: `Camada ${this.levelCount() + 1}` };
+    const level: MapLevel = { id: newId(), name: `Andar ${this.levelCount() + 1}` };
     this.dispatch('addLevel', { sceneId: scene.id, level });
     this.viewLevel(this.levelCount() - 1);
   }
@@ -2416,7 +2449,7 @@ export class TableSessionService extends SheetStore {
 
   /** A conta vê este item? (jogador com névoa: só os que algum token enxerga agora) */
   canSeeDrop(dropId: string): boolean {
-    return this.role() === 'gm' || this.visibleDrops().some((d) => d.id === dropId);
+    return this.role() === 'gm' || Object.values(this.layerDrops()).some((drops) => drops.some((d) => d.id === dropId));
   }
 
   /**
@@ -2428,6 +2461,7 @@ export class TableSessionService extends SheetStore {
     const sceneId = this.activeSceneId();
     if (!sceneId) return null;
     const level = this.currentLevel();
+    const layer = this.workLayer();
     const dropId = newId();
     if (data.source === 'inventory') {
       if (!this.sheetAccess(data.sheetId).edit) return null;
@@ -2443,6 +2477,7 @@ export class TableSessionService extends SheetStore {
         x: p.x,
         y: p.y,
         ...(level > 0 && { level }),
+        ...(layer !== 'tokens' && { layer }),
         ...(blobId && { blobId }),
       });
       if (!tokenSheetPlacement(data.sheetId)) this.pruneItemTags(data.sheetId);
@@ -2450,13 +2485,16 @@ export class TableSessionService extends SheetStore {
     }
     const exists = data.source === 'table' ? this.tableItemById().has(data.itemId) : this.worldbuild.byId().get(data.itemId)?.type === 'item';
     if (!this.canManageDrops() || !exists) return null;
-    const drop: DroppedItem = {
-      id: dropId,
-      x: p.x,
-      y: p.y,
-      ...(level > 0 && { level }),
-      item: { id: newId(), itemId: data.itemId, ...(data.source === 'table' && { table: true }) },
-    };
+    const drop = withLayer<DroppedItem>(
+      {
+        id: dropId,
+        x: p.x,
+        y: p.y,
+        ...(level > 0 && { level }),
+        item: { id: newId(), itemId: data.itemId, ...(data.source === 'table' && { table: true }) },
+      },
+      layer,
+    );
     this.dispatch('addDrop', { sceneId, drop });
     return drop;
   }
@@ -2682,8 +2720,9 @@ export class TableSessionService extends SheetStore {
       entryId,
       x: p.x,
       y: p.y,
-      // Entra na camada em foco
+      // Entra no andar em foco e na camada de trabalho
       ...(this.currentLevel() > 0 && { level: this.currentLevel() }),
+      ...(this.workLayer() !== 'tokens' && { layer: this.workLayer() as StoredLayer }),
       // NPC: cada token colocado é independente (cópia do token padrão e da ficha)
       ...(entry.kind === 'npc' && {
         size: sheet.size,
@@ -2852,6 +2891,7 @@ export class TableSessionService extends SheetStore {
         x: p.x + t.placement.x - anchor.x,
         y: p.y + t.placement.y - anchor.y,
         level: this.currentLevel(),
+        layer: this.workLayer(),
       }),
     );
     // Colar o grupo = um Ctrl+Z só
@@ -2863,6 +2903,24 @@ export class TableSessionService extends SheetStore {
     });
     this.selection.set(selectMany(NO_SELECTION, pasted.map((t) => t.id), false));
     return pasted;
+  }
+
+  // --- Mover para outra camada (só o mestre) -------------------------------
+
+  /** Mestre: leva o token para a camada `layer`; ele sai da seleção (só a camada de trabalho responde). */
+  setTokenLayer(placementId: string, layer: SceneLayer): void {
+    const found = this.findPlacement(placementId);
+    if (!found || this.role() !== 'gm' || layerOf(found) === layer) return;
+    this.dispatch('setTokenLayer', { placementId, layer });
+    this.selection.update((sel) => without(sel, [placementId]));
+  }
+
+  /** Mestre: leva o item no chão para a camada `layer` (sai da seleção). */
+  setDropLayer(dropId: string, layer: SceneLayer): void {
+    const found = this.dropById(dropId);
+    if (!found || this.role() !== 'gm' || layerOf(found.drop) === layer) return;
+    this.dispatch('setDropLayer', { dropId, layer });
+    if (this.selectedDropId() === dropId) this.selectedDropId.set(null);
   }
 
   // --- Copiar e colar itens no chão (Ctrl+C / Ctrl+V, só o mestre) ---------
@@ -2891,10 +2949,11 @@ export class TableSessionService extends SheetStore {
     // Cena e camada de quando colou (podem mudar durante a cópia da imagem)
     const sceneId = this.activeSceneId();
     const level = this.currentLevel();
+    const layer = this.workLayer();
     if (!copied || !sceneId || !this.canManageDrops()) return null;
     const source = copied.item.blobId;
     const blobId = source ? await this.files.copy(source).catch(() => undefined) : undefined;
-    const drop = copyDroppedItem(copied, { id: newId(), itemEntryId: newId(), x: p.x, y: p.y, level, ...(blobId && { blobId }) });
+    const drop = copyDroppedItem(copied, { id: newId(), itemEntryId: newId(), x: p.x, y: p.y, level, layer, ...(blobId && { blobId }) });
     this.dispatch('addDrop', { sceneId, drop });
     if (!this.dropById(drop.id)) return null;
     if (this.activeSceneId() === sceneId) this.selectDrop(drop.id);
@@ -3023,11 +3082,12 @@ export class TableSessionService extends SheetStore {
 
   // --- Desenhos (pincel) ---------------------------------------------------
 
-  /** Adiciona um traço à cena ativa. */
+  /** Adiciona um traço à cena ativa, no andar em foco e na camada de trabalho. */
   addStroke(stroke: Omit<Stroke, 'id'>): void {
     const sceneId = this.activeSceneId();
     if (!sceneId) return;
-    const created: Stroke = { ...stroke, id: newId() };
+    const level = this.currentLevel();
+    const created: Stroke = withLayer({ ...stroke, id: newId(), ...(level > 0 && { level }) }, this.workLayer());
     this.dispatch('addStroke', { sceneId, stroke: created });
   }
 

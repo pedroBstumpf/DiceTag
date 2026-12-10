@@ -8,6 +8,7 @@ import { addDrop, moveDrop, removeDrop, setDropOrder, setDropQuantity, updateDro
 import { addFixedFx, clearFixedFx, removeFixedFx } from './fixed-fx';
 import { patchGuild, setGuildMembers } from './guilds';
 import { dropFromInventory, pickUpDrop, transferItem } from './inventory';
+import { setDropLayer, setTokenLayer } from './layers';
 import { addLevel, removeLevel, renameLevel, setLevelImage, setPlayerLevel } from './levels';
 import { addTableItem, setLoreReveal, updateTableItem } from './lore';
 import { addNote, removeNote, updateNote } from './notes';
@@ -96,6 +97,8 @@ export const TABLE_COMMANDS = {
   setTokenOrder,
   setTokenLock,
   setTokenTransform,
+  // Camada (Mapa, Tokens, Mestre): só o mestre muda
+  setTokenLayer,
   // Itens largados no mapa
   addDrop,
   moveDrop,
@@ -103,6 +106,7 @@ export const TABLE_COMMANDS = {
   updateDrop,
   setDropOrder,
   removeDrop,
+  setDropLayer,
   // Itens que mudam de lugar (um comando só: nunca valem pela metade)
   transferItem,
   dropFromInventory,

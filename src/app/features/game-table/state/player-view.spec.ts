@@ -1,5 +1,5 @@
 import { Point } from '../../../core/models/geometry.model';
-import { ChatMessage, DoorWall, MapNote, TableEntry, defaultToken } from '../../../core/models/table-session.model';
+import { ChatMessage, DoorWall, DroppedItem, MapNote, Stroke, TableEntry, defaultToken } from '../../../core/models/table-session.model';
 import { createMask, markPolygons } from '../utils/fog-memory';
 import { wallsToSegments } from '../utils/visibility';
 import {
@@ -9,7 +9,9 @@ import {
   sameVisionSources,
   visibleChat,
   visibleDoorsFor,
+  visibleDropsFor,
   visibleNotesFor,
+  visibleStrokesFor,
   visibleTokensFor,
   visionPolygonsOf,
   visionSourcesOf,
@@ -59,6 +61,32 @@ describe('o que cada papel vê', () => {
     expect(visibleNotesFor(notes, 'gm', fog)).toBe(notes);
   });
 
+  it('camada do Mestre: o jogador não vê tokens nem itens dela (com ou sem névoa); o mestre vê', () => {
+    const secret = resolveToken({ id: 'emboscada', entryId: 'npc', x: 50, y: 50, layer: 'gm' }, entry('npc'), defaultToken('npc'));
+    const hiddenPc = resolveToken({ id: 'pc-gm', entryId: 'character', x: 50, y: 50, layer: 'gm' }, entry('character'), defaultToken('character'));
+    const prop = resolveToken({ id: 'arvore', entryId: 'npc', x: 50, y: 50, layer: 'map' }, entry('npc'), defaultToken('npc'));
+    const tokens = [secret, hiddenPc, prop, token('npc', 50)];
+    const noFog = { ...fog, enabled: false };
+    expect(visibleTokensFor(tokens, 'player', noFog, 70).map((t) => t.placement.id)).toEqual(['arvore', 'npc-50']);
+    expect(visibleTokensFor(tokens, 'player', fog, 70).map((t) => t.placement.id)).toEqual(['arvore', 'npc-50']);
+    expect(visibleTokensFor(tokens, 'gm', fog, 70)).toBe(tokens);
+    const drops: DroppedItem[] = [
+      { id: 'bau', x: 50, y: 50, layer: 'gm', item: { id: 'i1', itemId: 'x' } },
+      { id: 'moeda', x: 50, y: 50, item: { id: 'i2', itemId: 'x' } },
+    ];
+    expect(visibleDropsFor(drops, 'player', noFog).map((d) => d.id)).toEqual(['moeda']);
+    expect(visibleDropsFor(drops, 'player', fog).map((d) => d.id)).toEqual(['moeda']);
+    expect(visibleDropsFor(drops, 'gm', fog)).toBe(drops);
+  });
+
+  it('desenhos: só os do andar (sem andar = térreo); o jogador não vê os da camada do Mestre', () => {
+    const stroke = (id: string, extra: Partial<Stroke> = {}): Stroke => ({ id, points: [], color: '#fff', width: 4, opacity: 1, ...extra });
+    const strokes = [stroke('antigo'), stroke('andar1', { level: 1 }), stroke('segredo', { layer: 'gm' }), stroke('mapa', { layer: 'map' })];
+    expect(visibleStrokesFor(strokes, 'player', 0).map((s) => s.id)).toEqual(['antigo', 'mapa']);
+    expect(visibleStrokesFor(strokes, 'gm', 0).map((s) => s.id)).toEqual(['antigo', 'segredo', 'mapa']);
+    expect(visibleStrokesFor(strokes, 'gm', 1).map((s) => s.id)).toEqual(['andar1']);
+  });
+
   it('portas: o jogador vê as que algum token enxerga ou que já explorou', () => {
     const door = (id: string, x: number): DoorWall => ({ id, kind: 'door', points: [{ x, y: 50 }, { x: x + 10, y: 50 }], open: false });
     const doors = [door('perto', 50), door('longe', 500)];
@@ -74,6 +102,14 @@ describe('origens e polígonos de visão', () => {
       ...defaultToken('character'),
       vision: { enabled, range: 3 },
     });
+
+  it('tokens da camada do Mestre não dão visão (são secretos)', () => {
+    const secret = resolveToken({ id: 'gm', entryId: 'character', x: 10, y: 50, layer: 'gm' }, entry('character'), {
+      ...defaultToken('character'),
+      vision: { enabled: true, range: 3 },
+    });
+    expect(visionSourcesOf([secret, withVision('a', 10, true)], 0, 70)).toHaveLength(1);
+  });
 
   it('só tokens da camada com visão ligada; alcance de metros para px', () => {
     const tokens = [withVision('a', 10, true), withVision('b', 20, false), withVision('c', 30, true, 1)];

@@ -1,5 +1,5 @@
 import { normalizeGuild } from '../../../core/models/guild.model';
-import { CharacterSheet, InventoryEntry, TableEntry, TableState, TokenPlacement, normalizeSheet } from '../../../core/models/table-session.model';
+import { CharacterSheet, InventoryEntry, StoredLayer, TableEntry, TableState, TokenPlacement, normalizeSheet } from '../../../core/models/table-session.model';
 import { addOne, quantityOf, takeOne, unitOf } from '../utils/inventory';
 import { addDrop, findDrop, removeDrop } from './drops';
 import { findPlacement, mapPlacement, tokenSheetPlacement } from './helpers';
@@ -110,7 +110,19 @@ export function transferItem(
 /** Larga no chão do mapa uma unidade do inventário. */
 export function dropFromInventory(
   state: TableState,
-  p: { sceneId: string; sheetId: string; inventoryId: string; dropId: string; itemEntryId: string; x: number; y: number; level?: number; blobId?: string },
+  p: {
+    sceneId: string;
+    sheetId: string;
+    inventoryId: string;
+    dropId: string;
+    itemEntryId: string;
+    x: number;
+    y: number;
+    level?: number;
+    /** Camada do item no chão (ausente = Tokens). */
+    layer?: StoredLayer;
+    blobId?: string;
+  },
 ): TableState {
   if (!state.scenes.some((s) => s.id === p.sceneId)) return state;
   const holder = inventoryHolder(state, p.sheetId);
@@ -124,6 +136,7 @@ export function dropFromInventory(
       x: p.x,
       y: p.y,
       ...(p.level !== undefined && p.level > 0 && { level: p.level }),
+      ...(p.layer && { layer: p.layer }),
       item: { ...unitOf(taken.unit), id: p.itemEntryId },
     },
   });

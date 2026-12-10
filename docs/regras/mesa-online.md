@@ -190,14 +190,21 @@ atualize aqui quando a regra mudar.
   treina os estudos (`realtime/rolls.ts`). O "Rolar" envia o que foi escolhido (`RollConfig` com os ids); só o modificador
   digitado e as etiquetas de status vão como número (livres).
 - **Névoa do jogador:** usa os polígonos `vision` do servidor (`serverVision`), que não envia as paredes.
+- **Camadas no servidor** (Mapa, Tokens e Mestre, `mesa-de-jogo.md`): a projeção (`projection.ts`) não envia ao jogador
+  nada da camada do Mestre — tokens (e com eles a ficha do NPC), itens no chão e desenhos (`visibleTokensFor`,
+  `visibleDropsFor`, `visibleStrokesFor`, as mesmas do navegador) — e os desenhos vão só os do andar dele; a camada do
+  Mestre também não dá visão (`visionSourcesOf`). Regras (`command-rules.ts`): `setTokenLayer`/`setDropLayer` só do
+  mestre; o jogador só mexe no que está na camada Tokens (`canEditPlacement`, `pickUpDrop`, borracha), não manda
+  `layer` em `updatePlacement`/`addStroke`, e o que ele larga do inventário (`dropFromInventory`) perde o `layer` e vai
+  para o andar dele.
 - **Memória da névoa no servidor:** a sala (`Room.explore`, agrupado em 200 ms depois de cada mudança) soma à memória
-  da cena aberta o que os jogadores enxergam na camada deles, com as posições oficiais (`nextExplored` em
+  da cena aberta o que os jogadores enxergam no andar deles, com as posições oficiais (`nextExplored` em
   `utils/fog-memory.ts`, a mesma do navegador), e grava por um `setExplored` do "servidor". Funciona com o
   mestre em outra cena ou com a aba dele em segundo plano. O servidor não lê a imagem do mapa: o mestre informa o
   tamanho ao abrir a cena (`Scene.mapSize`, comando `setMapSize`, só do mestre).
 - **Barra superior:** situação da conexão (Online, Reconectando…, Desconectado com o motivo na dica).
 - **Arquivos** (`FileStore`, SPEC §2): `SheetStore.files` começa como `MemoryFileStore` e o `connect` troca por
-  uma `ServerFileStore` da mesa (mapas, camadas, tokens/fichas, sons, itens da mesa, imagens personalizadas do
+  uma `ServerFileStore` da mesa (mapas, andares, tokens/fichas, sons, itens da mesa, imagens personalizadas do
   inventário vão para `/api/files`; o servidor confere tipo, cotas e quem baixa). Gravar arquivo = `uploadFile`
   (null + aviso `uploadFailed` se o servidor recusar; nada muda). Ler = `session.getBlob` / `BlobUrlService`, do servidor.
   **`ServerFileStore.put` é o único caminho de envio:** imagens saem dali sem metadados (`withoutImageMetadata`), com a
@@ -239,7 +246,7 @@ atualize aqui quando a regra mudar.
 - **Sons:** `TableState.playing` + comandos `setSoundPlaying`/`stopAllSounds` (horário carimbado pelo servidor; avançar ou
   voltar = `setSoundPlaying` com `offset`, ver "Sons (mixer)"). O mixer
   online segue essa lista em todas as máquinas e entra no ponto certo da faixa (`trackOffset`, `utils/sound.ts`). O jogador
-  recebe só o som que está tocando e os das áreas de som ambiente da camada dele (`soundZones` da cena projetada),
+  recebe só o som que está tocando e os das áreas de som ambiente do andar dele (`soundZones` da cena projetada),
   sem o nome e sem as pastas da aba Sons (`soundFolders: []`, sem `folderId`). Pastas e áreas são comandos só do
   mestre; a área precisa apontar para um som que existe. O volume do som ambiente é calculado em cada máquina. Param quando o último sai da mesa. Navegador bloqueou o som: aviso, e o
   primeiro clique libera. Cada máquina tem o próprio volume (botão na barra superior, `dicetag.soundVolume`).

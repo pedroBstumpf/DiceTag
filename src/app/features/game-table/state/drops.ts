@@ -1,5 +1,6 @@
-import { DroppedItem, MAX_TOKEN_SIZE, MIN_TOKEN_SIZE, Scene, TableState } from '../../../core/models/table-session.model';
+import { DroppedItem, MAX_TOKEN_SIZE, MIN_TOKEN_SIZE, Scene, SceneLayer, TableState } from '../../../core/models/table-session.model';
 import { mapScene, moveInList } from './helpers';
+import { withLayer } from './layers';
 
 /**
  * Itens largados no mapa ("drops"): comandos puros para largar, mover, alterar e tirar.
@@ -24,16 +25,16 @@ function mapDrop(state: TableState, dropId: string, fn: (drop: DroppedItem) => D
 
 /**
  * Cópia exata de um item no chão (Ctrl+C / Ctrl+V): o item, a quantidade, o tamanho e a cor, com
- * outros ids, posição e camada. `blobId` = a cópia da imagem personalizada (ausente = sem ela).
+ * outros ids, posição, andar e camada. `blobId` = a cópia da imagem personalizada (ausente = sem ela).
  * Objeto novo em profundidade: alterar a cópia não mexe no original.
  */
 export function copyDrop(
   source: DroppedItem,
-  at: { id: string; itemEntryId: string; x: number; y: number; level: number; blobId?: string },
+  at: { id: string; itemEntryId: string; x: number; y: number; level: number; layer?: SceneLayer; blobId?: string },
 ): DroppedItem {
   const { level: _level, item, ...copy } = structuredClone(source);
   const { blobId: _blobId, ...unit } = item;
-  return {
+  const drop: DroppedItem = {
     ...copy,
     id: at.id,
     x: at.x,
@@ -41,6 +42,7 @@ export function copyDrop(
     ...(at.level > 0 && { level: at.level }),
     item: { ...unit, id: at.itemEntryId, ...(at.blobId && { blobId: at.blobId }) },
   };
+  return withLayer(drop, at.layer ?? 'tokens');
 }
 
 /** Larga um item (já montado: id, posição, camada e a unidade do item) na cena. */

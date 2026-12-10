@@ -11,29 +11,52 @@ atualize aqui quando a regra mudar.
   pasta é um botão que abre a lista das cenas dela (a cena aberta aparece como "Pasta › Cena"); cenas fora de
   pastas são abas. Excluir a pasta mantém as cenas (saem da pasta). Renomear cena de pasta: campo no botão da pasta.
 
-## Vista isométrica e camadas do mapa
+## Vista isométrica e andares
 - `Scene.isometric` (mestre, botão na barra superior): a vista vira `matrix(...)` = escala × `isoMatrix()` (gira 45° e
   achata, `ISO_SQUASH`) — puro em `utils/projection.ts`. **Toda conversão tela↔mundo usa `project`/`unproject`**
   e deslocamentos do mouse usam `screenDelta` (inversa da matriz); nunca dividir só pelo zoom. WASD move na
   direção da **tela**. Trocar a vista anima e reenquadra (`projectedBounds`).
 - Elementos "de pé" (tokens, marcadores, botões de porta, efeitos cura/fumaça/teleporte) recebem
   `uprightMatrix` = inversa da vista × leve achatamento (`TOKEN_TILT`). Rótulos de texto (régua) ficam fora do mundo.
-- **Camadas** (`Scene.levels`, acima do térreo; térreo = `blobId` da cena; máx. `MAX_MAP_LEVELS` = 5; tokens com
-  `TokenPlacement.level`): controladas pelo mestre no painel "Camadas" da barra de ferramentas (só na isométrica).
-  Imagens das camadas são esticadas ao tamanho do térreo. Camada **sem imagem = ar**: mostra a de baixo.
-- **Quem vê o quê:** `Scene.playerLevel` (persistido, o "olho") = camada dos jogadores; o mestre olha qualquer
-  uma (`currentLevel`, sessão; ao abrir a cena começa na dos jogadores). Excluir camada desce os tokens dela.
-- **Desenho (map-stage):** todas as camadas são "mundos" empilhados com a mesma vista; a camada em foco fica
-  parada e recebe ferramentas/névoa/desenhos/notas; as de baixo descem `LEVEL_GAP_SQUARES` por nível e escurecem.
-  Acima: camadas **com mapa** mostram só o contorno da logo acima (sem tokens, para não confundir) e somem na 2D;
-  camadas **sem mapa ("ar")** mostram os tokens voando nelas (na 2D, sobre o mapa). Tokens de camadas acima
+- **Andares** (antes chamados de "camadas"; no código continuam `level`: `Scene.levels`, acima do térreo; térreo =
+  `blobId` da cena; máx. `MAX_MAP_LEVELS` = 5; tokens com `TokenPlacement.level`): controlados pelo mestre na seção
+  "Andares" do painel "Camadas" da barra de ferramentas (só na isométrica). Andar novo se chama "Andar N".
+  Imagens dos andares são esticadas ao tamanho do térreo. Andar **sem imagem = ar**: mostra o de baixo.
+- **Quem vê o quê:** `Scene.playerLevel` (persistido, o "olho") = andar dos jogadores; o mestre olha qualquer
+  um (`currentLevel`, sessão; ao abrir a cena começa no dos jogadores). Excluir andar desce os tokens dele.
+- **Desenho (map-stage):** todos os andares são "mundos" empilhados com a mesma vista; o andar em foco fica
+  parado e recebe ferramentas/névoa/desenhos/notas; os de baixo descem `LEVEL_GAP_SQUARES` por nível e escurecem.
+  Acima: andares **com mapa** mostram só o contorno do logo acima (sem tokens, para não confundir) e somem na 2D;
+  andares **sem mapa ("ar")** mostram os tokens voando neles (na 2D, sobre o mapa). Tokens de andares acima
   projetam **sombra** no "chão" sólido mais próximo abaixo. Transições só durante a troca (`animating`), para pan/zoom seguirem leves.
-- Névoa, desenhos e anotações são da cena (desenhados na camada em foco); a visão usa os tokens da camada em foco.
-- **Paredes e portas são de cada camada** (`Wall.level`, ausente = térreo): `session.walls()` traz só as da camada em
-  foco (computed com igualdade por itens), `addWall` grava na camada em foco e só elas bloqueiam a visão. Excluir
-  uma camada apaga as paredes dela e desce as de cima. Delete só remove a parede selecionada se ela for da camada em foco.
+- Névoa e anotações são da cena (desenhadas no andar em foco); a visão usa os tokens do andar em foco.
+  **Desenhos têm andar** (`Stroke.level`, ausente = térreo): `addStroke` grava o andar em foco e só os dele aparecem.
+- **Paredes e portas são de cada andar** (`Wall.level`, ausente = térreo): `session.walls()` traz só as do andar em
+  foco (computed com igualdade por itens), `addWall` grava no andar em foco e só elas bloqueiam a visão. Excluir
+  um andar apaga as paredes dele e desce as de cima. Delete só remove a parede selecionada se ela for do andar em foco.
 - Atalhos (mestre, isométrica): **PageUp/PageDown** sobem/descem o token selecionado (a vista acompanha) ou, sem
-  seleção, a camada em foco.
+  seleção, o andar em foco.
+
+## Camadas: Mapa, Tokens e Mestre
+- Cada andar tem três **camadas** (`SceneLayer` = `'map' | 'tokens' | 'gm'`, `SCENE_LAYERS`/`SCENE_LAYER_META`).
+  Ganham camada só **tokens, itens no chão e desenhos** (`layer?: StoredLayer` em `TokenPlacement`, `DroppedItem` e
+  `Stroke`; **sem campo = Tokens**, então dados antigos abrem iguais e voltar para Tokens remove o campo). Funções puras
+  em `state/layers.ts` + spec: `layerOf`, `withLayer`, `byLayer` e os comandos `setTokenLayer`/`setDropLayer` (valor
+  final; inversos em `undo.ts`, com Ctrl+Z).
+- **Mapa:** objetos fixos no mapa, abaixo de tudo. **Tokens:** onde se joga. **Mestre:** secreta, só o mestre vê
+  (o servidor nem envia ao jogador: tokens, fichas de NPC, itens e desenhos dela ficam de fora da projeção, e ela não
+  dá visão — `visionSourcesOf` a ignora).
+- **Camada de trabalho:** o mestre escolhe no painel "Camadas" (botão `layers` da barra de ferramentas, também em 2D;
+  selo com o ícone da camada quando não é Tokens) — `session.activeLayer`/`setActiveLayer` (só na sessão; trocar limpa
+  a seleção). O jogador fica sempre em Tokens (`workLayer`). O que o mestre coloca, cola, larga ou desenha entra na
+  camada de trabalho, e **só ela responde ao clique** (seleção, caixa, borracha, menu); as outras são só exibição.
+- **Ordem de desenho no andar em foco** (`map-stage.html`, dois `ng-template` por camada): grade → camada Mapa
+  (desenhos, itens, tokens) → anotações → desenhos e itens da camada Tokens → névoa → tokens da camada Tokens →
+  portas, paredes, som, efeitos → camada Mestre (translúcida, `opacity-60`, só para o mestre) → régua e pings.
+- **Mover para camada** (mestre): no botão direito do token e do item no chão (`TokenMenu`, submenu com ✓ na atual)
+  e no painel, para o objeto selecionado. O objeto sai da seleção.
+- **Jogador** (servidor, `command-rules.ts`): só mexe no que está na camada Tokens (`canEditPlacement`, pegar item,
+  borracha); não muda a camada de nada, e o que ele larga do inventário vai sempre para Tokens, no andar dele.
 - **Régua e visão:** 1 quadrado = **1,5 m** (`METERS_PER_SQUARE`).
 - **Arquivos da mesa (`TableEntry`):** `character`, `npc` (com `token`), `sound` (`blobId`, `volume`, `loop`),
   `automation` (`role: 'gm' | 'player'` + `icon`). Excluir a ficha remove os tokens dela e apaga os Blobs.
@@ -60,8 +83,8 @@ atualize aqui quando a regra mudar.
   (`addDrop`, `moveDrop`, `setDropQuantity`, `updateDrop` — tamanho e cor —, `removeDrop`) + spec. **Largar** = arrastar até o mapa (`ITEM_DRAG_TYPE`, JSON
   `ItemDragData`): do explorador da aba Lore (itens do tipo `item`) e de "Itens da mesa" só o **mestre**; do inventário,
   quem edita a ficha (fichas da mesa, não a base do bestiário), **uma unidade** por arraste (comando `dropFromInventory`, em
-  `state/inventory.ts`, como `transferItem` e `pickUpDrop`: imagem duplicada enquanto sobra unidade). Alinha ao centro do quadrado com a grade visível; vai para a
-  camada em foco. Camada `drops-layer` (losango com imagem e "×N", borda na cor `color` — padrão `DROP_COLOR` —, lado
+  `state/inventory.ts`, como `transferItem` e `pickUpDrop`: imagem duplicada enquanto sobra unidade). Alinha ao centro do quadrado com a grade visível; vai para o
+  andar em foco e a camada de trabalho. Camada `drops-layer` (losango com imagem e "×N", borda na cor `color` — padrão `DROP_COLOR` —, lado
   `size` em quadrados — padrão `DROP_SIZE` = 0,8; Selecionar). **Mouse em cima** amplia o item até ~180 px na tela
   (`hoverScale` em `utils/drop-hover.ts` + spec, no mínimo 1,5×; só `transform`), por cima das outras peças; volta ao
   apertar o botão (arrastar) e não vale no selecionado com a alça do mestre. **Clique** seleciona (`session.selectedDropId`,
@@ -72,8 +95,8 @@ atualize aqui quando a regra mudar.
   personagens — mestre: todos; jogador: os dele — e tokens de NPC que a conta edita, na cena ativa; quem age primeiro,
   depois os mais próximos). `pickUpDrop` leva a **pilha inteira** (`addOne` com `count`) e a imagem; exige editar a ficha
   e ver o item. Mestre (`canManageDrops`): arrasta, muda a quantidade e "Tirar do mapa" (apaga a imagem). Jogador com
-  névoa só vê os que algum token enxerga agora (`visibleDropsFor`). Excluir cena/mesa apaga as imagens; excluir camada
-  desce os itens dela.
+  névoa só vê os que algum token enxerga agora (`visibleDropsFor`). Excluir cena/mesa apaga as imagens; excluir andar
+  desce os itens dele.
 - **Grade:** escondida (menu da cena: "Remover grade") = tokens e paredes se movem livres; visível = alinham (Shift = livre).
   Não há botão nem atalho de grade na barra de ferramentas.
 - **Papel (`role`)**: vem da conta (dono = mestre, convite = jogador) e o servidor confere cada comando (sem sala, nos
@@ -114,8 +137,8 @@ atualize aqui quando a regra mudar.
   `removeFixedFx`, `clearFixedFx` em `state/fixed-fx.ts` + spec). `session.fixedEffects` remonta o desenho igual
   (mesma semente e zoom); a `FxLayer` (input `fixed`) o recria a cada ciclo (`fixedCycles`: duração + 300ms de pausa,
   contados de quando cada efeito apareceu), reiniciando as animações juntas. O relógio (`now`, `Date.now()` a cada
-  200ms) é lido pelo `computed` que o template usa: lê-lo só na expressão `track` do `@for` não redesenha no zoneless. O menu lista os fixos da camada em foco; remove quem lançou e o mestre
-  (`canRemoveFixedFx`). Excluir a camada apaga os efeitos dela.
+  200ms) é lido pelo `computed` que o template usa: lê-lo só na expressão `track` do `@for` não redesenha no zoneless. O menu lista os fixos do andar em foco; remove quem lançou e o mestre
+  (`canRemoveFixedFx`). Excluir o andar apaga os efeitos dele.
 - Animações genéricas `@keyframes fx-*` em `tailwind.css`, parametrizadas por variáveis CSS (`--dx/--dy`,
   `--s0/--s1`, `--o0`, `--rot`, `--sy`). **Todas começam invisíveis** (partes com atraso usam fill-mode `both`).
   `opacity` é da animação: translucidez fixa vai em `fill-opacity`/`stroke-opacity`.
@@ -151,7 +174,7 @@ atualize aqui quando a regra mudar.
   `addSoundZone`/`updateSoundZone` (substitui a área inteira)/`removeSoundZone` em `state/sound-zones.ts` (+ spec), com
   Ctrl+Z (`inverseOf`). Excluir o som (`removeEntry`) apaga as áreas dele em todas as cenas.
 - **Volume** (`utils/sound-zones.ts` + spec): `zoneGain` = `1 − distância/raio` (1 no centro, 0 na borda e fora);
-  `zoneVolumes` dá o maior ganho de cada som entre as áreas e os **ouvintes** da mesma camada, arredondado a 2 casas.
+  `zoneVolumes` dá o maior ganho de cada som entre as áreas e os **ouvintes** do mesmo andar, arredondado a 2 casas.
   Volume final = ganho × volume da faixa × volume mestre × volume local.
 - **Ouvintes** (`session.ambientListeners`): o jogador, pelos tokens que pode editar (personagem dele, NPC liberado); o
   mestre, pelos tokens selecionados (sem seleção, não ouve as áreas). Visão do streamer: muda.
@@ -185,20 +208,20 @@ atualize aqui quando a regra mudar.
   Delete remove do mapa. **WASD/setas** com token selecionado: desliza na velocidade da ficha
   (`TokenSettings.speed`, padrão 2 quadrados/s, 0,5–12, editada na janela "Token"; vem sempre da ficha, inclusive no NPC; Shift ×2,5);
   ao soltar, alinha à grade se ela estiver visível. **Paredes bloqueiam o jogador:** no papel de jogador, mover
-  (arrastar, WASD, alinhar à grade) não atravessa paredes nem portas fechadas da camada do token
+  (arrastar, WASD, alinhar à grade) não atravessa paredes nem portas fechadas do andar do token
   (`rules.wallsBlockMovement` + `movePathBlocked` em `utils/walls.ts`, pelo centro do token; aplicado em
   `session.moveToken`/`moveTokens` via `canMoveTokenTo`). No WASD, encostado numa parede, o token desliza pelo eixo
   livre. O mestre move livre.
 - **Seleção de vários tokens** (regras puras em `utils/selection.ts`; na sessão, `selectedTokenIds` + o **principal**
   `selectedTokenId`, alterados só por `selectToken` / `toggleTokenSelection` / `selectTokens`):
-  - arrastar no **fundo** com Selecionar desenha a **caixa de seleção** (pega os tokens da camada em foco que a conta pode
+  - arrastar no **fundo** com Selecionar desenha a **caixa de seleção** (pega os tokens da camada de trabalho no andar em foco que a conta pode
     mover, pelo centro na tela — vale na isométrica); Shift + caixa soma; clique no fundo limpa. Por isso o fundo **não
     move mais o mapa** em Selecionar: use o botão do meio ou a ferramenta Mover (M);
   - **Shift + clique** põe/tira um token da seleção; clique simples num token do grupo seleciona só ele;
   - arrastar um token selecionado move o **grupo** na mesma formação (o arrastado alinha à grade, os outros seguem o
     mesmo deslocamento; comando `moveTokens`); **WASD** move o grupo na velocidade do principal e alinha ao soltar;
     **Delete** remove todos; Esc limpa. O principal é o que tem a alça e o que janela, ficha, "quem age" e PageUp/PageDown usam.
-  - `movableSelection` = selecionados da camada em foco que a conta pode mover (`canEdit`), o principal primeiro.
+  - `movableSelection` = selecionados da camada de trabalho no andar em foco que a conta pode mover (`canEdit`), o principal primeiro.
 - **Menu de botão direito** (`TokenMenu`, `components/token-menu/`; a camada emite `tokenMenu`/`dropMenu` no
   `contextmenu`, sempre com `preventDefault`, e o `MapStage` seleciona o token e passa o ponto do clique à página, que
   abre o `mat-menu` numa âncora invisível ali). Token, para quem o edita: **Trazer para a frente / Enviar para trás**
@@ -209,7 +232,7 @@ atualize aqui quando a regra mudar.
   personagem = `ownerUserId`, NPC = `controllerUserId` — vale para todos os tokens dele; lista `assignablePlayers` =
   donos de personagem + jogadores na sala), **Mostrar ficha** e **Mostrar inventário** (aos jogadores, ver
   `mesa-online.md`; "Loja aberta" liga o `inventoryPublic` do token do NPC). Item no chão (mestre): frente/trás
-  (`setDropOrder`). Jogador sem permissão não ganha menu (nem o do navegador). Os quatro comandos de ordem, trava e
+  (`setDropOrder`). Mestre, no token e no item: **Mover para camada** (Mapa, Tokens ou Mestre; ✓ na atual). Jogador sem permissão não ganha menu (nem o do navegador). Os quatro comandos de ordem, trava e
   transformação têm Ctrl+Z (`inverseOf`).
 - **Botão direito no fundo do mapa** (mestre e jogador; `MapMenu`, `components/map-menu/`, sobre o `ContextMenu` genérico
   de `shared/`): o `MapStage` emite `backgroundMenu` no `contextmenu` do fundo (token e item no chão param o evento antes;
@@ -232,14 +255,14 @@ atualize aqui quando a regra mudar.
   um `setTokenTransform` (um Ctrl+Z).
 - **Copiar e colar** (`Ctrl+C` / `Ctrl+V`, só tokens que a conta edita — `canEdit`): `copyTokens` guarda na sessão cópias
   dos `TokenPlacement` selecionados como estavam (o principal primeiro); `MapStage.pasteTokens` cola o principal sob o mouse
-  (fora do mapa: centro da área livre), alinhado à grade se visível, e os demais **na mesma formação**, na camada em foco e
+  (fora do mapa: centro da área livre), alinhado à grade se visível, e os demais **na mesma formação**, no andar em foco, na camada de trabalho e
   em qualquer cena da mesa; o grupo colado fica selecionado. A cópia é exata e independente (`copyPlacement` em
   `state/tokens.ts`: tamanho, visão, barras, etiquetas, nome, ficha do NPC, liberações), com id novo; as imagens do
   inventário do NPC são duplicadas. Personagem colado continua vinculado à ficha. Texto selecionado na página tem
   prioridade no Ctrl+C.
   **Itens no chão** (só o mestre, `canManageDrops`): Ctrl+C com um item selecionado → `session.copyDrop` guarda a cópia;
   `MapStage.pasteDrop` cola no mesmo ponto dos tokens (`pastePoint`) com `session.pasteDrop`: cópia exata (`copyDrop` em
-  `state/drops.ts` + spec: item, quantidade, tamanho, cor; ids novos; camada em foco; qualquer cena) pelo comando
+  `state/drops.ts` + spec: item, quantidade, tamanho, cor; ids novos; andar em foco e camada de trabalho; qualquer cena) pelo comando
   `addDrop` (um Ctrl+Z), com a imagem personalizada duplicada antes (`files.copy`; se a original já foi apagada, a cópia
   fica sem ela); o item colado fica selecionado. Vale o **último copiado**: copiar tokens esquece o item, e vice-versa.
 
@@ -273,10 +296,10 @@ atualize aqui quando a regra mudar.
 - Guardado no `dispatch` do `TableSessionService`, só quando o comando muda algo. Gestos contínuos (arrastar, WASD,
   mover parede ou anotação) viram um passo só (`undoKey`, a menos de `UNDO_MERGE_MS` = 800 ms um do outro): desfazer
   volta ao começo. Colar e apagar vários tokens = um passo (`historyStep`; `removeTokens`).
-- Cobre: tokens (colocar, mover, tamanho/camada/opções, tirar, liberar ficha/inventário), o token da ficha
+- Cobre: tokens (colocar, mover, tamanho/andar/camada/opções, tirar, liberar ficha/inventário), o token da ficha
   (`updateEntry` só com `token`), paredes e portas, desenhos, anotações, itens no chão, efeitos fixos e Barras de
   Desafio (o inverso de `updateChallenge` volta a barra inteira: baixar o nível também corta o avanço).
-- Não cobre: rolagens, chat, compras e transferências, cenas e camadas, nem remoções que apagam imagens (token de
+- Não cobre: rolagens, chat, compras e transferências, cenas e andares, nem remoções que apagam imagens (token de
   NPC ou item no chão com imagem própria). Campo que não existia antes da alteração não tem como voltar e fica de fora.
 - **Fichas** têm o desfazer próprio, com o foco nelas (a tecla não chega ao mapa): `fichas.md`, "Desfazer e refazer na
   ficha".
@@ -350,5 +373,5 @@ atualize aqui quando a regra mudar.
 item no chão selecionado, a parede selecionada, no modo editar, ou a área de som selecionada) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
 **`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens (ou o item no chão, mestre) selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
 **Shift + clique** soma/tira um token da seleção · arrastar no fundo (Selecionar) = caixa de seleção ·
-**`PageUp`/`PageDown`** (mestre, isométrica) sobem/descem o token selecionado ou a camada em foco.
+**`PageUp`/`PageDown`** (mestre, isométrica) sobem/descem o token selecionado ou o andar em foco.
 Botão do meio do mouse sempre move o mapa; roda do mouse = zoom no cursor.

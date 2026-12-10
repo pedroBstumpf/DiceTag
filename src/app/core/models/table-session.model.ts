@@ -6,6 +6,22 @@ import type { Skill } from './skill.model';
 /** Papel de quem está usando a mesa. */
 export type TableRole = 'gm' | 'player';
 
+/**
+ * Camada de um objeto no mapa (cada andar tem as três): Mapa (cenário fixo, embaixo), Tokens (a de
+ * jogo) e Mestre (secreta: só o mestre a vê e o servidor não a envia aos jogadores).
+ */
+export type SceneLayer = 'map' | 'tokens' | 'gm';
+/** Camada gravada no objeto: Tokens é a ausência do campo (dados antigos abrem iguais). */
+export type StoredLayer = Exclude<SceneLayer, 'tokens'>;
+/** Camadas, de baixo para cima. */
+export const SCENE_LAYERS: readonly SceneLayer[] = ['map', 'tokens', 'gm'];
+/** Ícone e nome de cada camada (painel, menus e selo da barra). */
+export const SCENE_LAYER_META: Record<SceneLayer, { icon: string; label: string }> = {
+  map: { icon: 'map', label: 'Mapa' },
+  tokens: { icon: 'token', label: 'Tokens' },
+  gm: { icon: 'shield_person', label: 'Mestre' },
+};
+
 /** Ferramentas da barra lateral esquerda da mesa. */
 export type TableTool = 'select' | 'pan' | 'ruler' | 'ping' | 'draw' | 'fog' | 'note' | 'fx' | 'sound';
 
@@ -168,8 +184,10 @@ export interface DroppedItem {
   /** Centro, em coordenadas do mapa. */
   x: number;
   y: number;
-  /** Camada do mapa (0 = térreo). Padrão: 0. */
+  /** Andar do mapa (0 = térreo). Padrão: 0. */
   level?: number;
+  /** Camada (Mapa ou Mestre; ausente = Tokens). */
+  layer?: StoredLayer;
   /** Tamanho no mapa, em quadrados (MIN_TOKEN_SIZE a MAX_TOKEN_SIZE). Padrão: DROP_SIZE. */
   size?: number;
   /** Cor da borda do losango. Padrão: DROP_COLOR. */
@@ -275,6 +293,10 @@ export interface Stroke {
   width: number;
   /** Opacidade (0–1). */
   opacity: number;
+  /** Andar do mapa (0 = térreo). Padrão: 0 (desenhos de antes ficam no térreo). */
+  level?: number;
+  /** Camada (Mapa ou Mestre; ausente = Tokens). */
+  layer?: StoredLayer;
 }
 
 /** Paleta do pincel: tokens do projeto + branco, vermelho, amarelo, verde e preto. */
@@ -1059,8 +1081,10 @@ export interface TokenPlacement {
   entryId: string;
   x: number;
   y: number;
-  /** Camada do mapa onde o token está (0 = térreo). Padrão: 0. */
+  /** Andar do mapa onde o token está (0 = térreo). Padrão: 0. */
   level?: number;
+  /** Camada (Mapa = fixo, Mestre = secreto; ausente = Tokens). */
+  layer?: StoredLayer;
   size?: number;
   bars?: TokenBar[];
   tags?: TokenTag[];

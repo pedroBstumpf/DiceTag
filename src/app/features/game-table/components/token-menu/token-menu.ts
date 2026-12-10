@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { NPC_TOKEN_SHEET } from '../../../../core/models/table-session.model';
+import { NPC_TOKEN_SHEET, SCENE_LAYERS, SCENE_LAYER_META, SceneLayer } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
+import { layerOf } from '../../state/layers';
 import { PresentedPart } from '../../state/presentation';
 import { isTokenLocked, transformOf } from '../../state/tokens';
 
@@ -21,6 +22,7 @@ export interface PresentRequest {
  * Token, para quem o edita: trazer para a frente / enviar para trás, travar, transformação
  * (espelhos, girar 90°, redefinir). Mestre na mesa online: atribuir a um jogador, mostrar a ficha
  * ou o inventário a todos (e abrir a loja do NPC). Item no chão (mestre): frente / trás.
+ * Mestre, nos dois: mover para outra camada (Mapa, Tokens ou Mestre).
  * As ações vão direto à sessão; "mostrar" sai para a página, que abre a janela e a apresenta.
  */
 @Component({
@@ -84,6 +86,31 @@ export class TokenMenu {
   });
   readonly shopOpen = computed(() => !!this.token()?.placement.inventoryPublic);
 
+  // --- Camadas (só o mestre) ---------------------------------------------------
+
+  readonly layers = SCENE_LAYERS;
+  readonly isGm = computed(() => this.session.role() === 'gm');
+  /** Camada atual do alvo (token ou item no chão). */
+  readonly currentLayer = computed<SceneLayer | null>(() => {
+    const token = this.token();
+    if (token) return layerOf(token.placement);
+    const dropId = this.dropId();
+    const drop = dropId ? this.session.dropById(dropId)?.drop : undefined;
+    return drop ? layerOf(drop) : null;
+  });
+
+  layerLabel(layer: SceneLayer): string {
+    return SCENE_LAYER_META[layer].label;
+  }
+
+  /** Leva o alvo para a camada escolhida. */
+  moveToLayer(layer: SceneLayer): void {
+    const token = this.token();
+    const dropId = this.dropId();
+    if (token) this.session.setTokenLayer(token.placement.id, layer);
+    else if (dropId) this.session.setDropLayer(dropId, layer);
+  }
+
   constructor() {
     // Alvo novo: posiciona a âncora no ponto do clique e abre o menu depois de desenhá-la lá
     effect(() => {
@@ -96,7 +123,9 @@ export class TokenMenu {
 
   /** Há o que mostrar (jogador sem permissão sobre o token não ganha menu vazio). */
   hasItems(): boolean {
-    return this.canEdit() || (this.token() !== null && this.gmOnline()) || (this.dropId() !== null && this.session.canManageDrops());
+    return (
+      this.canEdit() || (this.token() !== null && (this.gmOnline() || this.isGm())) || (this.dropId() !== null && this.session.canManageDrops())
+    );
   }
 
   /** Gira a imagem mais 90° no sentido horário. */

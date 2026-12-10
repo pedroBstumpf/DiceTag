@@ -106,6 +106,12 @@ describe('dropFromInventory', () => {
     expect(next.scenes[0].drops?.at(-1)).toEqual({ id: 'd', x: 1, y: 2, level: 2, item: { id: 'u', itemId: 'adaga' } });
   });
 
+  it('larga na camada pedida (Mestre ou Mapa); Tokens não grava o campo', () => {
+    const state = table([{ id: 'i', itemId: 'adaga' }]);
+    expect(dropFromInventory(state, { ...drop, layer: 'gm' }).scenes[0].drops?.at(-1)?.layer).toBe('gm');
+    expect('layer' in dropFromInventory(state, drop).scenes[0].drops!.at(-1)!).toBe(false);
+  });
+
   it('cena inexistente ou sem o item: nada muda (o item nunca some no meio do caminho)', () => {
     const state = table([{ id: 'i', itemId: 'adaga' }]);
     expect(dropFromInventory(state, { ...drop, sceneId: 'outra' })).toBe(state);

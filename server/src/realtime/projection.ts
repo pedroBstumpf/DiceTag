@@ -15,6 +15,7 @@ import {
   visibleDoorsFor,
   visibleDropsFor,
   visibleNotesFor,
+  visibleStrokesFor,
   visibleTokensFor,
   worldItemRefs,
   raceTraitsOf,
@@ -194,6 +195,8 @@ function projectScene({ scene, level, tokens, fog }: PlayerScene, viewer: Viewer
     walls: fog.enabled ? visibleDoorsFor(doors, 'player', fog, (d) => doorSeen(d.points, fog.polygons)) : levelWalls,
     notes: visibleNotesFor(scene.notes ?? [], 'player', fog),
     drops: visibleDropsFor((scene.drops ?? []).filter((d) => levelOf(d) === level), 'player', fog),
+    // Desenhos: os do andar dele, sem os da camada do Mestre
+    drawings: visibleStrokesFor(scene.drawings ?? [], 'player', level),
     effects: (scene.effects ?? []).filter((fx) => levelOf(fx) === level && (isPointVisible(fx.from, fog) || isPointVisible(fx.to, fog))),
     // Som ambiente: as áreas da camada dele (cada máquina calcula o volume pelos próprios tokens)
     soundZones: (scene.soundZones ?? []).filter((z) => levelOf(z) === level),

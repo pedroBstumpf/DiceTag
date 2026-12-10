@@ -13,6 +13,7 @@ import {
   isDown,
   isTokenLocked,
   normalizeGuild,
+  layerOf,
   levelOf,
   MAX_SCENE_TAGS,
   MAX_SKILLS,
@@ -113,10 +114,20 @@ const entryOf = (state: TableState, entryId: string | undefined): TableEntry | u
 /** O jogador só mexe na cena aberta (é a única que ele recebe). */
 const inActiveScene = (ctx: RuleContext, sceneId: string) => isGm(ctx) || ctx.state.activeSceneId === sceneId;
 
-/** Token que a conta pode mover/alterar (pela ficha de origem). */
+/**
+ * Token que a conta pode mover/alterar (pela ficha de origem). O jogador só alcança a camada
+ * Tokens: na camada Mapa o token é cenário fixo (mesmo o personagem dele) e a do Mestre é secreta.
+ */
 function canEditPlacement(state: TableState, placementId: string, viewer: Viewer): boolean {
   const placement = findPlacement(state.scenes, placementId);
-  return !!placement && canEditEntry(state, entryOf(state, placement.entryId), viewer);
+  if (!placement || (viewer.role !== 'gm' && layerOf(placement) !== 'tokens')) return false;
+  return canEditEntry(state, entryOf(state, placement.entryId), viewer);
+}
+
+/** Traços da cena que estão fora da camada Tokens (o jogador não apaga nem recoloca esses). */
+function strokesOutsideTokens(state: TableState, sceneId: string, ids: readonly string[]): boolean {
+  const wanted = new Set(ids);
+  return (sceneOf(state, sceneId)?.drawings ?? []).some((s) => wanted.has(s.id) && layerOf(s) !== 'tokens');
 }
 
 /** O token existe e está travado (ninguém o move, nem o mestre: destrava antes). */
@@ -332,7 +343,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if ((p.patch.x !== undefined || p.patch.y !== undefined) && lockedToken(ctx.state, p.placementId)) return deny(LOCKED);
     if (isGm(ctx)) return allow(p);
     if (!canEditPlacement(ctx.state, p.placementId, ctx.viewer)) return deny(NOT_ALLOWED);
-    if (p.patch.sheetPublic !== undefined || p.patch.inventoryPublic !== undefined) return deny(ONLY_GM);
+    if (p.patch.sheetPublic !== undefined || p.patch.inventoryPublic !== undefined || p.patch.layer !== undefined) return deny(ONLY_GM);
     const placement = findPlacement(ctx.state.scenes, p.placementId)!;
     // Trocar de camada é do mestre (PageUp/PageDown); posição, mesmo só x ou só y, passa pelas paredes
     if (p.patch.level !== undefined && p.patch.level !== levelOf(placement)) return deny(ONLY_GM);
@@ -371,6 +382,8 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   setTokenOrder: placementEditor(),
   setTokenLock: placementEditor(),
   setTokenTransform: placementEditor(),
+  // Camada (Mapa, Tokens, Mestre): preparação do mestre
+  setTokenLayer: gmOnly(),
 
   // Itens no mapa: do mestre (largar/pegar pelo jogador vira um comando atômico do servidor — SPEC §1)
   addDrop: (p, ctx) => {
@@ -384,6 +397,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   updateDrop: gmOnly(),
   setDropOrder: gmOnly(),
   removeDrop: gmOnly(),
+  setDropLayer: gmOnly(),
 
   // Itens que mudam de lugar: um comando só, com preço e estoque conferidos AQUI (o cliente não escolhe o valor)
   transferItem: (p, ctx) => {
@@ -416,14 +430,18 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     if (!item || quantityOf(item) < 1) return deny('Este item acabou.');
     if (ctx.full || (scene.drops?.length ?? 0) >= LIMITS.dropsPerScene) return deny(FULL);
     if (findDrop(ctx.state.scenes, p.dropId)) return deny('Item já existe.');
-    // O jogador só larga na camada dele
-    return allow(isGm(ctx) ? p : { ...p, level: clampLevelIn(scene, scene.playerLevel ?? 0) });
+    if (isGm(ctx)) return allow(p);
+    // O jogador só larga no andar dele e na camada Tokens
+    const { layer: _layer, ...free } = p;
+    return allow({ ...free, level: clampLevelIn(scene, scene.playerLevel ?? 0) });
   },
   pickUpDrop: (p, ctx) => {
     const holder = inventoryHolder(ctx.state, p.sheetId);
-    if (!holder || !findDrop(ctx.state.scenes, p.dropId)) return deny('Este item não está mais aqui.');
+    const found = findDrop(ctx.state.scenes, p.dropId);
+    if (!holder || !found) return deny('Este item não está mais aqui.');
     if (!canEditEntry(ctx.state, holder.entry, ctx.viewer)) return deny(NOT_ALLOWED);
-    if (!isGm(ctx) && !dropInView(ctx, p.dropId)) return deny(NOT_ALLOWED);
+    // Item da camada Mapa é cenário e o da camada do Mestre é secreto: o jogador não pega
+    if (!isGm(ctx) && (layerOf(found.drop) !== 'tokens' || !dropInView(ctx, p.dropId))) return deny(NOT_ALLOWED);
     return holder.sheet.inventory.some((i) => i.id === p.newEntryId) ? deny('Item já existe.') : allow(p);
   },
 
@@ -463,14 +481,22 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   removeSoundZone: gmOnly(),
 
   // Desenhos: qualquer um, na cena aberta
+  // (o jogador só na camada Tokens: as outras são do mestre)
   addStroke: (p, ctx) => {
     if (!inActiveScene(ctx, p.sceneId)) return deny(NOT_ALLOWED);
+    if (!isGm(ctx) && p.stroke.layer !== undefined) return deny(ONLY_GM);
     const strokes = sceneOf(ctx.state, p.sceneId)?.drawings ?? [];
     if (ctx.full || strokes.length >= LIMITS.strokesPerScene) return deny(FULL);
     return strokes.some((s) => s.id === p.stroke.id) ? deny('Traço já existe.') : allow(p);
   },
-  eraseStrokes: (p, ctx) => (inActiveScene(ctx, p.sceneId) ? allow(p) : deny(NOT_ALLOWED)),
-  restoreStrokes: (p, ctx) => (inActiveScene(ctx, p.sceneId) && !ctx.full ? allow(p) : deny(NOT_ALLOWED)),
+  eraseStrokes: (p, ctx) => {
+    if (!inActiveScene(ctx, p.sceneId)) return deny(NOT_ALLOWED);
+    return isGm(ctx) || !strokesOutsideTokens(ctx.state, p.sceneId, p.strokeIds) ? allow(p) : deny(NOT_ALLOWED);
+  },
+  restoreStrokes: (p, ctx) => {
+    if (!inActiveScene(ctx, p.sceneId) || ctx.full) return deny(NOT_ALLOWED);
+    return isGm(ctx) || p.removed.every((r) => r.stroke.layer === undefined) ? allow(p) : deny(NOT_ALLOWED);
+  },
 
   // Anotações: o jogador cria e edita só as públicas, na cena aberta
   addNote: (p, ctx) => {

@@ -28,6 +28,12 @@
         <span>Transformação</span>
       </button>
     }
+    @if (isGm()) {
+      <button mat-menu-item [matMenuTriggerFor]="layerMenu">
+        <mat-icon>layers</mat-icon>
+        <span>Mover para camada</span>
+      </button>
+    }
 
     @if (gmOnline()) {
       @if (canEdit()) {
@@ -64,6 +70,23 @@
     <button mat-menu-item (click)="session.sendDropToBack(id)">
       <mat-icon>flip_to_back</mat-icon>
       <span>Enviar para trás</span>
+    </button>
+    @if (isGm()) {
+      <button mat-menu-item [matMenuTriggerFor]="layerMenu">
+        <mat-icon>layers</mat-icon>
+        <span>Mover para camada</span>
+      </button>
+    }
+  }
+</mat-menu>
+
+<!-- Mover para camada (mestre): Mapa, Tokens ou Mestre; a atual com ✓ -->
+<mat-menu #layerMenu="matMenu">
+  @let layerNow = currentLayer();
+  @for (layer of layers; track layer) {
+    <button mat-menu-item (click)="moveToLayer(layer)">
+      <mat-icon [class.invisible]="layerNow !== layer">check</mat-icon>
+      <span>{{ layerLabel(layer) }}</span>
     </button>
   }
 </mat-menu>

@@ -183,6 +183,18 @@ describe('permissões no servidor', () => {
     expect(run('setDropOrder', { dropId: 'x', index: 0 }, gm).ok).toBe(true);
   });
 
+  it('mover para outra camada (token e item no chão): só o mestre, e só Mapa, Tokens ou Mestre', () => {
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'map' }).ok).toBe(false);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'map' }, gm).ok).toBe(true);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'tokens' }, gm).ok).toBe(true);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'chao' }, gm).reason).toBe('formato');
+    expect(run('setDropLayer', { dropId: 'x', layer: 'gm' }).ok).toBe(false);
+    expect(run('setDropLayer', { dropId: 'x', layer: 'gm' }, gm).ok).toBe(true);
+    // Campo gravado: só Mapa ou Mestre (Tokens é a ausência do campo)
+    expect(run('placeToken', { sceneId: 's1', placement: { id: 'novo', entryId: 'npc-orc', x: 1, y: 1, layer: 'gm' } }, gm).ok).toBe(true);
+    expect(run('placeToken', { sceneId: 's1', placement: { id: 'novo', entryId: 'npc-orc', x: 1, y: 1, layer: 'tokens' } }, gm).reason).toBe('formato');
+  });
+
   it('atribuir personagem ou NPC a um jogador: só o mestre; null tira', () => {
     expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }).ok).toBe(false);
     expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }, gm).ok).toBe(true);
@@ -447,6 +459,81 @@ describe('Quickbars', () => {
     expect(Object.keys(view.quickbars ?? {})).toEqual(['u-ana']);
     expect(view.quickbars?.['u-ana'][0]).toEqual([entry('act-ana'), null]);
     expect(Object.keys(viewOf(state, gm).quickbars ?? {})).toEqual(['u-ana', 'u-bia']);
+  });
+});
+
+// --- Camadas -------------------------------------------------------------------------------
+
+describe('camada do Mestre', () => {
+  const stroke = (id: string, extra: object = {}) => ({ id, points: [{ x: 0, y: 0 }], color: '#fff', width: 4, opacity: 1, ...extra });
+  const secret = (): TableState =>
+    withScene(table(), {
+      tokens: [
+        { id: 't-ana', entryId: 'pc-ana', x: 100, y: 100 },
+        { id: 't-orc', entryId: 'npc-orc', x: 500, y: 100, layer: 'gm' },
+        { id: 't-orc2', entryId: 'npc-orc', x: 600, y: 100, layer: 'gm' },
+        { id: 't-arvore', entryId: 'npc-pet', x: 700, y: 100, layer: 'map' },
+      ],
+      drops: [
+        { id: 'bau', x: 0, y: 0, layer: 'gm', item: { id: 'i1', itemId: 'espada' } },
+        { id: 'moeda', x: 0, y: 0, item: { id: 'i2', itemId: 'espada' } },
+      ],
+      drawings: [stroke('rota-secreta', { layer: 'gm' }), stroke('placa'), stroke('telhado', { level: 1 })],
+    });
+
+  it('não chega ao jogador: tokens, itens, desenhos e a ficha do NPC que só está nela', () => {
+    const scene = viewOf(secret()).scenes[0];
+    expect(scene.tokens?.map((t) => t.id)).toEqual(['t-ana', 't-arvore']);
+    expect(scene.drops?.map((d) => d.id)).toEqual(['moeda']);
+    // Desenhos: só os do andar dele (o do andar 1 também fica de fora)
+    expect(scene.drawings?.map((s) => s.id)).toEqual(['placa']);
+    expect(viewOf(secret()).entries.some((e) => e.id === 'npc-orc')).toBe(false);
+    expect(JSON.stringify(viewOf(secret()))).not.toContain('rota-secreta');
+  });
+
+  it('jogador só mexe na camada Tokens (o próprio personagem na camada Mapa fica fixo)', () => {
+    const fixed = withScene(table(), {
+      tokens: [{ id: 't-ana', entryId: 'pc-ana', x: 100, y: 100, layer: 'map' }],
+      drops: [{ id: 'cenario', x: 0, y: 0, layer: 'map', item: { id: 'i1', itemId: 'espada' } }],
+      drawings: [stroke('mapa', { layer: 'map' }), stroke('livre')],
+    });
+    expect(run('moveToken', { placementId: 't-ana', x: 150, y: 100 }, ana, fixed).ok).toBe(false);
+    expect(run('moveTokens', { moves: [{ placementId: 't-ana', x: 150, y: 100 }] }, ana, fixed).ok).toBe(false);
+    expect(run('updatePlacement', { placementId: 't-ana', patch: { x: 150 } }, ana, fixed).ok).toBe(false);
+    expect(run('removeToken', { placementId: 't-ana' }, ana, fixed).ok).toBe(false);
+    expect(run('setTokenLock', { placementId: 't-ana', locked: true }, ana, fixed).ok).toBe(false);
+    expect(run('moveToken', { placementId: 't-ana', x: 150, y: 100 }, gm, fixed).ok).toBe(true);
+    // Trocar de camada é do mestre, também por updatePlacement
+    expect(run('updatePlacement', { placementId: 't-ana', patch: { layer: 'map' } }).ok).toBe(false);
+    expect(run('updatePlacement', { placementId: 't-ana', patch: { layer: 'map' } }, gm).ok).toBe(true);
+    // Desenhos: o jogador cria e apaga só na camada Tokens
+    expect(run('addStroke', { sceneId: 's1', stroke: stroke('novo', { layer: 'gm' }) }).ok).toBe(false);
+    expect(run('addStroke', { sceneId: 's1', stroke: stroke('novo') }).ok).toBe(true);
+    expect(run('eraseStrokes', { sceneId: 's1', strokeIds: ['mapa'] }, ana, fixed).ok).toBe(false);
+    expect(run('eraseStrokes', { sceneId: 's1', strokeIds: ['livre'] }, ana, fixed).ok).toBe(true);
+    expect(run('restoreStrokes', { sceneId: 's1', removed: [{ stroke: stroke('mapa', { layer: 'map' }), index: 0 }] }, ana, fixed).ok).toBe(false);
+    expect(run('restoreStrokes', { sceneId: 's1', removed: [{ stroke: stroke('livre'), index: 0 }] }, ana, fixed).ok).toBe(true);
+    // Item da camada Mapa é cenário: o jogador não pega
+    expect(run('pickUpDrop', { dropId: 'cenario', sheetId: 'pc-ana', newEntryId: 'n1' }, ana, fixed).ok).toBe(false);
+    expect(run('pickUpDrop', { dropId: 'cenario', sheetId: 'pc-ana', newEntryId: 'n1' }, gm, fixed).ok).toBe(true);
+  });
+
+  it('jogador larga do inventário sempre na camada Tokens', () => {
+    const state = table();
+    const sheet = state.entries.find((e) => e.id === 'pc-ana')!.sheet!;
+    sheet.inventory = [{ id: 'inv-1', itemId: 'espada' }];
+    const drop = { sceneId: 's1', sheetId: 'pc-ana', inventoryId: 'inv-1', dropId: 'd1', itemEntryId: 'u1', x: 1, y: 1, layer: 'gm' };
+    const result = run('dropFromInventory', drop, ana, state);
+    expect(result.ok).toBe(true);
+    expect('layer' in result.payload).toBe(false);
+    expect(run('dropFromInventory', drop, gm, state).payload.layer).toBe('gm');
+  });
+
+  it('o mestre recebe tudo', () => {
+    const scene = viewOf(secret(), gm).scenes[0];
+    expect(scene.tokens).toHaveLength(4);
+    expect(scene.drops).toHaveLength(2);
+    expect(scene.drawings).toHaveLength(3);
   });
 });
 

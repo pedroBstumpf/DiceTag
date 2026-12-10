@@ -1,8 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Point, Rect } from '../../../../core/models/geometry.model';
-import { DROP_SIZE, DroppedItem, ITEM_DRAG_TYPE, ItemDragData, METERS_PER_SQUARE, SoundZone, Wall } from '../../../../core/models/table-session.model';
+import {
+  DROP_SIZE,
+  DroppedItem,
+  ITEM_DRAG_TYPE,
+  ItemDragData,
+  METERS_PER_SQUARE,
+  SceneLayer,
+  SoundZone,
+  Stroke,
+  Wall,
+} from '../../../../core/models/table-session.model';
 import { newId } from '../../../../core/utils/id';
 import { Viewport, fitRect, zoomAt } from '../../../../shared/utils/viewport';
 import { BlobUrlService } from '../../../../shared/services/blob-url.service';
@@ -136,7 +147,7 @@ interface Plane {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-map-stage',
-  imports: [MatIconModule, MatTooltipModule, DrawingsLayer, NotesLayer, DropsLayer, FogLayer, TokensLayer, DoorsLayer, WallsLayer, SoundZonesLayer, FxLayer, NotePopover],
+  imports: [NgTemplateOutlet, MatIconModule, MatTooltipModule, DrawingsLayer, NotesLayer, DropsLayer, FogLayer, TokensLayer, DoorsLayer, WallsLayer, SoundZonesLayer, FxLayer, NotePopover],
   templateUrl: './map-stage.html',
   host: { class: 'block' },
 })
@@ -284,6 +295,22 @@ export class MapStage {
 
   /** Tokens recebem o ponteiro só na ferramenta Selecionar. */
   readonly selecting = computed(() => this.session.tool() === 'select');
+
+  // --- Camadas (Mapa, Tokens, Mestre) do andar em foco ---
+
+  /** A camada é a de trabalho (a única que responde ao clique)? */
+  isWorkLayer(layer: SceneLayer): boolean {
+    return layer === this.session.workLayer();
+  }
+  strokesOf(layer: SceneLayer): Stroke[] {
+    return this.session.layerStrokes()[layer];
+  }
+  dropsOf(layer: SceneLayer): DroppedItem[] {
+    return this.session.layerDrops()[layer];
+  }
+  tokensOf(layer: SceneLayer): ResolvedToken[] {
+    return this.session.layerTokens()[layer];
+  }
   /** Marcadores de anotação recebem o ponteiro em Selecionar e Anotação. */
   readonly notesInteractive = computed(() => this.session.tool() === 'select' || this.session.tool() === 'note');
 

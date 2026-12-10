@@ -96,8 +96,13 @@ describe('copiar e colar tokens', () => {
     expect(copy).toMatchObject({ ...rest, id: 'novo', x: 100, y: 200, level: 1 });
   });
 
-  it('colar no térreo não leva a camada do original', () => {
+  it('colar no térreo não leva o andar do original', () => {
     expect(copyPlacement(source, { id: 'novo', x: 0, y: 0, level: 0 }).level).toBeUndefined();
+  });
+
+  it('cola na camada pedida (Tokens = sem o campo)', () => {
+    expect(copyPlacement(source, { id: 'novo', x: 0, y: 0, level: 0, layer: 'gm' }).layer).toBe('gm');
+    expect(copyPlacement({ ...source, layer: 'map' }, { id: 'novo', x: 0, y: 0, level: 0, layer: 'tokens' })).not.toHaveProperty('layer');
   });
 
   it('a cópia é independente: alterar uma não muda a outra', () => {
