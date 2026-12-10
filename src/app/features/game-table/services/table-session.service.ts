@@ -666,6 +666,22 @@ export class TableSessionService extends SheetStore {
     this.panels.update((p) => ({ ...p, [name]: !p[name] }));
   }
 
+  /**
+   * Garante à mostra a barra de ferramentas ou a de ações (usado pelo menu do botão direito: as
+   * opções de uma ferramenta e o "Rolar" moram nelas). No modo imersivo a de ferramentas já está
+   * sempre à mostra (faixa fina) e a de ações abre como peça.
+   */
+  showPanel(name: 'tools' | 'actions'): void {
+    if (this.immersive()) {
+      if (name === 'actions') this.peek.update((p) => (p.actions ? p : { ...p, actions: true }));
+      return;
+    }
+    this.panels.update((p) => (p[name] ? p : { ...p, [name]: true }));
+  }
+
+  /** Painel "Rolar dados" da barra de ações aberto (aqui para o menu do botão direito abri-lo). */
+  readonly quickRollOpen = signal(false);
+
   /** Modo imersivo: abre só esta aba do painel direito ou, se já for ela, fecha. */
   togglePeekTab(tab: TablePanelTab): void {
     this.peek.update((p) => ({ ...p, side: p.side === tab ? null : tab }));

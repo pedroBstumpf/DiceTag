@@ -34,10 +34,20 @@
     (dropNotice)="notify($event)"
     (tokenMenu)="onTokenMenu($event)"
     (dropMenu)="onDropMenu($event)"
+    (backgroundMenu)="backgroundMenuAt.set($event)"
   />
 
   <!-- Menu de botão direito do mapa (token ou item no chão), no ponto do clique -->
   <app-token-menu [target]="menuTarget()" (closed)="menuTarget.set(null)" (present)="presentSheet($event)" />
+  <!-- Botão direito no fundo do mapa: ferramentas, automações e mapa -->
+  <app-map-menu
+    [at]="backgroundMenuAt()"
+    (closed)="backgroundMenuAt.set(null)"
+    (fit)="map.fit()"
+    (skillsOpened)="open('skills')"
+    (sceneTagsOpened)="open('scene-tags')"
+    (activated)="activateSlot($event)"
+  />
 
   <!-- ===== Camada 0b: Barras de Desafio (presas à tela, à frente do mapa e abaixo das barras) ===== -->
   <app-challenge-bars class="z-[5]" />

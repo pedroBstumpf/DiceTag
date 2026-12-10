@@ -156,6 +156,8 @@ export class MapStage {
   readonly tokenMenu = output<{ placementId: string; x: number; y: number }>();
   /** Botão direito num item no chão (só quem gerencia os itens: o mestre). */
   readonly dropMenu = output<{ dropId: string; x: number; y: number }>();
+  /** Botão direito no fundo do mapa: a página abre o menu de ferramentas, automações e mapa (px da janela). */
+  readonly backgroundMenu = output<{ x: number; y: number }>();
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
 
@@ -849,6 +851,19 @@ export class MapStage {
     if (!this.session.canManageDrops()) return;
     this.session.selectDrop(drop.id);
     this.dropMenu.emit({ dropId: drop.id, x: event.clientX, y: event.clientY });
+  }
+
+  /**
+   * Botão direito no fundo do mapa (token e item no chão param o evento antes): troca o menu do
+   * navegador pelo da mesa. Em campos de texto (anotações) fica o do navegador (copiar, colar…);
+   * no meio de um gesto (arraste, caixa de seleção) não abre nada.
+   */
+  onBackgroundMenu(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+    if (this.gesture) return;
+    this.backgroundMenu.emit({ x: event.clientX, y: event.clientY });
   }
 
   // --- Ponteiro: movimento e fim -------------------------------------------
