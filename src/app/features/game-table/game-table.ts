@@ -31,6 +31,7 @@ import { inventoryRow } from './utils/inventory';
 import { TableItemWindow } from './components/table-item-window/table-item-window';
 import { MapStage } from './components/map-stage/map-stage';
 import { MapMenuTarget, PresentRequest, TokenMenu } from './components/token-menu/token-menu';
+import { MapMenu } from './components/map-menu/map-menu';
 import { SceneBar } from './components/scene-bar/scene-bar';
 import { SidePanel, sidePanelTabsFor } from './components/side-panel/side-panel';
 import { ImmersiveRails } from './components/immersive-rails/immersive-rails';
@@ -154,6 +155,7 @@ const PEEK_SIDE_SPACE = 360;
     FloatingWindow,
     MapStage,
     TokenMenu,
+    MapMenu,
     SceneBar,
     ToolBar,
     SidePanel,
@@ -537,6 +539,9 @@ export class GameTablePage {
   onDropMenu({ dropId, x, y }: { dropId: string; x: number; y: number }): void {
     this.menuTarget.set({ kind: 'drop', dropId, x, y });
   }
+
+  /** Ponto do botão direito no fundo do mapa (null = menu de ferramentas, automações e mapa fechado). */
+  readonly backgroundMenuAt = signal<{ x: number; y: number } | null>(null);
 
   /** A janela está sendo mostrada na transmissão agora. */
   isShowcased(id: string): boolean {

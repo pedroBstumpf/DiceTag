@@ -10,6 +10,7 @@
   (pointerup)="onPointerUp()"
   (pointercancel)="onPointerUp()"
   (auxclick)="$event.preventDefault()"
+  (contextmenu)="onBackgroundMenu($event)"
   (dragover)="onDragOver($event)"
   (drop)="onDrop($event)"
 >

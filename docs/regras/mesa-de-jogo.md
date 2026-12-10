@@ -211,6 +211,15 @@ atualize aqui quando a regra mudar.
   `mesa-online.md`; "Loja aberta" liga o `inventoryPublic` do token do NPC). Item no chão (mestre): frente/trás
   (`setDropOrder`). Jogador sem permissão não ganha menu (nem o do navegador). Os quatro comandos de ordem, trava e
   transformação têm Ctrl+Z (`inverseOf`).
+- **Botão direito no fundo do mapa** (mestre e jogador; `MapMenu`, `components/map-menu/`, sobre o `ContextMenu` genérico
+  de `shared/`): o `MapStage` emite `backgroundMenu` no `contextmenu` do fundo (token e item no chão param o evento antes;
+  campos de texto ficam com o menu do navegador; no meio de um gesto não abre). Três grupos, abertos ao passar o mouse:
+  **Ferramentas** (as de `TABLE_TOOLS` do papel, com a tecla e a ligada em dourado, + Habilidades da mesa, Rótulos de
+  Cena e, no mestre, Nova Barra de Desafio), **Automações** (os espaços com objeto da Quickbar à mostra, com a tecla 1–0,
+  e "Rolar dados") e **Mapa** (Enquadrar para todos; mestre com cena aberta: grade, vista isométrica, Camadas do mapa na
+  isométrica, trocar a imagem do mapa e, com a biblioteca, mapa da biblioteca). Escolher Desenhar, Névoa, Efeitos, Som ou
+  Camadas mostra a barra de ferramentas se estiver escondida (as opções ficam ao lado dela); "Rolar dados" mostra a barra
+  de ações e abre o painel (`session.showPanel`, `session.quickRollOpen`).
 - **Trava** (`locked`): o token não muda de posição — não começa arraste, sai do grupo arrastado e do WASD
   (`session.movingSelection`, sem os travados; `movableSelection` continua valendo para Delete), `canMoveTokenTo` recusa,
   e o comando `moveToken`/`moveTokens` o ignora; o servidor recusa mover token travado para todos, inclusive o mestre

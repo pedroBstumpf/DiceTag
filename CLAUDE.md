@@ -249,7 +249,7 @@ Outros documentos: `ARCHITECTURE.md` (camadas e fluxos), `BACKEND_SECURITY.md` (
 2. Mudanças pequenas e focadas; não refatore o que não foi pedido.
 3. Novos componentes: `features/<feature>/components/<nome>/<nome>.ts|.html`, standalone, Tailwind, comentários em PT-BR.
    Novas camadas do mapa: `features/game-table/components/map-layers/<nome>-layer/`.
-4. Reaproveite `FloatingWindow`, `WindowManagerService`, `EmptyState`, `AutoFocus`, `ColorPicker`, `TagEditor`,
+4. Reaproveite `FloatingWindow`, `WindowManagerService`, `ContextMenu` (botão direito), `EmptyState`, `AutoFocus`, `ColorPicker`, `TagEditor`,
    `RichTextEditor`, `TokenEditor`, `LevelPips`, tokens, `.glass` e os utilitários `sheet-*`.
 5. Valide com `npm run build` e `npx ng test --watch=false` ao final; corrija erros e avisos introduzidos.
 6. Quando mudar arquitetura, regras ou convenções, atualize o arquivo do assunto em `docs/regras/` (e o `README.md`);

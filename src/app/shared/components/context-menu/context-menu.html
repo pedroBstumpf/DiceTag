@@ -1,0 +1,53 @@
+<!-- Âncora invisível no ponto do clique: o menu abre colado nela -->
+@let point = at();
+<div
+  class="pointer-events-none fixed size-0"
+  [style.left.px]="point?.x ?? 0"
+  [style.top.px]="point?.y ?? 0"
+  [matMenuTriggerFor]="root"
+  (menuClosed)="closed.emit()"
+></div>
+
+<!--
+  Nome e dica de uma linha. O ícone fica fora (direto no botão): o item do Material só põe no
+  lugar do ícone o <mat-icon> escrito no próprio botão, não o que vem de um template.
+-->
+<ng-template #label let-item>
+  <span class="flex items-center gap-4">
+    <span class="flex-1" [class.text-star-300]="item.active">{{ item.label }}</span>
+    @if (item.hint) {
+      <span class="font-mono text-[11px] text-slate-500">{{ item.hint }}</span>
+    }
+  </span>
+</ng-template>
+
+<mat-menu #root="matMenu">
+  @for (item of items(); track item.id) {
+    @if (item.divider) {
+      <mat-divider />
+    }
+    @if (item.children) {
+      <!-- Grupo: passar o mouse abre os subitens ao lado -->
+      <button mat-menu-item [matMenuTriggerFor]="sub" [disabled]="item.disabled || !item.children.length">
+        <mat-icon [class]="iconClass(item)" [style.color]="iconColor(item)">{{ item.icon }}</mat-icon>
+        <ng-container [ngTemplateOutlet]="label" [ngTemplateOutletContext]="{ $implicit: item }" />
+      </button>
+      <mat-menu #sub="matMenu">
+        @for (child of item.children; track child.id) {
+          @if (child.divider) {
+            <mat-divider />
+          }
+          <button mat-menu-item [disabled]="child.disabled" [attr.aria-pressed]="child.active ?? null" (click)="child.run?.()">
+            <mat-icon [class]="iconClass(child)" [style.color]="iconColor(child)">{{ child.icon }}</mat-icon>
+            <ng-container [ngTemplateOutlet]="label" [ngTemplateOutletContext]="{ $implicit: child }" />
+          </button>
+        }
+      </mat-menu>
+    } @else {
+      <button mat-menu-item [disabled]="item.disabled" [attr.aria-pressed]="item.active ?? null" (click)="item.run?.()">
+        <mat-icon [class]="iconClass(item)" [style.color]="iconColor(item)">{{ item.icon }}</mat-icon>
+        <ng-container [ngTemplateOutlet]="label" [ngTemplateOutletContext]="{ $implicit: item }" />
+      </button>
+    }
+  }
+</mat-menu>

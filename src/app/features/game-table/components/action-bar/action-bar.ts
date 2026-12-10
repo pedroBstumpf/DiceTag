@@ -226,8 +226,8 @@ export class ActionBar {
 
   // --- Rolagem básica (ação padrão, sempre disponível) ---------------------
 
-  /** Painel "Rolar dados" aberto. */
-  readonly rollOpen = signal(false);
+  /** Painel "Rolar dados" aberto (na sessão: o menu do botão direito do mapa também o abre). */
+  readonly rollOpen = this.session.quickRollOpen;
   /** Painel acima do botão, alinhado à direita (abaixo, se não couber). */
   readonly rollPositions: ConnectedPosition[] = [
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -10 },
