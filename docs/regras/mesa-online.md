@@ -213,7 +213,7 @@ atualize aqui quando a regra mudar.
   - **Sem uso:** `sweepUnusedFiles` (na subida e uma vez por dia) junta os ids citados em campos `*blobId`
     (`collectBlobIds`, `core/utils/blob-refs.ts`) de todos os estados de mesa (gravados e das salas abertas) e itens de
     mundo. Arquivo não citado ganha `files.unused_since`; citado de novo, perde; sem uso há mais de `FILES_UNUSED_DAYS`
-    (30), sai. O backup no Drive guarda os cifrados que já copiou.
+    (30), sai. O backup guarda os cifrados que já copiou.
   - **Quem baixa** (`services/file-access.ts`): além do filtro do banco (quem enviou, membro da mesa ou de uma mesa do
     mundo do arquivo), o **jogador** só baixa o que está citado no que ele recebe (`Room.stateSeenBy`: estado projetado
     com as fichas mostradas, mais `projectLore`). O mestre e quem enviou, sempre. O conjunto fica 60 s em cache e é

@@ -72,8 +72,8 @@ npm run e2e                  # dois navegadores reais na mesma mesa, por `npm ru
                              # de `npm run build` na raiz; usa pasta temporária e um Tailscale de mentira)
 npm run reset-link -- <e-mail> # link de recuperação de senha, sem serviço de e-mail
 npm run backup               # cópia do banco e dos arquivos + conferência (servidor hospedado: server/OPERATIONS.md)
-npm run backup-drive         # backup da pasta do app no Google Drive, agora (o npm run mesa já faz sozinho)
-npm run restaurar            # decifra um backup do Drive numa pasta nova e o confere (não mexe na pasta do app)
+npm run backup-drive         # backup da pasta do app agora, em <pasta do app>\backups (o npm run mesa já faz sozinho)
+npm run restaurar            # decifra um backup numa pasta nova e o confere (não mexe na pasta do app)
 ```
 
 **Antes de iniciar servidores ou testes, pergunte ao dono do projeto** (a máquina tem pouca memória livre).

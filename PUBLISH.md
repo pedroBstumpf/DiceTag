@@ -2,7 +2,11 @@
 
 Como o Game Master's Dream sai do computador do Mestre e passa a ficar no ar o tempo todo. Escolhido em 2026-12-04;
 issue [#85](https://github.com/pedroBstumpf/DiceTag/issues/85). **Ainda não implementado:** primeiro vêm as correções
-da seção 4 (feitas: #83, #84 e #77; faltam o B11 e a medição do estado de uma mesa real).
+da seção 4 (feitas: #83, #84 e #77; falta o B11).
+
+> **Adiado (2026-12-07, decisão do dono):** por enquanto a mesa continua no PC do Mestre, aberta pelo Tailscale só
+> quando ele liga o servidor (`npm run mesa`), e o backup fica na pasta do app (`<pasta do app>\backups`, sem o
+> Google Drive). Este plano (VPS, interruptor de sessão, R2, TOTP do dono) fica guardado para quando for retomado.
 
 ## 1. Objetivo
 
@@ -59,7 +63,9 @@ Correções que, sem elas, atrapalham ou teriam de ser refeitas:
    servidor, limites em bytes. **Falta** o B11 do backlog (TOTP obrigatório para o dono) antes de abrir 24 horas.
 3. **[#77](https://github.com/pedroBstumpf/DiceTag/issues/77) — Ficha por item** (feito, PR #91): com a mesa aberta o
    tempo todo, mestre e jogador mexendo na mesma ficha entre sessões vira o caso comum.
-4. **Medir o estado de uma mesa real** (falta; na máquina principal, onde estão os dados reais) (etapa 8 do plano da revisão, "estado da mesa em partes"): hoje cada alteração
+4. **Medir o estado de uma mesa real** (feito em 2026-12-07: **26 kB** na única mesa da máquina principal, 17,6 kB
+   de chat com 90 mensagens, uma cena sem névoa; com o chat limitado a 300 mensagens, uma campanha deve ficar em
+   100–300 kB. Conclusão: a etapa 8 pode vir **depois** da VPS) (etapa 8 do plano da revisão, "estado da mesa em partes"): hoje cada alteração
    regrava o JSON inteiro da mesa, com chat e memória da névoa, 500 ms depois da última (`SAVE_DEBOUNCE_MS` em
    `server/src/realtime/room.ts`). Com o Litestream, cada regravação vai para o R2. Se o estado for grande, a etapa 8
    entra antes da VPS; se não, depois. O banco continua SQLite, o que destrava a etapa 8.
