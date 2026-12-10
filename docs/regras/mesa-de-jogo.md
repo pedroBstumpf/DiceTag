@@ -226,6 +226,11 @@ atualize aqui quando a regra mudar.
   `state/tokens.ts`: tamanho, visão, barras, etiquetas, nome, ficha do NPC, liberações), com id novo; as imagens do
   inventário do NPC são duplicadas. Personagem colado continua vinculado à ficha. Texto selecionado na página tem
   prioridade no Ctrl+C.
+  **Itens no chão** (só o mestre, `canManageDrops`): Ctrl+C com um item selecionado → `session.copyDrop` guarda a cópia;
+  `MapStage.pasteDrop` cola no mesmo ponto dos tokens (`pastePoint`) com `session.pasteDrop`: cópia exata (`copyDrop` em
+  `state/drops.ts` + spec: item, quantidade, tamanho, cor; ids novos; camada em foco; qualquer cena) pelo comando
+  `addDrop` (um Ctrl+Z), com a imagem personalizada duplicada antes (`files.copy`; se a original já foi apagada, a cópia
+  fica sem ela); o item colado fica selecionado. Vale o **último copiado**: copiar tokens esquece o item, e vice-versa.
 
 ## Névoa de guerra e paredes
 - `Scene.fog { enabled, memory? }` por cena; `Scene.walls`: `LineWall` (polilinha), `CircleWall` (vira 24 lados
@@ -332,7 +337,7 @@ atualize aqui quando a regra mudar.
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·
 `N` anotação · `E` efeitos especiais · `O` som ambiente (mestre) · `+`/`-` zoom · `1`–`0` espaços da Quickbar à mostra · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
 item no chão selecionado, a parede selecionada, no modo editar, ou a área de som selecionada) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
-**`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
+**`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens (ou o item no chão, mestre) selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
 **Shift + clique** soma/tira um token da seleção · arrastar no fundo (Selecionar) = caixa de seleção ·
 **`PageUp`/`PageDown`** (mestre, isométrica) sobem/descem o token selecionado ou a camada em foco.
 Botão do meio do mouse sempre move o mapa; roda do mouse = zoom no cursor.

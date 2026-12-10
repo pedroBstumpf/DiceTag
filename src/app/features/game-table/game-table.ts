@@ -651,8 +651,8 @@ export class GameTablePage {
       if (redo ? this.session.redo() : this.session.undo()) event.preventDefault();
       return;
     }
-    // Ctrl+C / Ctrl+V: copia o token selecionado / cola uma cópia sob o mouse (inclusive em outra cena)
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && this.copyPasteToken(event.key.toLowerCase())) {
+    // Ctrl+C / Ctrl+V: copia o token ou item no chão selecionado / cola uma cópia sob o mouse (inclusive em outra cena)
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && this.copyPaste(event.key.toLowerCase())) {
       event.preventDefault();
       return;
     }
@@ -679,22 +679,32 @@ export class GameTablePage {
   }
 
   /**
-   * Ctrl+C copia os tokens selecionados (o principal é a referência ao colar); Ctrl+V cola o grupo.
-   * Texto selecionado na página tem prioridade (o Ctrl+C copia o texto, como sempre).
-   * Retorna true se tratou a tecla.
+   * Ctrl+C copia os tokens selecionados (o principal é a referência ao colar) ou, no mestre, o item
+   * no chão selecionado; Ctrl+V cola o que foi copiado por último. Texto selecionado na página tem
+   * prioridade (o Ctrl+C copia o texto, como sempre). Retorna true se tratou a tecla.
    */
-  private copyPasteToken(key: string): boolean {
+  private copyPaste(key: string): boolean {
     if (key === 'c') {
-      const primary = this.session.selectedTokenId();
-      if (!primary || window.getSelection()?.toString()) return false;
-      const ids = [primary, ...[...this.session.selectedTokenIds()].filter((id) => id !== primary)];
-      const count = this.session.copyTokens(ids);
-      if (!count) return false;
-      const what = count === 1 ? 'Token copiado' : `${count} tokens copiados`;
+      if (window.getSelection()?.toString()) return false;
+      const what = this.copySelection();
+      if (!what) return false;
       this.snackBar.open(`${what}: Ctrl+V cola sob o mouse.`, undefined, { duration: 2000 });
       return true;
     }
-    return key === 'v' && !!this.map()?.pasteTokens();
+    const map = this.map();
+    return key === 'v' && !!map && (map.pasteTokens() || map.pasteDrop());
+  }
+
+  /** Copia a seleção do mapa (tokens ou item no chão). Retorna o aviso ou null se não copiou nada. */
+  private copySelection(): string | null {
+    const dropId = this.session.selectedDropId();
+    if (dropId) return this.session.copyDrop(dropId) ? 'Item copiado' : null;
+    const primary = this.session.selectedTokenId();
+    if (!primary) return null;
+    const ids = [primary, ...[...this.session.selectedTokenIds()].filter((id) => id !== primary)];
+    const count = this.session.copyTokens(ids);
+    if (!count) return null;
+    return count === 1 ? 'Token copiado' : `${count} tokens copiados`;
   }
 
   /** Atalho W: ferramenta Névoa já no modo "Parede — linha". */
