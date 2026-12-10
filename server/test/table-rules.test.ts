@@ -183,6 +183,18 @@ describe('permissões no servidor', () => {
     expect(run('setDropOrder', { dropId: 'x', index: 0 }, gm).ok).toBe(true);
   });
 
+  it('mover para outra camada (token e item no chão): só o mestre, e só Mapa, Tokens ou Mestre', () => {
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'map' }).ok).toBe(false);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'map' }, gm).ok).toBe(true);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'tokens' }, gm).ok).toBe(true);
+    expect(run('setTokenLayer', { placementId: 't-ana', layer: 'chao' }, gm).reason).toBe('formato');
+    expect(run('setDropLayer', { dropId: 'x', layer: 'gm' }).ok).toBe(false);
+    expect(run('setDropLayer', { dropId: 'x', layer: 'gm' }, gm).ok).toBe(true);
+    // Campo gravado: só Mapa ou Mestre (Tokens é a ausência do campo)
+    expect(run('placeToken', { sceneId: 's1', placement: { id: 'novo', entryId: 'npc-orc', x: 1, y: 1, layer: 'gm' } }, gm).ok).toBe(true);
+    expect(run('placeToken', { sceneId: 's1', placement: { id: 'novo', entryId: 'npc-orc', x: 1, y: 1, layer: 'tokens' } }, gm).reason).toBe('formato');
+  });
+
   it('atribuir personagem ou NPC a um jogador: só o mestre; null tira', () => {
     expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }).ok).toBe(false);
     expect(run('assignEntry', { entryId: 'npc-orc', userId: 'u-bia' }, gm).ok).toBe(true);

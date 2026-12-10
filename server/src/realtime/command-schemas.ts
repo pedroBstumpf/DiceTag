@@ -265,10 +265,15 @@ const rotation = z.int().min(0).max(359);
 /** Posição numa lista da cena (ordem de desenho). */
 const listIndex = z.int().min(0).max(10_000);
 
+/** Camada gravada num objeto do mapa (Tokens = sem o campo) e a camada pedida num comando. */
+const storedLayer = z.enum(['map', 'gm']);
+const sceneLayer = z.enum(['map', 'tokens', 'gm']);
+
 const placementFields = {
   x: coord,
   y: coord,
   level: level.optional(),
+  layer: storedLayer.optional(),
   size: size.optional(),
   bars: z.array(barSchema).max(20).optional(),
   tags: z.array(tagSchema).max(50).optional(),
@@ -311,12 +316,14 @@ const stroke = z.strictObject({
   color,
   width: z.number().positive().max(500),
   opacity: z.number().min(0).max(1),
+  level: level.optional(),
+  layer: storedLayer.optional(),
 });
 
 const noteFields = { x: coord, y: coord, title: text(200), text: text(20_000), color, gmOnly: z.boolean() };
 const note = z.strictObject({ id, ...noteFields });
 
-const drop = z.strictObject({ id, x: coord, y: coord, level: level.optional(), size: size.optional(), color: color.optional(), item: inventoryEntry });
+const drop = z.strictObject({ id, x: coord, y: coord, level: level.optional(), layer: storedLayer.optional(), size: size.optional(), color: color.optional(), item: inventoryEntry });
 
 const fixedFx = z.strictObject({
   id,
@@ -502,6 +509,7 @@ export const COMMAND_SCHEMAS = {
   setTokenOrder: z.strictObject({ placementId: id, index: listIndex }),
   setTokenLock: z.strictObject({ placementId: id, locked: z.boolean() }),
   setTokenTransform: z.strictObject({ placementId: id, flipX: z.boolean(), flipY: z.boolean(), rotation }),
+  setTokenLayer: z.strictObject({ placementId: id, layer: sceneLayer }),
   // Itens no mapa
   addDrop: z.strictObject({ sceneId: id, drop }),
   moveDrop: z.strictObject({ dropId: id, x: coord, y: coord }),
@@ -509,9 +517,10 @@ export const COMMAND_SCHEMAS = {
   updateDrop: z.strictObject({ dropId: id, patch: z.strictObject({ size, color }).partial() }),
   setDropOrder: z.strictObject({ dropId: id, index: listIndex }),
   removeDrop: z.strictObject({ dropId: id }),
+  setDropLayer: z.strictObject({ dropId: id, layer: sceneLayer }),
   // Itens que mudam de lugar
   transferItem: z.strictObject({ fromId: sheetRef, inventoryId: id, toId: sheetRef, newEntryId: id, cost: z.number().min(0).max(1e9).optional(), blobId: id.optional() }),
-  dropFromInventory: z.strictObject({ sceneId: id, sheetId: sheetRef, inventoryId: id, dropId: id, itemEntryId: id, x: coord, y: coord, level: level.optional(), blobId: id.optional() }),
+  dropFromInventory: z.strictObject({ sceneId: id, sheetId: sheetRef, inventoryId: id, dropId: id, itemEntryId: id, x: coord, y: coord, level: level.optional(), layer: storedLayer.optional(), blobId: id.optional() }),
   pickUpDrop: z.strictObject({ dropId: id, sheetId: sheetRef, newEntryId: id }),
   // Névoa e paredes
   setFog: z.strictObject({ sceneId: id, enabled: z.boolean() }),

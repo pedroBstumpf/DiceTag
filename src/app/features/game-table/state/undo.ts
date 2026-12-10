@@ -4,6 +4,7 @@ import { TableCommand, applyCommand } from './commands';
 import { strokesToErase } from './drawings';
 import { findDrop } from './drops';
 import { findPlacement } from './helpers';
+import { layerOf } from './layers';
 import { isTokenLocked, transformOf } from './tokens';
 
 /**
@@ -120,6 +121,11 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       if (!t || applyCommand(state, command) === state) return null;
       return one({ type: 'setTokenTransform', payload: { placementId: t.id, ...transformOf(t) } });
     }
+    case 'setTokenLayer': {
+      const t = findPlacement(state.scenes, command.payload.placementId);
+      if (!t || layerOf(t) === command.payload.layer) return null;
+      return one({ type: 'setTokenLayer', payload: { placementId: t.id, layer: layerOf(t) } });
+    }
 
     // --- Paredes e portas
     case 'addWall':
@@ -210,6 +216,11 @@ export function inverseOf(state: TableState, command: TableCommand): TableComman
       const index = found?.scene.drops?.findIndex((d) => d.id === command.payload.dropId) ?? -1;
       if (index < 0 || applyCommand(state, command) === state) return null;
       return one({ type: 'setDropOrder', payload: { dropId: command.payload.dropId, index } });
+    }
+    case 'setDropLayer': {
+      const drop = findDrop(state.scenes, command.payload.dropId)?.drop;
+      if (!drop || layerOf(drop) === command.payload.layer) return null;
+      return one({ type: 'setDropLayer', payload: { dropId: drop.id, layer: layerOf(drop) } });
     }
     case 'setDropQuantity': {
       const drop = findDrop(state.scenes, command.payload.dropId)?.drop;

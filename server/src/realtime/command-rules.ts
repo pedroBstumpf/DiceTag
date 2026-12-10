@@ -371,6 +371,8 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   setTokenOrder: placementEditor(),
   setTokenLock: placementEditor(),
   setTokenTransform: placementEditor(),
+  // Camada (Mapa, Tokens, Mestre): preparação do mestre
+  setTokenLayer: gmOnly(),
 
   // Itens no mapa: do mestre (largar/pegar pelo jogador vira um comando atômico do servidor — SPEC §1)
   addDrop: (p, ctx) => {
@@ -384,6 +386,7 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
   updateDrop: gmOnly(),
   setDropOrder: gmOnly(),
   removeDrop: gmOnly(),
+  setDropLayer: gmOnly(),
 
   // Itens que mudam de lugar: um comando só, com preço e estoque conferidos AQUI (o cliente não escolhe o valor)
   transferItem: (p, ctx) => {
