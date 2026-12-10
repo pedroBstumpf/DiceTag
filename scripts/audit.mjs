@@ -51,6 +51,10 @@ const EXCEPTIONS = [
       // Publicados em 2026-12 (afetam tar < 8.0.0): mesmo caso, sem correção no tar 7.
       'GHSA-xm6h-2993-3ch9',
       'GHSA-9hmx-4f52-v64x',
+      // Publicados depois de 2026-12-04 (afetam tar < 8.0.0): mesmo caso. Issue #108.
+      'GHSA-9239-v992-p74f',
+      'GHSA-5qxq-cgm8-6j7r',
+      'GHSA-343g-5v7x-x325',
     ],
   },
 ];
