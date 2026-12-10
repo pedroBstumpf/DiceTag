@@ -17,6 +17,13 @@ foca/restaura. Abertura em cascata, tamanho por tipo. Padrão no template: `@for
 com os pares `[x]`/`(xChange)` ligados a `windows.patch(win.id, {...})`.
 Na mesa, janelas "Token" usam o id `token:<id da colocação>` e fecham sozinhas se o token sair do mapa.
 
+## `ContextMenu` (`shared/components/context-menu`)
+Menu de botão direito genérico: `mat-menu` numa âncora invisível no ponto do clique (`[at]`, `{ x, y }` da janela; um
+objeto novo reabre; `(closed)` → quem usa limpa o ponto). Recebe `[items]: ContextMenuItem[]` (ícone, nome, `hint` à
+direita como o atalho, `active` = dourado e preenchido, `disabled`, `divider`, cor do ícone) e chama o `run` do item;
+`children` abre um submenu ao passar o mouse (um nível). Lista vazia não abre. Quem usa monta os itens num `computed`
+(ex.: `MapMenu`, o do fundo do mapa). Menus novos de botão direito pelo app devem partir dele.
+
 ## Layout da mesa (`game-table.html`) — camadas da página
 0. `MapStage` ocupa a tela inteira.
 1. Barras sobrepostas com `glass` (painel de couro): topo (cenas), esquerda (ferramentas + submenus), direita (painel 320px), baixo (ações).

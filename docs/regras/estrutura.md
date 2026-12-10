@@ -47,6 +47,7 @@ src/
     │   ├── components/floating-window/ # JANELA FLUTUANTE (peça central da UX)
     │   ├── components/empty-state/
     │   ├── components/color-picker/    # bolinha de cor + paleta (mat-menu) + cor livre
+    │   ├── components/context-menu/    # menu de botão direito genérico (itens com ícone, atalho e um nível de submenus)
     │   ├── utils/color.ts              # readableTextOn: texto claro/escuro sobre uma cor (etiquetas pretas) + spec
     │   ├── utils/undo-keys.ts          # Ctrl+Z / Ctrl+Y de painel com histórico próprio (a ficha) + spec
     │   ├── components/tag-editor/      # lista editável de etiquetas (cor, texto, nível): token, ficha, item
@@ -135,6 +136,7 @@ src/
                 ├── sound-list/         # aba Sons: mixer em árvore de pastas
                 ├── sound-zone-menu/    # submenu da ferramenta Som ambiente
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
+                ├── map-menu/           # botão direito no fundo do mapa: Ferramentas, Automações e Mapa (ContextMenu)
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
                 ├── immersive-rails/    # modo imersivo: faixas finas de ícones (topo, direita, baixo) que abrem uma peça por vez
                 ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
