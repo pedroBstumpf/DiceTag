@@ -300,7 +300,8 @@ atualize aqui quando a regra mudar.
 - **Espaços nos Aspectos** (só personagem e NPC da mesa; nem guilda nem bestiário): dois "+" abaixo de cada Aspecto,
   guardados no próprio Aspecto (`ThemeTag.skills`, `[id | null, id | null]`, ausente = vazios). Para o jogador que edita
   a ficha, o primeiro abre com o Aspecto no **nível 3** e o segundo no **6** (`SKILL_SLOT_LEVELS`, `slotUnlocked`); os
-  dois aceitam qualquer Habilidade. A **mesma nos dois espaços = Nível 2** (`aspectSkills`). Só o mestre troca ou tira
+  dois aceitam qualquer Habilidade. Espaço vazio = só o botão "+" (sem texto; o nível que o libera fica na dica);
+  escolhido, o espaço mostra o nome da Habilidade. A **mesma nos dois espaços = Nível 2** (`aspectSkills`). Só o mestre troca ou tira
   uma Habilidade já escolhida e preenche espaços em qualquer nível. Baixar o nível do Aspecto não tira a Habilidade.
   O servidor confere a ficha do jogador com `skillSlotsChangeAllowed` (em `playerSheetChange`, `realtime/sheet-rules.ts`).
   Habilidade excluída some das fichas (o id fica, ignorado na leitura).

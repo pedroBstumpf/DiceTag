@@ -217,6 +217,33 @@ describe('TableSessionService (fachada)', () => {
     expect(session.pasteTokens({ x: 0, y: 0 })).toEqual([]);
   });
 
+  it('copiar e colar item no chão: só o mestre; cópia em outra cena; vale o último copiado', async () => {
+    await session.addScene();
+    session.createTableItem('Tocha');
+    const itemId = session.tableItems()[0].id;
+    const orig = (await session.dropItem({ source: 'table', itemId }, { x: 0, y: 0 }))!;
+    session.setDropQuantity(orig.id, 3);
+    session.updateDrop(orig.id, { size: 2, color: '#ef4444' });
+
+    session.setRole('player');
+    expect(session.copyDrop(orig.id)).toBe(false);
+    session.setRole('gm');
+    expect(session.copyDrop(orig.id)).toBe(true);
+
+    const other = await session.addScene();
+    const pasted = (await session.pasteDrop({ x: 140, y: 70 }))!;
+    expect(session.dropById(pasted.id)?.scene.id).toBe(other.id);
+    expect(pasted).toMatchObject({ x: 140, y: 70, size: 2, color: '#ef4444', item: { itemId, table: true, quantity: 3 } });
+    expect(pasted.item.id).not.toBe(orig.item.id);
+    expect(session.selectedDropId()).toBe(pasted.id);
+
+    // Copiar tokens depois: o Ctrl+V passa a colar os tokens, não o item
+    const t = session.placeToken(session.addEntry('npc').id, { x: 0, y: 0 })!;
+    session.copyTokens([t.id]);
+    expect(session.copiedDrop()).toBeNull();
+    expect(await session.pasteDrop({ x: 0, y: 0 })).toBeNull();
+  });
+
   it('seleção: Shift+clique, caixa e remoção mantêm o grupo e o principal coerentes', async () => {
     await session.addScene();
     const npc = session.addEntry('npc');

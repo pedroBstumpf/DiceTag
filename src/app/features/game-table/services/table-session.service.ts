@@ -97,7 +97,7 @@ import {
   visionPolygonsOf,
   visionSourcesOf,
 } from '../state/player-view';
-import { findDrop } from '../state/drops';
+import { copyDrop as copyDroppedItem, findDrop } from '../state/drops';
 import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
 import { guildPatchOf } from '../state/guilds';
@@ -2812,7 +2812,11 @@ export class TableSessionService extends SheetStore {
   /** Copia os tokens (só os que a conta pode editar; o primeiro é a referência ao colar). Retorna quantos copiou. */
   copyTokens(placementIds: readonly string[]): number {
     const tokens = placementIds.flatMap((id) => this.resolvedTokenById(id) ?? []).filter((t) => this.canEdit(t.entry));
-    if (tokens.length) this.clipboard.set(tokens.map((t) => structuredClone(t.placement)));
+    if (tokens.length) {
+      this.clipboard.set(tokens.map((t) => structuredClone(t.placement)));
+      // Vale o último copiado: o Ctrl+V cola os tokens, não o item copiado antes
+      this.dropClipboard.set(null);
+    }
     return tokens.length;
   }
 
@@ -2843,6 +2847,42 @@ export class TableSessionService extends SheetStore {
     });
     this.selection.set(selectMany(NO_SELECTION, pasted.map((t) => t.id), false));
     return pasted;
+  }
+
+  // --- Copiar e colar itens no chão (Ctrl+C / Ctrl+V, só o mestre) ---------
+
+  /** Item no chão copiado (sessão, não salvo), como estava no Ctrl+C. Vale para colar em qualquer cena. */
+  private readonly dropClipboard = signal<DroppedItem | null>(null);
+  readonly copiedDrop = this.dropClipboard.asReadonly();
+
+  /** Mestre: copia o item no chão (passa a ser o que o Ctrl+V cola). Retorna se copiou. */
+  copyDrop(dropId: string): boolean {
+    const drop = this.dropById(dropId)?.drop;
+    if (!drop || !this.canManageDrops()) return false;
+    this.dropClipboard.set(structuredClone(drop));
+    this.clipboard.set([]);
+    return true;
+  }
+
+  /**
+   * Mestre: cola uma cópia exata do item copiado (`copyDrop` em `state/drops.ts`) com centro em `p`,
+   * na cena ativa e na camada em foco, e a seleciona. A imagem personalizada ganha cópia própria
+   * (tirar um do mapa não apaga a do outro); se a original já foi apagada, a cópia fica sem ela.
+   * Pode colar várias vezes. Um comando só = um passo do Ctrl+Z.
+   */
+  async pasteDrop(p: Point): Promise<DroppedItem | null> {
+    const copied = this.dropClipboard();
+    // Cena e camada de quando colou (podem mudar durante a cópia da imagem)
+    const sceneId = this.activeSceneId();
+    const level = this.currentLevel();
+    if (!copied || !sceneId || !this.canManageDrops()) return null;
+    const source = copied.item.blobId;
+    const blobId = source ? await this.files.copy(source).catch(() => undefined) : undefined;
+    const drop = copyDroppedItem(copied, { id: newId(), itemEntryId: newId(), x: p.x, y: p.y, level, ...(blobId && { blobId }) });
+    this.dispatch('addDrop', { sceneId, drop });
+    if (!this.dropById(drop.id)) return null;
+    if (this.activeSceneId() === sceneId) this.selectDrop(drop.id);
+    return drop;
   }
 
   // --- Névoa e paredes -----------------------------------------------------

@@ -62,7 +62,9 @@ atualize aqui quando a regra mudar.
   quem edita a ficha (fichas da mesa, não a base do bestiário), **uma unidade** por arraste (comando `dropFromInventory`, em
   `state/inventory.ts`, como `transferItem` e `pickUpDrop`: imagem duplicada enquanto sobra unidade). Alinha ao centro do quadrado com a grade visível; vai para a
   camada em foco. Camada `drops-layer` (losango com imagem e "×N", borda na cor `color` — padrão `DROP_COLOR` —, lado
-  `size` em quadrados — padrão `DROP_SIZE` = 0,8; Selecionar). **Clique** seleciona (`session.selectedDropId`,
+  `size` em quadrados — padrão `DROP_SIZE` = 0,8; Selecionar). **Mouse em cima** amplia o item até ~180 px na tela
+  (`hoverScale` em `utils/drop-hover.ts` + spec, no mínimo 1,5×; só `transform`), por cima das outras peças; volta ao
+  apertar o botão (arrastar) e não vale no selecionado com a alça do mestre. **Clique** seleciona (`session.selectedDropId`,
   exclusivo com a seleção de tokens: `selectDrop` limpa os tokens e `selectToken` limpa o item); o mestre arrasta,
   usa a **alça** (passos de 0,5, como os tokens) e **Delete** tira do mapa; Esc desmarca. **Duplo clique** abre a
   janela `DropWindow` (`drop:<id>`, fecha sozinha quando o item sai do mapa): cartão só leitura, cor da borda
@@ -124,6 +126,11 @@ atualize aqui quando a regra mudar.
 
 ## Sons (mixer — `SoundMixerService`)
 - Um `HTMLAudioElement` por som, independente de janelas (sons não abrem janela). Ao sair da mesa, tudo para.
+- **Só com a aba à mostra** (`SoundMixerService.audible`, vale para a música e para o som ambiente; a voz não muda):
+  aba escondida (`document.visibilityState`: outra aba, navegador minimizado) = áudios com `muted`, **sem parar** (a
+  música segue no mesmo ponto que a dos outros); na volta, as faixas que o navegador pausou recomeçam no ponto certo.
+  Exceção: a aba do mestre com a **visão do streamer aberta** no mesmo navegador (o áudio da transmissão sai dela)
+  segue tocando — a visão do streamer se anuncia pelo canal do `ShowcaseMirror` (`streamer`/`who`; `streamerOpen`).
 - Volume efetivo = `volume` da faixa (padrão 0.8) × volume mestre (`TableState.soundMaster`, padrão 1).
   `volume`, `loop` (padrão `true`) e o mestre são persistidos; tocando/pausado não.
 - Envio de vários arquivos `audio/*` (ou extensão de áudio) pelo botão ou arrastando para a aba Sons.
@@ -221,6 +228,11 @@ atualize aqui quando a regra mudar.
   `state/tokens.ts`: tamanho, visão, barras, etiquetas, nome, ficha do NPC, liberações), com id novo; as imagens do
   inventário do NPC são duplicadas. Personagem colado continua vinculado à ficha. Texto selecionado na página tem
   prioridade no Ctrl+C.
+  **Itens no chão** (só o mestre, `canManageDrops`): Ctrl+C com um item selecionado → `session.copyDrop` guarda a cópia;
+  `MapStage.pasteDrop` cola no mesmo ponto dos tokens (`pastePoint`) com `session.pasteDrop`: cópia exata (`copyDrop` em
+  `state/drops.ts` + spec: item, quantidade, tamanho, cor; ids novos; camada em foco; qualquer cena) pelo comando
+  `addDrop` (um Ctrl+Z), com a imagem personalizada duplicada antes (`files.copy`; se a original já foi apagada, a cópia
+  fica sem ela); o item colado fica selecionado. Vale o **último copiado**: copiar tokens esquece o item, e vice-versa.
 
 ## Névoa de guerra e paredes
 - `Scene.fog { enabled, memory? }` por cena; `Scene.walls`: `LineWall` (polilinha), `CircleWall` (vira 24 lados
@@ -327,7 +339,7 @@ atualize aqui quando a regra mudar.
 `V` selecionar · `M` mover mapa · `R` régua · `P` ping · `D` desenhar · `F` névoa · `W` parede (névoa em modo linha) ·
 `N` anotação · `E` efeitos especiais · `O` som ambiente (mestre) · `+`/`-` zoom · `1`–`0` espaços da Quickbar à mostra · `\` modo imersivo (só os ícones) · `Delete` remove os tokens selecionados (ou o
 item no chão selecionado, a parede selecionada, no modo editar, ou a área de som selecionada) · `Esc` cancela parede/fecha anotação/desarma efeito de ação/limpa seleção · `Enter` finaliza parede ·
-**`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
+**`Ctrl+Z`** desfaz a última ação do mapa · **`Ctrl+Y`/`Ctrl+Shift+Z`** refaz · **`Ctrl+C`/`Ctrl+V`** copia os tokens (ou o item no chão, mestre) selecionados / cola sob o mouse · **`WASD`/setas** movem os tokens selecionados (nesse caso W/D não trocam de ferramenta) ·
 **Shift + clique** soma/tira um token da seleção · arrastar no fundo (Selecionar) = caixa de seleção ·
 **`PageUp`/`PageDown`** (mestre, isométrica) sobem/descem o token selecionado ou a camada em foco.
 Botão do meio do mouse sempre move o mapa; roda do mouse = zoom no cursor.

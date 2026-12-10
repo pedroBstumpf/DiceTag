@@ -809,9 +809,10 @@
                   }
                 </button>
               } @else {
+                <!-- Espaço vazio: só o +, liberado ao jogador no nível do espaço (o nível fica na dica) -->
                 <button
                   type="button"
-                  class="flex h-7 items-center gap-1 rounded-md px-2 text-xs ring-1 ring-dashed transition-colors disabled:cursor-not-allowed disabled:text-slate-600 disabled:ring-white/10"
+                  class="grid size-7 shrink-0 place-items-center rounded-md ring-1 ring-dashed transition-colors disabled:cursor-not-allowed disabled:text-slate-600 disabled:ring-white/10"
                   [class]="slotOpen(tag, slot) ? 'text-astral-300 ring-astral-400/40 hover:bg-white/5' : 'text-slate-600 ring-white/10'"
                   [disabled]="!slotOpen(tag, slot)"
                   [attr.aria-label]="'Escolher habilidade (espaço do nível ' + slotLevels[slot] + ')'"
@@ -821,7 +822,6 @@
                   (menuOpened)="skillQuery.set('')"
                 >
                   <mat-icon class="!size-4 !text-[16px]">add</mat-icon>
-                  <span class="text-[10px] uppercase tracking-wider">Nível {{ slotLevels[slot] }}</span>
                 </button>
               }
             }

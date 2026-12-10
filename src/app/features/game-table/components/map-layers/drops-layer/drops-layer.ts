@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DROP_COLOR, DROP_SIZE, DroppedItem } from '../../../../../core/models/table-session.model';
 import { WorldbuildService } from '../../../../worldbuild/services/worldbuild.service';
 import { BlobUrlService } from '../../../../../shared/services/blob-url.service';
 import { TableSessionService } from '../../../services/table-session.service';
+import { hoverScale } from '../../../utils/drop-hover';
 import { InventoryRow, inventoryRow, quantityOf } from '../../../utils/inventory';
 
 /** Ponteiro pressionado sobre um item no chão (corpo ou alça de redimensionar). */
@@ -17,7 +18,7 @@ export interface DropPointerDown {
 /**
  * Camada dos itens largados no mapa (dentro do "mundo", abaixo da névoa e dos tokens).
  * Cada item é um losango com a imagem do cartão (ou o ícone de item), a borda na cor
- * escolhida e a quantidade; o hover mostra o nome. O selecionado ganha o anel azul e,
+ * escolhida e a quantidade; o hover mostra o nome e amplia o item (`hoverScale`). O selecionado ganha o anel azul e,
  * para quem pode mexer (mestre), a alça de redimensionar. Só avisa o ponteiro — mover,
  * redimensionar e abrir o cartão é roteado pelo map-stage.
  */
@@ -31,22 +32,26 @@ export interface DropPointerDown {
       @let px = sizeOf(d);
       @let row = rowOf(d);
       @let color = d.color ?? defaultColor;
+      <!-- Mouse em cima: o item cresce até um tamanho legível na tela, por cima dos outros -->
       <div
-        class="absolute"
+        class="absolute transition-transform duration-150 ease-out"
         [class]="interactive() ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'"
         [style.left.px]="d.x - px / 2"
         [style.top.px]="d.y - px / 2"
         [style.width.px]="px"
         [style.height.px]="px"
-        [style.transform]="upright() || null"
+        [style.transform]="transformOf(d, px)"
+        [style.z-index]="hoveredId() === d.id ? 10 : null"
         [matTooltip]="row.name"
         matTooltipPosition="above"
+        (pointerenter)="hoveredId.set(d.id)"
+        (pointerleave)="hoveredId.set(null)"
         (pointerdown)="onDown($event, d, 'move')"
         (contextmenu)="onMenu($event, d)"
       >
         <!-- Losango com a imagem do item (ou o ícone), borda na cor escolhida -->
         <div
-          class="absolute inset-[14%] rotate-45 overflow-hidden bg-ink-850 transition-transform hover:scale-110"
+          class="absolute inset-[14%] rotate-45 overflow-hidden bg-ink-850"
           [style.border-width.px]="ui(2)"
           [style.border-color]="color"
           [style.box-shadow]="'0 0 ' + ui(14) + 'px ' + color"
@@ -124,6 +129,18 @@ export class DropsLayer {
 
   readonly quantityOf = quantityOf;
   readonly defaultColor = DROP_COLOR;
+  /** Item sob o mouse (cresce para ver o que é). */
+  readonly hoveredId = signal<string | null>(null);
+
+  /**
+   * Transformação do item: "em pé" na isométrica e, com o mouse em cima, ampliado (`hoverScale`).
+   * O selecionado com a alça (mestre) não cresce, para a alça não fugir do mouse.
+   */
+  transformOf(drop: DroppedItem, px: number): string | null {
+    const grow = this.hoveredId() === drop.id && !(this.selectedId() === drop.id && this.editable());
+    const zoom = grow ? hoverScale(px * this.scale()) : 1;
+    return [this.upright(), zoom !== 1 ? `scale(${zoom})` : ''].filter(Boolean).join(' ') || null;
+  }
   /** Originais dos itens (do mundo e da mesa), para nome e imagem. */
   private readonly sources = computed(() => ({ own: this.worldbuild.byId(), table: this.session.tableItemById() }));
 
@@ -151,6 +168,8 @@ export class DropsLayer {
     // Botão do meio continua movendo o mapa
     if (event.button !== 0) return;
     event.stopPropagation();
+    // Arrastar: o item volta ao tamanho normal (cresce de novo na próxima vez que o mouse entrar)
+    this.hoveredId.set(null);
     this.dropDown.emit({ event, drop, mode });
   }
 }
