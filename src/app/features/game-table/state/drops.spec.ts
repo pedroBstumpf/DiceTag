@@ -71,6 +71,12 @@ describe('itens largados no mapa', () => {
     expect(copyDrop(source, { id: 'd3', itemEntryId: 'i-d3', x: 0, y: 0, level: 1 }).level).toBe(1);
   });
 
+  it('cola na camada pedida (Tokens = sem o campo)', () => {
+    const source: DroppedItem = { id: 'd', x: 0, y: 0, layer: 'map', item: { id: 'i', itemId: 'x' } };
+    expect(copyDrop(source, { id: 'd2', itemEntryId: 'i2', x: 0, y: 0, level: 0, layer: 'gm' }).layer).toBe('gm');
+    expect(copyDrop(source, { id: 'd2', itemEntryId: 'i2', x: 0, y: 0, level: 0, layer: 'tokens' })).not.toHaveProperty('layer');
+  });
+
   it('excluir uma camada desce os itens dela e os de cima', () => {
     const s = state({ ...scene('a', [drop('chao', 0), drop('meio', 0, 1), drop('alto', 0, 2)]), levels: [{ id: 'l1', name: '1' }, { id: 'l2', name: '2' }] });
     const drops = removeLevel(s, { sceneId: 'a', index: 1 }).scenes[0].drops ?? [];

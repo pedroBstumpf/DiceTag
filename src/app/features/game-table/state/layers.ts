@@ -1,5 +1,4 @@
 import { SCENE_LAYERS, SceneLayer, StoredLayer, TableState } from '../../../core/models/table-session.model';
-import { findDrop } from './drops';
 import { findPlacement, mapPlacement, mapScene } from './helpers';
 
 /**
@@ -39,9 +38,10 @@ export function setTokenLayer(state: TableState, p: { placementId: string; layer
 
 /** Leva o item no chão para a camada `layer` (mesma camada ou item inexistente = mesmo estado). */
 export function setDropLayer(state: TableState, p: { dropId: string; layer: SceneLayer }): TableState {
-  const found = findDrop(state.scenes, p.dropId);
-  if (!found || layerOf(found.drop) === p.layer) return state;
-  return mapScene(state, found.scene.id, (sc) => ({
+  // Sem `findDrop` (drops.ts usa este arquivo: evita import circular)
+  const scene = state.scenes.find((sc) => sc.drops?.some((d) => d.id === p.dropId && layerOf(d) !== p.layer));
+  if (!scene) return state;
+  return mapScene(state, scene.id, (sc) => ({
     ...sc,
     drops: (sc.drops ?? []).map((d) => (d.id === p.dropId ? withLayer(d, p.layer) : d)),
   }));

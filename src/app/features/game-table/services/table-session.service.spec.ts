@@ -286,6 +286,46 @@ describe('TableSessionService (fachada)', () => {
     expect(session.selectedTokenIds().size).toBe(2);
   });
 
+  it('camadas: o novo entra na camada ativa, só ela responde, e trocar limpa a seleção', async () => {
+    await session.addScene();
+    const npc = session.addEntry('npc');
+    const free = session.placeToken(npc.id, { x: 0, y: 0 })!;
+    session.setActiveLayer('gm');
+    expect(session.selectedTokenId()).toBeNull();
+    const secret = session.placeToken(npc.id, { x: 70, y: 0 })!;
+    expect(secret.layer).toBe('gm');
+    session.addStroke({ points: [], color: '#fff', width: 4, opacity: 1 });
+    // Só os objetos da camada de trabalho são interativos (seleção, borracha)
+    expect(session.visibleTokens().map((t) => t.placement.id)).toEqual([secret.id]);
+    expect(session.layerTokens().tokens.map((t) => t.placement.id)).toEqual([free.id]);
+    expect(session.drawings().map((s) => s.layer)).toEqual(['gm']);
+
+    // Mover para outra camada tira da seleção; Ctrl+Z volta
+    session.selectToken(secret.id);
+    session.setTokenLayer(secret.id, 'map');
+    expect(session.layerTokens().map.map((t) => t.placement.id)).toEqual([secret.id]);
+    expect(session.selectedTokenIds().has(secret.id)).toBe(false);
+    expect(session.undo()).toBe(true);
+    expect(session.layerTokens().gm.map((t) => t.placement.id)).toEqual([secret.id]);
+
+    // O jogador trabalha sempre na camada Tokens e não vê a do Mestre
+    session.setRole('player');
+    expect(session.workLayer()).toBe('tokens');
+    expect(session.layerTokens().gm).toEqual([]);
+    expect(session.layerStrokes().gm).toEqual([]);
+  });
+
+  it('desenhos têm andar: o traço fica no andar em foco', async () => {
+    await session.addScene();
+    session.toggleIsometric();
+    session.addLevel();
+    session.viewLevel(1);
+    session.addStroke({ points: [], color: '#fff', width: 4, opacity: 1 });
+    expect(session.drawings().map((s) => s.level)).toEqual([1]);
+    session.viewLevel(0);
+    expect(session.drawings()).toEqual([]);
+  });
+
   it('tokens de fichas novas entram no mapa com tamanho 3', async () => {
     await session.addScene();
     const pc = session.placeToken(session.addEntry('character').id, { x: 0, y: 0 })!;

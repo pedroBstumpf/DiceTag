@@ -1,5 +1,6 @@
 import {
   DEFAULT_TOKEN_SPEED,
+  SceneLayer,
   TableEntry,
   TableEntryKind,
   TableState,
@@ -10,6 +11,7 @@ import {
   TokenVision,
 } from '../../../core/models/table-session.model';
 import { findPlacement, mapPlacement, mapScene, moveInList } from './helpers';
+import { withLayer } from './layers';
 
 /**
  * Tokens no mapa: comandos (colocar, mover, alterar, remover) e a regra de vínculo
@@ -84,13 +86,16 @@ export function splitTokenPatch(
 
 /**
  * Cópia exata de um token colocado (Ctrl+C / Ctrl+V): tudo dele (tamanho, visão, barras,
- * etiquetas, nome próprio, ficha do NPC, liberações aos jogadores), com outro id, posição e
+ * etiquetas, nome próprio, ficha do NPC, liberações aos jogadores), com outro id, posição, andar e
  * camada. Objeto novo em profundidade: alterar a cópia não mexe no original.
  * As imagens do inventário continuam com os mesmos `blobId`: quem cola as duplica.
  */
-export function copyPlacement(source: TokenPlacement, at: { id: string; x: number; y: number; level: number }): TokenPlacement {
+export function copyPlacement(
+  source: TokenPlacement,
+  at: { id: string; x: number; y: number; level: number; layer?: SceneLayer },
+): TokenPlacement {
   const { level: _level, ...copy } = structuredClone(source);
-  return { ...copy, id: at.id, x: at.x, y: at.y, ...(at.level > 0 && { level: at.level }) };
+  return withLayer({ ...copy, id: at.id, x: at.x, y: at.y, ...(at.level > 0 && { level: at.level }) }, at.layer ?? 'tokens');
 }
 
 // --- Comandos ----------------------------------------------------------------
