@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { WorldItem } from '../../../core/models/world-item.model';
+import { newId } from '../../../core/utils/id';
 import { WorldbuildService } from '../../worldbuild/services/worldbuild.service';
 import { TableSessionService } from './table-session.service';
 
@@ -10,7 +11,11 @@ type MirrorMessage =
   /** Aba aberta numa ficha (personagem, NPC, guilda). */
   | { type: 'tab'; id: string; tab: string }
   /** Item do mundo como está agora na tela do mestre (documento sendo escrito, cartão sendo editado). */
-  | { type: 'item'; item: WorldItem };
+  | { type: 'item'; item: WorldItem }
+  /** Visão do streamer: esta aba (`tab`) abriu ou fechou (a aba do mestre segue tocando os sons enquanto houver uma). */
+  | { type: 'streamer'; tab: string; open: boolean }
+  /** Aba do mestre que abriu agora: as visões do streamer já abertas respondem com `streamer`. */
+  | { type: 'who' };
 
 /**
  * Espelho da janela mostrada na transmissão (Modo Streamer), entre a aba do mestre e a visão do
@@ -18,7 +23,9 @@ type MirrorMessage =
  * abas da mesma origem ouvem. Leva o que não passa pelo servidor, na hora:
  * - a rolagem de cada área da janela (o mestre desce a ficha, a transmissão desce junto);
  * - a aba aberta nas fichas;
- * - o item do mundo mostrado, a cada alteração (sem esperar o envio ao servidor, que é agrupado).
+ * - o item do mundo mostrado, a cada alteração (sem esperar o envio ao servidor, que é agrupado);
+ * - se há visão do streamer aberta (`streamerOpen`): o áudio da transmissão sai da aba do mestre,
+ *   que então segue tocando os sons mesmo escondida (`SoundMixerService.audible`).
  * As fichas da mesa vão pelo servidor (a digitação delas, quando mostradas, sai sem esperar a pausa).
  *
  * A aba do mestre guarda a última rolagem e aba de cada janela e manda tudo quando a janela passa
@@ -36,6 +43,15 @@ export class ShowcaseMirror {
   readonly scrolls = signal<ReadonlyMap<string, ReadonlyMap<number, number>>>(new Map());
   /** Visão do streamer: aba aberta em cada ficha. */
   readonly tabs = signal<ReadonlyMap<string, string>>(new Map());
+  /** Aba do mestre: ids das visões do streamer abertas neste navegador. */
+  private readonly streamerTabs = signal<ReadonlySet<string>>(new Set());
+  /** Aba do mestre: há visão do streamer aberta neste navegador. */
+  readonly streamerOpen = computed(() => this.streamerTabs().size > 0);
+  /** Id desta aba (a visão do streamer se anuncia com ele). */
+  private readonly tabId = newId();
+  /** Visão do streamer: avisa ao fechar a aba e de novo se ela voltar do cache do navegador. */
+  private readonly onPageHide = () => this.announce(false);
+  private readonly onPageShow = () => this.announce(true);
 
   /** Aba do mestre: última rolagem e aba de cada janela (mandadas quando ela passa a ser mostrada). */
   private readonly lastScroll = new Map<string, Map<number, number>>();
@@ -65,12 +81,22 @@ export class ShowcaseMirror {
     inject(DestroyRef).onDestroy(() => this.close());
   }
 
-  /** Liga o espelho da mesa (aba do mestre e visão do streamer abrem o mesmo canal). */
+  /**
+   * Liga o espelho da mesa (aba do mestre e visão do streamer abrem o mesmo canal). A visão do
+   * streamer se anuncia; a aba do mestre pergunta quais já estão abertas.
+   */
   open(tableId: string): void {
     this.close();
     if (typeof BroadcastChannel === 'undefined') return;
     this.channel = new BroadcastChannel(`zehenia-vitrine:${tableId}`);
     this.channel.onmessage = (event: MessageEvent<MirrorMessage>) => this.receive(event.data);
+    if (this.session.spectator()) {
+      window.addEventListener('pagehide', this.onPageHide);
+      window.addEventListener('pageshow', this.onPageShow);
+      this.announce(true);
+    } else {
+      this.post({ type: 'who' });
+    }
   }
 
   /** Mestre: uma área da janela `id` rolou (guardado sempre; mandado se ela estiver na transmissão). */
@@ -92,6 +118,15 @@ export class ShowcaseMirror {
   // --- Internos -------------------------------------------------------------------------
 
   private receive(message: MirrorMessage): void {
+    // Quais visões do streamer estão abertas (a aba do mestre acompanha; a do streamer responde)
+    if (message.type === 'who') {
+      if (this.session.spectator()) this.announce(true);
+      return;
+    }
+    if (message.type === 'streamer') {
+      if (!this.session.spectator()) this.setStreamerTab(message.tab, message.open);
+      return;
+    }
     if (!this.session.spectator()) return;
     switch (message.type) {
       case 'scroll':
@@ -106,12 +141,32 @@ export class ShowcaseMirror {
     }
   }
 
+  /** Visão do streamer: avisa a aba do mestre que esta aba está aberta (ou fechou). */
+  private announce(open: boolean): void {
+    if (this.session.spectator()) this.post({ type: 'streamer', tab: this.tabId, open });
+  }
+
+  /** Aba do mestre: põe ou tira uma visão do streamer da lista das abertas. */
+  private setStreamerTab(tab: string, open: boolean): void {
+    this.streamerTabs.update((tabs) => {
+      if (tabs.has(tab) === open) return tabs;
+      const next = new Set(tabs);
+      if (open) next.add(tab);
+      else next.delete(tab);
+      return next;
+    });
+  }
+
   private post(message: MirrorMessage): void {
     this.channel?.postMessage(message);
   }
 
   private close(): void {
+    this.announce(false);
+    window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('pageshow', this.onPageShow);
     this.channel?.close();
     this.channel = null;
+    this.streamerTabs.set(new Set());
   }
 }

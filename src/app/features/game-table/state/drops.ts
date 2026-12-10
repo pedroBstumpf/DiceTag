@@ -22,6 +22,27 @@ function mapDrop(state: TableState, dropId: string, fn: (drop: DroppedItem) => D
   return mapScene(state, found.scene.id, (sc) => ({ ...sc, drops: (sc.drops ?? []).map((d) => (d.id === dropId ? fn(d) : d)) }));
 }
 
+/**
+ * Cópia exata de um item no chão (Ctrl+C / Ctrl+V): o item, a quantidade, o tamanho e a cor, com
+ * outros ids, posição e camada. `blobId` = a cópia da imagem personalizada (ausente = sem ela).
+ * Objeto novo em profundidade: alterar a cópia não mexe no original.
+ */
+export function copyDrop(
+  source: DroppedItem,
+  at: { id: string; itemEntryId: string; x: number; y: number; level: number; blobId?: string },
+): DroppedItem {
+  const { level: _level, item, ...copy } = structuredClone(source);
+  const { blobId: _blobId, ...unit } = item;
+  return {
+    ...copy,
+    id: at.id,
+    x: at.x,
+    y: at.y,
+    ...(at.level > 0 && { level: at.level }),
+    item: { ...unit, id: at.itemEntryId, ...(at.blobId && { blobId: at.blobId }) },
+  };
+}
+
 /** Larga um item (já montado: id, posição, camada e a unidade do item) na cena. */
 export function addDrop(state: TableState, p: { sceneId: string; drop: DroppedItem }): TableState {
   return mapScene(state, p.sceneId, (sc) => ({ ...sc, drops: [...(sc.drops ?? []), p.drop] }));

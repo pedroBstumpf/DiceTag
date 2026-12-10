@@ -1195,7 +1195,7 @@ export class MapStage {
     this.session.selectDrop(drop.id);
   }
 
-  // --- Colar token (Ctrl+V) ------------------------------------------------
+  // --- Colar (Ctrl+V): tokens ou item no chão --------------------------------
 
   /**
    * Cola os tokens copiados sob o mouse ou, com o mouse fora do mapa, no centro da área livre
@@ -1205,6 +1205,27 @@ export class MapStage {
   pasteTokens(): boolean {
     const copied = this.session.copiedTokens()[0];
     if (!copied) return false;
+    if (!this.session.pasteTokens(this.pastePoint(copied.size)).length) return false;
+    this.session.tool.set('select');
+    return true;
+  }
+
+  /**
+   * Mestre: cola o item no chão copiado no mesmo lugar dos tokens (sob o mouse ou no centro da área
+   * livre, alinhado à grade se visível). Retorna false se não há item copiado. A imagem é copiada
+   * antes de colar: o item aparece logo depois.
+   */
+  pasteDrop(): boolean {
+    const copied = this.session.copiedDrop();
+    if (!copied || !this.session.canManageDrops()) return false;
+    void this.session.pasteDrop(this.pastePoint(copied.size ?? DROP_SIZE)).then((drop) => {
+      if (drop) this.session.tool.set('select');
+    });
+    return true;
+  }
+
+  /** Ponto do mundo onde colar uma peça de `size` quadrados: sob o mouse ou no centro da área livre. */
+  private pastePoint(size: number): Point {
     const el = this.stage().nativeElement;
     const i = this.insets();
     const screen = this.pointerAt ?? {
@@ -1212,10 +1233,7 @@ export class MapStage {
       y: i.top + (el.clientHeight - i.top - i.bottom) / 2,
     };
     const p = unproject(this.view(), this.matrix(), screen.x, screen.y);
-    const center = this.snapping() ? snapTokenCenter(p, copied.size, this.gridSize()) : p;
-    if (!this.session.pasteTokens(center).length) return false;
-    this.session.tool.set('select');
-    return true;
+    return this.snapping() ? snapTokenCenter(p, size, this.gridSize()) : p;
   }
 
   // --- Internos ------------------------------------------------------------

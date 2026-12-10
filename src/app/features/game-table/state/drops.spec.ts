@@ -1,6 +1,6 @@
 import { DroppedItem, Scene, TableState } from '../../../core/models/table-session.model';
 import { applyCommand } from './commands';
-import { findDrop } from './drops';
+import { copyDrop, findDrop } from './drops';
 import { removeLevel } from './levels';
 import { canManageDrops } from './permissions';
 import { FogView, visibleDropsFor } from './player-view';
@@ -43,6 +43,32 @@ describe('itens largados no mapa', () => {
     expect(findDrop(s.scenes, 'd')?.drop).toMatchObject({ size: 2, color: '#ef4444' });
     s = applyCommand(s, { type: 'updateDrop', payload: { dropId: 'd', patch: { size: 99 } } });
     expect(findDrop(s.scenes, 'd')?.drop.size).toBe(6);
+  });
+
+  it('cópia (Ctrl+V): mesmo item, quantidade, tamanho e cor, com ids, lugar, camada e imagem novos', () => {
+    const source: DroppedItem = {
+      id: 'd',
+      x: 10,
+      y: 20,
+      level: 2,
+      size: 2,
+      color: '#ef4444',
+      item: { id: 'i-d', itemId: 'espada', name: 'Lâmina', tags: [{ id: 't', text: 'afiada', color: '#ffffff' }], quantity: 3, blobId: 'img' },
+    };
+    const copy = copyDrop(source, { id: 'd2', itemEntryId: 'i-d2', x: 70, y: 80, level: 0, blobId: 'img2' });
+    expect(copy).toEqual({
+      id: 'd2',
+      x: 70,
+      y: 80,
+      size: 2,
+      color: '#ef4444',
+      item: { id: 'i-d2', itemId: 'espada', name: 'Lâmina', tags: [{ id: 't', text: 'afiada', color: '#ffffff' }], quantity: 3, blobId: 'img2' },
+    });
+    // Independente do original
+    expect(copy.item.tags).not.toBe(source.item.tags);
+    // Sem a cópia da imagem: sem imagem personalizada (nunca a do original); camada acima do térreo fica
+    expect(copyDrop(source, { id: 'd3', itemEntryId: 'i-d3', x: 0, y: 0, level: 1 })).not.toHaveProperty('item.blobId');
+    expect(copyDrop(source, { id: 'd3', itemEntryId: 'i-d3', x: 0, y: 0, level: 1 }).level).toBe(1);
   });
 
   it('excluir uma camada desce os itens dela e os de cima', () => {

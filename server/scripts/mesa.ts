@@ -17,7 +17,7 @@ import { ask, askHidden } from './lib/terminal';
  *
  *   npm run mesa                 # abre o app neste computador
  *   npm run mesa -- --publico    # já abre também para os jogadores
- *   npm run mesa -- --sem-backup # sem o backup automático no Google Drive
+ *   npm run mesa -- --sem-backup # sem o backup automático (pasta backups do app)
  *
  * Tudo o que é seu fica numa pasta só, fora do repositório (`lib/app-env.ts`).
  *
@@ -113,9 +113,8 @@ async function main(): Promise<void> {
     }
   });
 
-  // Backup no Google Drive (lib/drive-backup.ts): sem o Drive, só avisa
-  const target = flags.has('--sem-backup') ? null : backupTarget();
-  const backups = target ? new DriveBackups(target) : null;
+  // Backup local na pasta do app (lib/drive-backup.ts), fora do repositório
+  const backups = flags.has('--sem-backup') ? null : new DriveBackups(backupTarget());
 
   let stopping = false;
   const stop = (code = 0): void => {
@@ -155,11 +154,7 @@ async function main(): Promise<void> {
   │  a mesa sai da internet na hora.
   └────────────────────────────────────────────────────────────
 `);
-  if (backups) backups.start();
-  else if (!flags.has('--sem-backup')) {
-    console.log('  Backup: o Google Drive para computador não foi encontrado. Instale-o (ou defina ZEHENIA_BACKUP_DIR)');
-    console.log('  para ter um backup automático, cifrado, a cada sessão.\n');
-  }
+  backups?.start();
   if (flags.has('--publico')) {
     const status = await funnel.open();
     console.log(status.state === 'open' ? `  Aberta para os jogadores: ${status.url}\n` : `  A mesa não abriu aos jogadores (${status.state}). ${status.message ?? status.approvalUrl ?? ''}\n`);

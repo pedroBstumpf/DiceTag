@@ -1,6 +1,7 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DEFAULT_SOUND_VOLUME, SoundPlay, TableEntry } from '../../../core/models/table-session.model';
 import { clampSeek, trackOffset } from '../utils/sound';
+import { ShowcaseMirror } from './showcase-mirror.service';
 import { TableSessionService } from './table-session.service';
 
 /** Faixa carregada: o elemento de áudio e a URL temporária do arquivo. */
@@ -31,10 +32,14 @@ const LOCAL_VOLUME_KEY = 'dicetag.soundVolume';
  *   toca e para por comandos; todas as máquinas, inclusive a dele, seguem a lista e entram no ponto
  *   certo da faixa (`startedAt`). O navegador pode bloquear o som antes do primeiro clique na
  *   página: `blocked` avisa, e o clique seguinte libera.
+ * - **Só com a aba à mostra** (`audible`): trocou de aba ou minimizou, as faixas ficam mudas (sem
+ *   parar: na volta, a música está no mesmo ponto que a dos outros). Exceção: a aba do mestre com
+ *   a visão do streamer aberta, de onde sai o áudio da transmissão. Vale também para o som ambiente.
  */
 @Injectable()
 export class SoundMixerService {
   private readonly session = inject(TableSessionService);
+  private readonly mirror = inject(ShowcaseMirror, { optional: true });
 
   // --- Estado --------------------------------------------------------------
   private readonly tracks = new Map<string, Track>();
@@ -51,6 +56,14 @@ export class SoundMixerService {
   readonly localVolume = signal(readLocalVolume());
   /** O navegador bloqueou o som até a pessoa interagir com a página. */
   readonly blocked = signal(false);
+  /** A aba está à mostra no navegador (não está em outra aba nem minimizada). */
+  private readonly pageVisible = signal(document.visibilityState !== 'hidden');
+  private readonly onVisibility = () => this.pageVisible.set(document.visibilityState !== 'hidden');
+  /**
+   * Os sons desta aba se ouvem: aba à mostra ou, na aba do mestre, com a visão do streamer aberta
+   * neste navegador (o áudio da transmissão sai daqui). Fora disso, mixer e som ambiente ficam mudos.
+   */
+  readonly audible = computed(() => this.pageVisible() || !!this.mirror?.streamerOpen());
   /** Mesa online: faixas iniciadas e o `startedAt` de cada uma (mesmo valor = não recomeça). */
   private readonly started = new Map<string, number>();
   /** Libera o som no primeiro clique depois de um bloqueio. */
@@ -80,7 +93,15 @@ export class SoundMixerService {
       untracked(() => this.follow(wanted));
     });
 
+    // Aba escondida: emudece as faixas; de volta, tira o mudo e retoma as que o navegador pausou
+    document.addEventListener('visibilitychange', this.onVisibility);
+    effect(() => {
+      const audible = this.audible();
+      untracked(() => this.setAudible(audible));
+    });
+
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', this.onVisibility);
       window.removeEventListener('pointerdown', this.unblock);
       this.started.clear();
       [...this.tracks.keys()].forEach((id) => this.release(id));
@@ -147,6 +168,21 @@ export class SoundMixerService {
     }
   }
 
+  // --- Aba à mostra -------------------------------------------------------
+
+  /**
+   * Emudece ou devolve o som às faixas. As faixas seguem tocando mudas (a posição continua igual à
+   * dos outros); na volta, as que o navegador pausou (som liberado sem clique, só mudo) recomeçam
+   * no ponto certo.
+   */
+  private setAudible(audible: boolean): void {
+    for (const { audio } of this.tracks.values()) audio.muted = !audible;
+    if (!audible) return;
+    for (const [id, startedAt] of this.started) {
+      if (this.tracks.get(id)?.audio.paused) void this.playFrom(id, startedAt);
+    }
+  }
+
   // --- Mesa online ---------------------------------------------------------
 
   /** Deixa as faixas desta máquina iguais à lista do servidor. */
@@ -210,6 +246,7 @@ export class SoundMixerService {
 
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
+    audio.muted = !this.audible();
     audio.addEventListener('play', () => this.setPlaying(entry.id, true));
     audio.addEventListener('pause', () => this.setPlaying(entry.id, false));
     for (const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked']) {
