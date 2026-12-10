@@ -24,6 +24,7 @@ const RAMP_MS = 300;
  * - Não passa pelo servidor nem pela lista `playing`: cada máquina ouve pelos próprios tokens.
  * - O volume desliza até o valor novo (`RAMP_MS`); chegando a zero, a faixa pausa.
  * - A visão do streamer é muda (o áudio da transmissão sai da aba do mestre), como no mixer.
+ * - Aba escondida: as faixas ficam mudas (`mixer.audible`, a mesma regra da música).
  *
  * Fornecido na página da mesa: ao sair dela, tudo para e a memória dos arquivos é liberada.
  */
@@ -52,6 +53,15 @@ export class AmbientSoundService {
       const master = this.session.soundMaster() * this.mixer.localVolume();
       const entries = this.session.entryById();
       untracked(() => this.follow(volumes, master, entries));
+    });
+
+    // Aba escondida: emudece; de volta, tira o mudo e a rampa retoma as faixas que o navegador pausou
+    effect(() => {
+      const muted = !this.mixer.audible();
+      untracked(() => {
+        for (const track of this.tracks.values()) track.audio.muted = muted;
+        if (!muted) this.startRamp();
+      });
     });
 
     inject(DestroyRef).onDestroy(() => {
@@ -122,6 +132,7 @@ export class AmbientSoundService {
       const audio = new Audio(url);
       audio.loop = true;
       audio.volume = 0;
+      audio.muted = !this.mixer.audible();
       this.tracks.set(entry.id, { audio, url, current: 0, target: this.currentTarget(entry.id) });
       this.startRamp();
     } finally {

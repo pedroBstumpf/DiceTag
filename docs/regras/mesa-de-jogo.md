@@ -124,6 +124,11 @@ atualize aqui quando a regra mudar.
 
 ## Sons (mixer — `SoundMixerService`)
 - Um `HTMLAudioElement` por som, independente de janelas (sons não abrem janela). Ao sair da mesa, tudo para.
+- **Só com a aba à mostra** (`SoundMixerService.audible`, vale para a música e para o som ambiente; a voz não muda):
+  aba escondida (`document.visibilityState`: outra aba, navegador minimizado) = áudios com `muted`, **sem parar** (a
+  música segue no mesmo ponto que a dos outros); na volta, as faixas que o navegador pausou recomeçam no ponto certo.
+  Exceção: a aba do mestre com a **visão do streamer aberta** no mesmo navegador (o áudio da transmissão sai dela)
+  segue tocando — a visão do streamer se anuncia pelo canal do `ShowcaseMirror` (`streamer`/`who`; `streamerOpen`).
 - Volume efetivo = `volume` da faixa (padrão 0.8) × volume mestre (`TableState.soundMaster`, padrão 1).
   `volume`, `loop` (padrão `true`) e o mestre são persistidos; tocando/pausado não.
 - Envio de vários arquivos `audio/*` (ou extensão de áudio) pelo botão ou arrastando para a aba Sons.
