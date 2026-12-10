@@ -315,6 +315,23 @@ describe('TableSessionService (fachada)', () => {
     expect(session.layerStrokes().gm).toEqual([]);
   });
 
+  it('camadas: mover um token não recria as listas de desenhos e de itens (não redesenha essas camadas)', async () => {
+    await session.addScene();
+    session.setFog(true);
+    session.createTableItem('Tocha');
+    await session.dropItem({ source: 'table', itemId: session.tableItems()[0].id }, { x: 0, y: 0 });
+    session.addStroke({ points: [], color: '#fff', width: 4, opacity: 1 });
+    const token = session.placeToken(session.addEntry('character').id, { x: 35, y: 35 })!;
+    const strokes = session.drawings();
+    const mapStrokes = session.layerStrokes().map;
+    const drops = session.visibleDrops();
+    session.moveToken(token.id, { x: 105, y: 105 });
+    expect(session.placementById(token.id)).toMatchObject({ x: 105, y: 105 });
+    expect(session.drawings()).toBe(strokes);
+    expect(session.layerStrokes().map).toBe(mapStrokes);
+    expect(session.visibleDrops()).toBe(drops);
+  });
+
   it('desenhos têm andar: o traço fica no andar em foco', async () => {
     await session.addScene();
     session.toggleIsometric();

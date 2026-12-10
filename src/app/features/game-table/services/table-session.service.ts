@@ -31,6 +31,7 @@ import {
   MapNote,
   NOTE_COLORS,
   Scene,
+  SCENE_LAYERS,
   SceneLayer,
   StoredLayer,
   Stroke,
@@ -289,6 +290,11 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
+/** Mesmos itens em cada camada (Mapa, Tokens, Mestre). */
+function sameLayers<T>(a: Record<SceneLayer, T[]>, b: Record<SceneLayer, T[]>): boolean {
+  return SCENE_LAYERS.every((layer) => sameItems(a[layer], b[layer]));
+}
+
 /**
  * Estado da mesa aberta: cenas, arquivos (fichas, sons, automações),
  * tokens, ferramenta ativa e papel do usuário (mestre ou jogador).
@@ -462,8 +468,10 @@ export class TableSessionService extends SheetStore {
   private readonly viewer = computed<Viewer>(() => ({ role: this.role(), userId: this.me()?.id, shared: !!this.online() }));
 
   /** Desenhos do andar em foco que o papel vê, por camada (o jogador não recebe os da camada do Mestre). */
-  readonly layerStrokes = computed(() =>
-    byLayer(visibleStrokesFor(this.activeScene()?.drawings ?? NO_STROKES, this.role(), this.currentLevel()), layerOf),
+  readonly layerStrokes = computed(
+    () => byLayer(visibleStrokesFor(this.activeScene()?.drawings ?? NO_STROKES, this.role(), this.currentLevel()), layerOf),
+    // Mover um token muda a cena, mas não os desenhos: mesma lista = a camada não redesenha
+    { equal: sameLayers },
   );
   /** Desenhos da camada de trabalho no andar em foco (os que a borracha alcança). */
   readonly drawings = computed(() => this.layerStrokes()[this.workLayer()]);
@@ -589,7 +597,7 @@ export class TableSessionService extends SheetStore {
     { equal: sameItems },
   );
   /** Itens no chão exibidos, por camada: na visão de jogador com névoa, só os que algum token enxerga. */
-  readonly layerDrops = computed(() => byLayer(visibleDropsFor(this.drops(), this.role(), this.fogView()), layerOf));
+  readonly layerDrops = computed(() => byLayer(visibleDropsFor(this.drops(), this.role(), this.fogView()), layerOf), { equal: sameLayers });
   /** Itens no chão da camada de trabalho (interativos). */
   readonly visibleDrops = computed(() => this.layerDrops()[this.workLayer()]);
 
