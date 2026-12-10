@@ -20,7 +20,8 @@ organizar toda a atmosfera de uma campanha.
 | Minhas mesas (criar, listar, excluir com limpeza dos dados, abrir) | Pronto |
 | Worldbuild (pastas, documentos rich text, **linha do tempo em mapa mental**, mapas/imagens, **itens com cartão**) | Pronto |
 | **Mesa de jogo** (mapa em camadas, 4 barras escondíveis, janelas flutuantes) | Pronto |
-| **Vista isométrica** por cena + **camadas do mapa** (até 5, "ar" para voo) + **pastas de cenas** | Pronto |
+| **Vista isométrica** por cena + **andares** (até 5, "ar" para voo; antes "camadas do mapa") + **pastas de cenas** | Pronto |
+| **Camadas Mapa, Tokens e Mestre** em cada andar (tokens, itens no chão e desenhos; a do Mestre é secreta, nem vai ao jogador), "Mover para camada" | Pronto |
 | Sons: **mixer** com faixas simultâneas, volume/repetição por faixa e volume mestre | Pronto |
 | Sons: **pastas** na aba Sons (subpastas, arrastar) e **som ambiente** (círculo no mapa, volume pela distância do token ao centro) | Pronto |
 | **Tokens** (imagem, tamanho, visão, barras e etiquetas com cor/nível; vínculo personagem/NPC; WASD com velocidade configurável; menu de botão direito: frente/trás, trava, espelhar e giro livre pela alça; mestre: atribuir, mostrar ficha/inventário aos jogadores) | Pronto |

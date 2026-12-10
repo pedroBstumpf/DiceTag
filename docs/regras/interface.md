@@ -34,7 +34,7 @@ O `MapStage` recebe `insets` para enquadrar o mapa só na área livre entre as b
 
 ## Mapa (`map-stage` + `map-layers/`)
 - `map-stage` é o **orquestrador**: vista (`Viewport` + matriz 2D/isométrica), zoom/pan, conversão tela↔mundo,
-  pilha de camadas do mapa e roteamento do ponteiro conforme a ferramenta. Camadas só desenham e emitem eventos
+  pilha de andares do mapa (e, no andar em foco, as camadas Mapa, Tokens e Mestre) e roteamento do ponteiro conforme a ferramenta. Camadas só desenham e emitem eventos
   (`tokenDown`, `noteDown`, `dropDown`).
 - Ordem no "mundo", de baixo para cima: **1** mapa · **2** grade · **3** desenhos · **4** notas · **4b** itens no chão · **5** névoa ·
   **6** tokens visíveis · **7** portas e paredes · **8** efeitos, régua e ping · **9** interface (popover, avisos — fora do mundo).

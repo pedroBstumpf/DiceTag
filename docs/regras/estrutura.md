@@ -97,9 +97,10 @@ src/
             │   ├── streamer.ts         # Modo Streamer: configuração (setStreamer, normalizeStreamer) e acontecimentos (streamerFocuses) + spec
             │   ├── sheets.ts           # ficha por campo (patchSheet, SheetPatch com null = apagar) + spec
             │   ├── guilds.ts           # guilda por campo (patchGuild) e membros (setGuildMembers) + spec
+            │   ├── layers.ts           # camadas Mapa, Tokens e Mestre: layerOf, withLayer, byLayer, setTokenLayer/setDropLayer + spec
             │   ├── undo.ts             # desfazer/refazer: o comando que volta atrás, gestos, pilhas + spec
             │   ├── permissions.ts      # canEdit, sheetAccess, canSeeLoreItem… com Viewer { role, userId }
-            │   ├── player-view.ts      # o que o jogador vê sob a névoa (tokens, anotações, portas)
+            │   ├── player-view.ts      # o que o jogador vê sob a névoa e fora da camada do Mestre (tokens, itens, desenhos, anotações, portas)
             │   ├── sync.ts             # reconciliação da mesa online (confirmado + pendentes) e rajadas + spec
             │   └── table-state.ts helpers.ts  # EMPTY_STATE, normalizeState, mapScene/mapPlacement…
             ├── utils/                  # funções puras + specs Vitest
@@ -123,7 +124,7 @@ src/
                 ├── map-stage/          # ORQUESTRADOR do mapa: zoom, pan, tela↔mundo, roteamento por ferramenta, WASD
                 ├── map-layers/         # camadas dentro do "mundo": drawings, notes, drops, fog, tokens, doors, walls, sound-zones, fx
                 ├── scene-bar/          # barra superior: pastas e abas de cenas, vista isométrica (mestre)
-                ├── levels-menu/        # painel de camadas do mapa (mestre, isométrica)
+                ├── levels-menu/        # painel "Camadas" (mestre): camada de trabalho, mover para camada e andares (isométrica)
                 ├── tool-bar/           # barra esquerda: ferramentas (TABLE_TOOLS) + submenus
                 ├── draw-menu/ fog-menu/ fx-menu/  # submenus .glass das ferramentas Desenhar, Névoa e Efeitos
                 ├── fx-picker/          # escolha de forma + cor de efeito (submenu e automação)

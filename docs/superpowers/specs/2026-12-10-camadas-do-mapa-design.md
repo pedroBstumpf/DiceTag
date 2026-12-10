@@ -1,6 +1,6 @@
 # Camadas do mapa (Mapa, Tokens, Mestre) — desenho
 
-Issue #116 · branch `feat/116-map-layers` · 2026-12-10
+Issue #116 · branch `feat/116-map-layers` · 2026-12-10 · **Implementado** (regras em `docs/regras/mesa-de-jogo.md` e `mesa-online.md`)
 
 ## 1. Intenção
 
