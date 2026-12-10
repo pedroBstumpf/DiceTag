@@ -93,8 +93,9 @@
           ></div>
         }
 
-        <!-- 3. Desenhos -->
-        <app-drawings-layer [strokes]="session.drawings()" [draft]="strokeDraft()" [hidden]="erasing()" />
+        <!-- 3. Camada Mapa: desenhos, itens e tokens fixos no mapa (abaixo de tudo) -->
+        <ng-container *ngTemplateOutlet="layerGround; context: { $implicit: 'map' }" />
+        <ng-container *ngTemplateOutlet="layerTokens; context: { $implicit: 'map' }" />
 
         <!-- 4. Anotações (marcadores) -->
         <app-notes-layer
@@ -106,18 +107,8 @@
           (noteDown)="onNoteDown($event)"
         />
 
-        <!-- 4b. Itens no chão (largados; o jogador só vê os que algum token enxerga) -->
-        <app-drops-layer
-          [drops]="session.visibleDrops()"
-          [scale]="scale()"
-          [gridSize]="gridSize()"
-          [interactive]="selecting()"
-          [editable]="session.canManageDrops()"
-          [selectedId]="session.selectedDropId()"
-          [upright]="upright()"
-          (dropDown)="onDropDown($event)"
-          (dropMenu)="onDropMenu($event)"
-        />
+        <!-- 4b. Camada Tokens: desenhos e itens no chão (o jogador só vê os itens que algum token enxerga) -->
+        <ng-container *ngTemplateOutlet="layerGround; context: { $implicit: 'tokens' }" />
 
         <!-- 5. Névoa de guerra -->
         @if (session.fogEnabled()) {
@@ -131,22 +122,8 @@
           />
         }
 
-        <!-- 6. Tokens visíveis (da camada em foco) -->
-        <app-tokens-layer
-          [tokens]="session.visibleTokens()"
-          [scale]="scale()"
-          [gridSize]="gridSize()"
-          [selectedId]="session.selectedTokenId()"
-          [selectedIds]="session.selectedTokenIds()"
-          [interactive]="selecting()"
-          [movable]="canMoveToken"
-          [upright]="upright()"
-          [glide]="session.online() !== null"
-          [localMoves]="session.localMoves()"
-          [rotatePreview]="rotatePreview()"
-          (tokenDown)="onTokenDown($event)"
-          (tokenMenu)="onTokenMenu($event)"
-        />
+        <!-- 6. Camada Tokens: tokens visíveis do andar em foco -->
+        <ng-container *ngTemplateOutlet="layerTokens; context: { $implicit: 'tokens' }" />
 
         <!-- 7. Portas (sempre visíveis; o jogador só vê as que algum token enxerga) -->
         <app-doors-layer
@@ -193,6 +170,14 @@
           />
         }
 
+        <!-- 8. Camada do Mestre: só o mestre a vê, translúcida, acima do resto do mapa -->
+        @if (session.role() === 'gm') {
+          <div class="pointer-events-none absolute inset-0 opacity-60">
+            <ng-container *ngTemplateOutlet="layerGround; context: { $implicit: 'gm' }" />
+            <ng-container *ngTemplateOutlet="layerTokens; context: { $implicit: 'gm' }" />
+          </div>
+        }
+
         <!-- 8. Régua -->
         @if (ruler(); as r) {
           <svg class="pointer-events-none absolute inset-0 overflow-visible" [attr.width]="world().w" [attr.height]="world().h">
@@ -233,6 +218,42 @@
       }
     </div>
   }
+
+  <!--
+    Objetos de uma camada (Mapa, Tokens ou Mestre) do andar em foco. Só os da camada de trabalho
+    respondem ao clique e recebem o rascunho do pincel; os das outras camadas são só exibição.
+  -->
+  <ng-template #layerGround let-layer>
+    <app-drawings-layer [strokes]="strokesOf(layer)" [draft]="isWorkLayer(layer) ? strokeDraft() : null" [hidden]="erasing()" />
+    <app-drops-layer
+      [drops]="dropsOf(layer)"
+      [scale]="scale()"
+      [gridSize]="gridSize()"
+      [interactive]="selecting() && isWorkLayer(layer)"
+      [editable]="session.canManageDrops()"
+      [selectedId]="session.selectedDropId()"
+      [upright]="upright()"
+      (dropDown)="onDropDown($event)"
+      (dropMenu)="onDropMenu($event)"
+    />
+  </ng-template>
+  <ng-template #layerTokens let-layer>
+    <app-tokens-layer
+      [tokens]="tokensOf(layer)"
+      [scale]="scale()"
+      [gridSize]="gridSize()"
+      [selectedId]="session.selectedTokenId()"
+      [selectedIds]="session.selectedTokenIds()"
+      [interactive]="selecting() && isWorkLayer(layer)"
+      [movable]="canMoveToken"
+      [upright]="upright()"
+      [glide]="session.online() !== null"
+      [localMoves]="session.localMoves()"
+      [rotatePreview]="isWorkLayer(layer) ? rotatePreview() : null"
+      (tokenDown)="onTokenDown($event)"
+      (tokenMenu)="onTokenMenu($event)"
+    />
+  </ng-template>
 
   <!-- 9. Interface: caixa de seleção (Selecionar, arrastar no fundo) -->
   @if (marquee(); as m) {
