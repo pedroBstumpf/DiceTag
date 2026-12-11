@@ -74,6 +74,14 @@ describe('cleanRichText', () => {
     expect(cleanRichText('ok<script>sem fim')).toBe('ok');
   });
 
+  it('imagem só com o id do arquivo: o que o editor gera volta igual, o resto sai', () => {
+    const img = '<p>carta</p><img data-blob-id="a1B2_c-3"><p>fim</p>';
+    expect(cleanRichText(img)).toBe(img);
+    expect(cleanRichText('<img data-blob-id="x" src="https://fora.com/a.png" onerror="x()" alt="a">')).toBe('<img data-blob-id="x">');
+    expect(cleanRichText('<img data-blob-id="../segredo"><img data-blob-id="__proto__"><img>ok')).toBe('ok');
+    expect(cleanRichText('<img data-blob-id="x"></img>')).toBe('<img data-blob-id="x">');
+  });
+
   it('limpar de novo não muda nada', () => {
     const dirty = '<p onclick=x>a<b>b</b><a href="javascript:x" target="_blank">c</a></p>< <x y="z">';
     const once = cleanRichText(dirty);

@@ -215,6 +215,29 @@ fieldset:disabled {
 
   a { color: var(--prose-link); text-decoration: underline; }
 
+  /* Imagem no texto (RichImage): um bloco centralizado, no máximo da largura da coluna */
+  .rich-image {
+    margin-left: 0;
+    margin-right: 0;
+    text-align: center;
+    img {
+      display: inline-block;
+      max-width: 100%;
+      max-height: 70vh;
+      border-radius: 6px;
+      border: 1px solid var(--prose-rule);
+    }
+    /* Imagem selecionada (clique): contorno dourado, para apagar ou arrastar */
+    &.ProseMirror-selectednode img { outline: 2px solid var(--color-ouro-400); outline-offset: 2px; }
+  }
+  /* Arquivo que não chegou (apagado ou sem acesso): um quadro discreto no lugar */
+  .rich-image-missing {
+    height: 4rem;
+    border: 1px dashed var(--prose-rule);
+    border-radius: 6px;
+    img { display: none; }
+  }
+
   /* Texto de placeholder no documento vazio */
   p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);

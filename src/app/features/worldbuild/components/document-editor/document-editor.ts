@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { RichTextEditor } from '../../../../shared/components/rich-text-editor/rich-text-editor';
+import { RichImageUpload, RichTextEditor } from '../../../../shared/components/rich-text-editor/rich-text-editor';
 import { WorldbuildService } from '../../services/worldbuild.service';
 
 /**
- * Editor de documentos longos do worldbuild: título + texto rico (RichTextEditor).
+ * Editor de documentos longos do worldbuild: título + texto rico (RichTextEditor), com imagens
+ * guardadas como arquivos do mundo.
  * Salva automaticamente a cada alteração (o serviço agrupa as gravações).
  */
 @Component({
@@ -21,6 +22,8 @@ export class DocumentEditor {
   /** Só leitura (jogador na mesa): sem barra de formatação, sem editar texto nem título. */
   readonly readonly = input(false);
   readonly item = computed(() => this.service.byId().get(this.itemId()));
+  /** Imagens no texto: guardadas como arquivos do mundo (o editor insere pelo id). */
+  readonly uploadImage: RichImageUpload = (file) => this.service.storeBlob(file).catch(() => null);
 
   save(content: string): void {
     if (!this.readonly()) this.service.update(this.itemId(), { content });

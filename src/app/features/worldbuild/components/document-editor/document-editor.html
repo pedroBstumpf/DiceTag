@@ -6,6 +6,7 @@
   placeholder="Comece a escrever a história do seu mundo…"
   [editable]="!readonly()"
   [paper]="true"
+  [uploadImage]="uploadImage"
   (contentChange)="save($event)"
 >
   <!-- Título do documento (renomeia o item), em ouro velho sobre o pergaminho -->

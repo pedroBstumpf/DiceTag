@@ -7,7 +7,8 @@
  * outra tela). Então o servidor **remonta** o HTML: só sai o que está na lista abaixo, escrito por
  * este código; o resto da marcação some. Nada é interpretado por um DOM.
  *
- * - Tags e atributos: os que o editor gera (StarterKit + alinhamento). Tag desconhecida sai e o
+ * - Tags e atributos: os que o editor gera (StarterKit + alinhamento + imagem pelo id do arquivo,
+ *   `<img data-blob-id>`, sem `src`). Tag desconhecida sai e o
  *   texto de dentro fica; `<script>`, `<style>`, `<iframe>`… saem com o conteúdo.
  * - Links só `http:`, `https:` e `mailto:` (conferidos depois de decodificar as entidades, para
  *   `javascript&colon;` não passar); `style` só o alinhamento do texto.
@@ -16,6 +17,9 @@
  *
  * Varredura linear, sem expressões que voltam atrás: texto enorme não trava o servidor.
  */
+
+import { RICH_TEXT_IMAGE_ATTR } from '../domain';
+import { isSafeId } from '../lib/ids';
 
 // --- Lista de permissões ------------------------------------------------------------
 
@@ -52,10 +56,13 @@ const ALLOWED: Readonly<Record<string, Readonly<Record<string, AttrCheck>>>> = {
     target: (v) => v === '_blank',
     rel: (v) => v.split(/\s+/).every((token) => ['noopener', 'noreferrer', 'nofollow'].includes(token)),
   },
+  // Imagem: só o id de um arquivo do servidor (a tela busca o arquivo pelo id); nada de `src`, que
+  // levaria a endereços de fora ou a `data:`/`javascript:`
+  img: { [RICH_TEXT_IMAGE_ATTR]: isSafeId },
 };
 
 /** Sem fechamento. */
-const VOID = new Set(['br', 'hr']);
+const VOID = new Set(['br', 'hr', 'img']);
 /** Saem com tudo o que têm dentro (o conteúdo é código ou texto cru, não texto do documento). */
 const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'template', 'textarea', 'title', 'xmp', 'noscript', 'noembed', 'noframes', 'plaintext']);
 
@@ -120,7 +127,10 @@ export function cleanRichText(html: string): string {
       if (!VOID.has(name)) out.push(`</${name}>`);
       continue;
     }
-    out.push(`<${name}${attributes(html.slice(lt + start[0].length, end), allowed)}>`);
+    const attrs = attributes(html.slice(lt + start[0].length, end), allowed);
+    // Imagem sem um id de arquivo válido não mostra nada: sai inteira
+    if (name === 'img' && !attrs) continue;
+    out.push(`<${name}${attrs}>`);
   }
   return out.join('');
 }

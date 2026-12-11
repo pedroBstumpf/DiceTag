@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NotePage, isBlankNote, isFixedNotePage } from '../../../../core/models/table-session.model';
 import { newId } from '../../../../core/utils/id';
-import { RichTextEditor } from '../../../../shared/components/rich-text-editor/rich-text-editor';
+import { RichImageUpload, RichTextEditor } from '../../../../shared/components/rich-text-editor/rich-text-editor';
 import { TableSessionService } from '../../services/table-session.service';
 
 /**
@@ -36,6 +36,8 @@ export class SheetNotes {
     return entry ? this.session.sheetOf(entry).notes : [];
   });
   readonly fixedPages = computed(() => this.pages().filter(isFixedNotePage));
+  /** Imagens no texto: guardadas como arquivos da mesa (o editor insere pelo id). */
+  readonly uploadImage: RichImageUpload = (file) => this.session.uploadNoteImage(file);
   /** Páginas criadas na ficha (as que podem ser movidas e excluídas). */
   readonly userPages = computed(() => this.pages().filter((p) => !isFixedNotePage(p)));
 

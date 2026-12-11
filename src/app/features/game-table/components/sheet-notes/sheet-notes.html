@@ -61,6 +61,7 @@
       class="flex-1"
       [content]="page.content"
       [editable]="editable()"
+      [uploadImage]="uploadImage"
       placeholder="Anote o que quiser…"
       (contentChange)="saveContent(page.id, $event)"
     >

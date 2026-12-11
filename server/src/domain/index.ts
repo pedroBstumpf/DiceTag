@@ -144,7 +144,7 @@ export {
   type Wall,
 } from '../../../src/app/core/models/table-session.model';
 export { MAX_WORLDS } from '../../../src/app/core/models/world.model';
-export { collectBlobIds } from '../../../src/app/core/utils/blob-refs';
+export { RICH_TEXT_IMAGE_ATTR, collectBlobIds } from '../../../src/app/core/utils/blob-refs';
 export { TABLE_ACCENTS } from '../../../src/app/core/models/game-table.model';
 export { npcSheetOf, npcTokenOf, raceTraitsOf, type WorldItem } from '../../../src/app/core/models/world-item.model';
 

@@ -252,6 +252,14 @@ export abstract class SheetStore {
 
   // --- Arquivos --------------------------------------------------------------
 
+  /**
+   * Guarda uma imagem posta no texto das Anotações (arquivo da mesa) e devolve o id; null = não deu.
+   * A imagem fica citada no HTML da página: o servidor a apaga quando nenhuma página a cita mais.
+   */
+  uploadNoteImage(file: File): Promise<string | null> {
+    return this.uploadFile(file);
+  }
+
   /** Guarda um arquivo enviado pelo usuário; null = não deu (o motivo vai para `uploadFailed`). */
   protected async uploadFile(file: Blob): Promise<string | null> {
     try {
