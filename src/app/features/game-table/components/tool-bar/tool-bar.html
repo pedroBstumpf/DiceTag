@@ -29,47 +29,25 @@
     </button>
   }
 
-  <!-- Habilidades da mesa (todos abrem; só o mestre edita) -->
+  <!-- Componentes de Sistema: as ferramentas próprias do sistema de regras (submenu ao lado) -->
   <button
     type="button"
-    class="grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
-    matTooltip="Habilidades da mesa"
+    class="relative grid size-9 place-items-center rounded-lg transition-colors"
+    [class]="systemOpen() ? 'bg-astral-400 text-ink-950 ring-1 ring-astral-500' : 'text-slate-300 hover:bg-white/10 hover:text-white'"
+    matTooltip="Componentes de Sistema"
     matTooltipPosition="right"
-    aria-label="Habilidades da mesa"
-    (click)="skillsOpened.emit()"
+    aria-label="Componentes de Sistema"
+    [attr.aria-pressed]="systemOpen()"
+    (click)="systemOpen.set(!systemOpen())"
   >
-    <mat-icon>military_tech</mat-icon>
-  </button>
-  <!-- Rótulos de Cena (todos abrem; só o mestre edita) -->
-  <button
-    type="button"
-    class="relative grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
-    matTooltip="Rótulos de Cena"
-    matTooltipPosition="right"
-    aria-label="Rótulos de Cena"
-    (click)="sceneTagsOpened.emit()"
-  >
-    <mat-icon>{{ sceneTagIcon }}</mat-icon>
+    <mat-icon>{{ systemIcon }}</mat-icon>
+    <!-- Selo: quantos Rótulos de Cena a cena aberta tem (antes ficava no botão dos rótulos) -->
     @if (session.sceneTags().length) {
       <span class="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-ink-950 text-[9px] font-bold text-astral-300 ring-1 ring-astral-500">
         {{ session.sceneTags().length }}
       </span>
     }
   </button>
-  <!-- Barra de Desafio (mestre): cria uma na cena aberta e abre a configuração dela -->
-  @if (session.role() === 'gm') {
-    <button
-      type="button"
-      class="grid size-9 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
-      matTooltip="Nova Barra de Desafio"
-      matTooltipPosition="right"
-      aria-label="Nova Barra de Desafio"
-      [disabled]="!session.activeScene()"
-      (click)="addChallenge()"
-    >
-      <mat-icon>sports_score</mat-icon>
-    </button>
-  }
 
   <!-- Camadas e andares (mestre; andares só na vista isométrica) -->
   @if (session.role() === 'gm') {
@@ -111,7 +89,7 @@
   }
 </nav>
 
-<!-- Submenus (ao lado da barra): o da ferramenta ativa e, se aberto, o de camadas -->
+<!-- Submenus (ao lado da barra): o da ferramenta ativa e, se abertos, o de camadas e o de Componentes de Sistema -->
 <div class="pointer-events-none absolute left-full top-0 ml-2 flex items-start gap-2 [&>*]:pointer-events-auto">
   @switch (session.tool()) {
     @case ('draw') {
@@ -136,5 +114,8 @@
   }
   @if (session.levelsOpen() && session.role() === 'gm') {
     <app-levels-menu class="animate-fade-in" />
+  }
+  @if (systemOpen()) {
+    <app-system-components-menu class="animate-fade-in" (picked)="runComponent($event)" (closed)="systemOpen.set(false)" />
   }
 </div>

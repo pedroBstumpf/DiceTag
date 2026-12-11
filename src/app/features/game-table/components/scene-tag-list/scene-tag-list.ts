@@ -3,10 +3,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SCENE_TAG_MAX_LEVEL, SCENE_TAG_MIN_LEVEL, SCENE_TAG_NAME_MAX, SceneTag } from '../../../../core/models/table-session.model';
 import { TableSessionService } from '../../services/table-session.service';
+import { SCENE_TAG_ICON } from '../../utils/system-components';
 import { LevelDiamond } from '../level-diamond/level-diamond';
 
-/** Ícone dos Rótulos de Cena (barra de ferramentas, janela e coluna da rolagem). */
-export const SCENE_TAG_ICON = 'label';
+/** Ícone dos Rótulos de Cena (definido com os Componentes de Sistema; reexportado aqui para quem já o usa). */
+export { SCENE_TAG_ICON };
 
 /**
  * Lista dos Rótulos de Cena da cena aberta (janela aberta pelo botão da barra esquerda): as
