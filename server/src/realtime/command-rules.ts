@@ -1,6 +1,7 @@
 import {
   addedRefs,
   canEditTableItem,
+  canHoldDocument,
   canPinToQuickbar,
   canSeeLoreItem,
   canRemoveFixedFx,
@@ -10,11 +11,13 @@ import {
   findPlacement,
   hasSheet,
   inventoryHolder,
+  isDocumentDrop,
   isDown,
   isTokenLocked,
   normalizeGuild,
   layerOf,
   levelOf,
+  MAX_NOTE_PAGES,
   MAX_SCENE_TAGS,
   MAX_SKILLS,
   movePathBlocked,
@@ -439,10 +442,24 @@ export const COMMAND_RULES: { [K in TableCommandType]: Rule<K> } = {
     const holder = inventoryHolder(ctx.state, p.sheetId);
     const found = findDrop(ctx.state.scenes, p.dropId);
     if (!holder || !found) return deny('Este item não está mais aqui.');
+    // Documento vira página de Anotações (`pickUpDocument`), nunca item de inventário
+    if (isDocumentDrop(found.drop)) return deny(NOT_ALLOWED);
     if (!canEditEntry(ctx.state, holder.entry, ctx.viewer)) return deny(NOT_ALLOWED);
     // Item da camada Mapa é cenário e o da camada do Mestre é secreto: o jogador não pega
     if (!isGm(ctx) && (layerOf(found.drop) !== 'tokens' || !dropInView(ctx, p.dropId))) return deny(NOT_ALLOWED);
     return holder.sheet.inventory.some((i) => i.id === p.newEntryId) ? deny('Item já existe.') : allow(p);
+  },
+  // Documento do chão: um personagem que a conta edita, e (jogador) só o que ele vê na camada Tokens
+  pickUpDocument: (p, ctx) => {
+    const found = findDrop(ctx.state.scenes, p.dropId);
+    if (!found || !isDocumentDrop(found.drop)) return deny('Este documento não está mais aqui.');
+    const entry = entryOf(ctx.state, p.sheetId);
+    if (!entry || !canHoldDocument(ctx.state, p.sheetId)) return deny('Só personagens guardam documentos.');
+    if (!canEditEntry(ctx.state, entry, ctx.viewer)) return deny(NOT_ALLOWED);
+    if (!isGm(ctx) && (layerOf(found.drop) !== 'tokens' || !dropInView(ctx, p.dropId))) return deny(NOT_ALLOWED);
+    const notes = normalizeSheet(entry.sheet).notes;
+    if (notes.length >= MAX_NOTE_PAGES) return deny('As Anotações deste personagem estão cheias.');
+    return notes.some((n) => n.id === p.page.id) ? deny('Página já existe.') : allow(p);
   },
 
   // Névoa e paredes: do mestre; portas, qualquer um na cena aberta

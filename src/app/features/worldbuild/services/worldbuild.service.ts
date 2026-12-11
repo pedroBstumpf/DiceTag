@@ -433,6 +433,14 @@ export class WorldbuildService {
     if (old) this.deleteBlob(old);
   }
 
+  /** Tira a imagem de um item (ex.: a imagem do documento, usada no token do mapa) e apaga o arquivo. */
+  clearImage(id: string): void {
+    const old = this.byId().get(id)?.blobId;
+    if (!old) return;
+    this.update(id, { blobId: undefined });
+    this.deleteBlob(old);
+  }
+
   /** Troca (ou define) a imagem padrão masculina/feminina de uma Raça e apaga a anterior. */
   async setRaceImage(id: string, field: 'maleBlobId' | 'femaleBlobId', file: File): Promise<void> {
     const old = this.byId().get(id)?.[field];

@@ -64,7 +64,10 @@ export interface WorldItem {
   events?: TimelineEvent[];
   /** timeline: conexões entre eventos. */
   links?: TimelineLink[];
-  /** image / item: id do arquivo da imagem (no item, é opcional). */
+  /**
+   * image / item / document: id do arquivo da imagem (no item e no documento, é opcional; no
+   * documento, é a imagem do token dele no mapa).
+   */
   blobId?: string;
   /** item: etiquetas do cartão (raças antigas também usavam este campo). Padrão: []. */
   tags?: Tag[];

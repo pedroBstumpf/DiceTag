@@ -30,7 +30,8 @@ export {
 } from '../../../src/app/features/game-table/state/permissions';
 export { findPlacement, levelOf, tokenSheetPlacement } from '../../../src/app/features/game-table/state/helpers';
 export { clampLevelIn } from '../../../src/app/features/game-table/state/levels';
-export { findDrop } from '../../../src/app/features/game-table/state/drops';
+export { findDrop, isDocumentDrop } from '../../../src/app/features/game-table/state/drops';
+export { canHoldDocument } from '../../../src/app/features/game-table/state/documents';
 export { layerOf, withLayer } from '../../../src/app/features/game-table/state/layers';
 export { updatePresented, type Presentation, type PresentationChange } from '../../../src/app/features/game-table/state/presentation';
 export { inventoryHolder } from '../../../src/app/features/game-table/state/inventory';
@@ -105,6 +106,7 @@ export {
   GOAL_STEPS,
   MANA_BAR,
   MAX_CHAT_MESSAGES,
+  MAX_NOTE_PAGES,
   MAX_TOKEN_SIZE,
   MIN_TOKEN_SIZE,
   NPC_TOKEN_SHEET,

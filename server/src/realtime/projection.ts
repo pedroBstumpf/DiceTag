@@ -4,6 +4,7 @@ import {
   findPlacement,
   tokenSheetPlacement,
   doorSeen,
+  isDocumentDrop,
   isDown,
   isGuildMember,
   isPointVisible,
@@ -266,7 +267,8 @@ function projectEntry(entry: TableEntry, viewer: Viewer): TableEntry {
  *   mesa mostra a ele, sempre fora da árvore (`parentId: null`, a aba Lore não os lista):
  *   - NPCs do bestiário que ele vê (nome e token, para desenhar os tokens), sem a ficha base;
  *   - Raças (ele escolhe a do personagem na ficha): nome, características e modificadores;
- *   - cartão dos itens citados nos inventários e no chão que ele vê.
+ *   - cartão dos itens citados nos inventários e no chão que ele vê;
+ *   - documentos largados no chão que ele vê (nome e texto, com as imagens).
  *
  * `state` é o estado JÁ PROJETADO para a conta: só os NPCs que ela vê ou controla entram.
  */
@@ -290,6 +292,14 @@ export function projectLore(items: readonly WorldItem[], state: TableState, view
     if (race.type !== 'race' || seen.has(race.id)) continue;
     seen.add(race.id);
     visible.push({ ...summary(race), traits: raceTraitsOf(race), statusMods: race.statusMods });
+  }
+  // Documentos no chão que a conta vê (o estado projetado só traz esses): o texto inteiro, para ler e
+  // pegar, e a imagem do documento (o token no mapa)
+  for (const drop of state.scenes.flatMap((s) => s.drops ?? [])) {
+    const doc = isDocumentDrop(drop) ? byId.get(drop.item.itemId) : undefined;
+    if (doc?.type !== 'document' || seen.has(doc.id)) continue;
+    seen.add(doc.id);
+    visible.push({ ...summary(doc), content: doc.content, blobId: doc.blobId });
   }
   // Itens: os do estado projetado e os do inventário dos NPCs do bestiário que a conta controla
   const controlled = state.entries.filter((e) => controlsNpc(e, viewer)).flatMap((e) => byId.get(e.worldNpcId ?? '')?.sheet?.inventory ?? []);

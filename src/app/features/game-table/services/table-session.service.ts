@@ -52,7 +52,9 @@ import {
   InventoryEntry,
   normalizeSheet,
   defaultToken,
+  NOTE_TITLE_MAX,
   NPC_TOKEN_SHEET,
+  NotePage,
   QUICKBAR_COUNT,
   QUICKBAR_SLOTS,
   Quickbar,
@@ -61,6 +63,7 @@ import {
   isDown,
   withStatusBars,
 } from '../../../core/models/table-session.model';
+import { replaceRichTextBlobIds, richTextBlobIds } from '../../../core/utils/blob-refs';
 import { canPinToQuickbar, emptyQuickbars } from '../state/quickbar';
 import { QuickbarItem, resolveQuickbarSlot } from '../utils/quickbar-slots';
 import { MemoryFileStore } from '../../../core/services/file-store';
@@ -101,7 +104,8 @@ import {
   visionPolygonsOf,
   visionSourcesOf,
 } from '../state/player-view';
-import { copyDrop as copyDroppedItem, findDrop } from '../state/drops';
+import { copyDrop as copyDroppedItem, findDrop, isDocumentDrop } from '../state/drops';
+import { canHoldDocument } from '../state/documents';
 import { inventoryHolder, unitNeedsImageCopy } from '../state/inventory';
 import { worldItemRefs } from '../state/lore';
 import { guildPatchOf } from '../state/guilds';
@@ -2454,7 +2458,8 @@ export class TableSessionService extends SheetStore {
 
   /**
    * Larga um item no mapa, na cena ativa e na camada em foco (centro em `p`):
-   * - do mundo (aba Lore) ou da mesa: só o mestre — um item novo, sem personalização;
+   * - do mundo (aba Lore) ou da mesa: só o mestre — um item novo, sem personalização; um documento
+   *   da Lore vira um documento no chão (`kind: 'document'`), que quem o vê lê e um personagem pega;
    * - do inventário: quem edita a ficha — uma unidade sai dela (com nome, etiquetas e imagem próprios).
    */
   async dropItem(data: ItemDragData, p: Point): Promise<DroppedItem | null> {
@@ -2483,11 +2488,14 @@ export class TableSessionService extends SheetStore {
       if (!tokenSheetPlacement(data.sheetId)) this.pruneItemTags(data.sheetId);
       return this.dropById(dropId)?.drop ?? null;
     }
-    const exists = data.source === 'table' ? this.tableItemById().has(data.itemId) : this.worldbuild.byId().get(data.itemId)?.type === 'item';
+    const worldType = data.source === 'world' ? this.worldbuild.byId().get(data.itemId)?.type : undefined;
+    const isDocument = worldType === 'document';
+    const exists = data.source === 'table' ? this.tableItemById().has(data.itemId) : worldType === 'item' || isDocument;
     if (!this.canManageDrops() || !exists) return null;
     const drop = withLayer<DroppedItem>(
       {
         id: dropId,
+        ...(isDocument && { kind: 'document' as const }),
         x: p.x,
         y: p.y,
         ...(level > 0 && { level }),
@@ -2511,6 +2519,35 @@ export class TableSessionService extends SheetStore {
     if (!inventoryHolder(this.state(), sheetId)) return null;
     this.dispatch('pickUpDrop', { dropId, sheetId, newEntryId: newId() });
     return name;
+  }
+
+  /**
+   * Pega o documento do chão com o personagem `sheetId`: uma página nova nas Anotações dele, com
+   * o nome e o texto do documento, e o documento sai do mapa (o original continua na Lore). As
+   * imagens do texto são copiadas para a mesa: a página não depende do original, que pode mudar ou
+   * sumir. Precisa editar a ficha e ver o documento. Retorna o nome (null = não pegou).
+   */
+  async pickUpDocument(dropId: string, sheetId: string): Promise<string | null> {
+    const drop = this.dropById(dropId)?.drop;
+    if (!drop || !isDocumentDrop(drop) || !this.canSeeDrop(dropId) || !this.sheetAccess(sheetId).edit) return null;
+    const doc = this.worldbuild.byId().get(drop.item.itemId);
+    if (doc?.type !== 'document' || !canHoldDocument(this.state(), sheetId)) return null;
+    const content = await this.copyRichTextImages(doc.content ?? '');
+    // Alguém pode ter pegado o documento enquanto as imagens eram copiadas
+    if (!this.dropById(dropId)) return null;
+    const page: NotePage = { id: newId(), title: doc.name.slice(0, NOTE_TITLE_MAX), content };
+    this.dispatch('pickUpDocument', { dropId, sheetId, page });
+    return doc.name;
+  }
+
+  /** O HTML com cada imagem trocada por uma cópia guardada na mesa (a que não copiar fica como está). */
+  private async copyRichTextImages(html: string): Promise<string> {
+    const copies = new Map<string, string>();
+    for (const blobId of richTextBlobIds(html)) {
+      const copy = await this.files.copy(blobId).catch(() => undefined);
+      if (copy) copies.set(blobId, copy);
+    }
+    return replaceRichTextBlobIds(html, copies);
   }
 
   /** Mestre: move o item no mapa. */
@@ -2539,9 +2576,15 @@ export class TableSessionService extends SheetStore {
 
   /**
    * Quem pode pegar um item: personagens (mestre: todos; jogador: os dele) e tokens de NPC que a
-   * conta controla, na cena ativa. Ordem: quem age primeiro, depois os mais próximos do item.
+   * conta controla, na cena ativa (documento: só personagens, que têm Anotações). Ordem: quem age
+   * primeiro, depois os mais próximos do item.
    */
   pickupCandidates(drop: DroppedItem): PickupCandidate[] {
+    const all = this.itemPickupCandidates(drop);
+    return isDocumentDrop(drop) ? all.filter((c) => !c.sheetId.startsWith(NPC_TOKEN_SHEET)) : all;
+  }
+
+  private itemPickupCandidates(drop: DroppedItem): PickupCandidate[] {
     const grid = this.activeScene()?.gridSize ?? 70;
     const level = levelOf(drop);
     const near = (t: ResolvedToken) =>

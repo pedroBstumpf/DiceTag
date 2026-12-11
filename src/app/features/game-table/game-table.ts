@@ -26,6 +26,8 @@ import { EquippedItemWindow, parseEquippedWindow } from './components/equipped-i
 import { OnlinePlayers } from './components/online-players/online-players';
 import { ChallengeBars } from './components/challenge-bars/challenge-bars';
 import { DROP_WINDOW, DropWindow } from './components/drop-window/drop-window';
+import { DropDocumentWindow } from './components/drop-document-window/drop-document-window';
+import { isDocumentDrop } from './state/drops';
 import { itemSources } from './components/sheet-inventory/sheet-inventory';
 import { inventoryRow } from './utils/inventory';
 import { TableItemWindow } from './components/table-item-window/table-item-window';
@@ -61,7 +63,24 @@ interface WindowContent {
   icon: string;
   color: string;
   /** Tipo de conteúdo, usado para escolher o componente. */
-  type: 'entry' | 'sheet' | 'guild' | 'token' | 'equipped' | 'table-item' | 'drop' | 'document' | 'timeline' | 'image' | 'item' | 'npc' | 'race' | 'streamer' | 'skills' | 'scene-tags';
+  type:
+    | 'entry'
+    | 'sheet'
+    | 'guild'
+    | 'token'
+    | 'equipped'
+    | 'table-item'
+    | 'drop'
+    | 'drop-document'
+    | 'document'
+    | 'timeline'
+    | 'image'
+    | 'item'
+    | 'npc'
+    | 'race'
+    | 'streamer'
+    | 'skills'
+    | 'scene-tags';
 }
 
 /** Prefixo do id das janelas "Token" (token:<id do token colocado>). */
@@ -91,6 +110,7 @@ const SHOW_TARGETS: Partial<Record<WindowContent['type'], readonly ShowTarget[]>
   race: STREAM_ONLY,
   'table-item': STREAM_ONLY,
   drop: STREAM_ONLY,
+  'drop-document': STREAM_ONLY,
   equipped: STREAM_ONLY,
 };
 /** Janelas que podem ir à transmissão (a visão do streamer só exibe estas). */
@@ -107,6 +127,7 @@ const WINDOW_SIZES: Record<WindowContent['type'], { width: number; height: numbe
   equipped: { width: 420, height: 600 },
   'table-item': { width: 420, height: 600 },
   drop: { width: 420, height: 680 },
+  'drop-document': { width: 720, height: 640 },
   document: { width: 720, height: 600 },
   timeline: { width: 620, height: 560 },
   image: { width: 720, height: 520 },
@@ -176,6 +197,7 @@ const PEEK_SIDE_SPACE = 360;
     EquippedItemWindow,
     TableItemWindow,
     DropWindow,
+    DropDocumentWindow,
     WorldNpcSheet,
     DocumentEditor,
     TimelineEditor,
@@ -420,6 +442,12 @@ export class GameTablePage {
       const dropId = id.slice(DROP_WINDOW.length);
       const drop = this.session.dropById(dropId)?.drop;
       if (!drop || !(trusted || this.session.canSeeDrop(dropId))) return null;
+      // Documento da Lore no chão: abre o texto (jogador: só leitura, mesmo em pasta não revelada)
+      if (isDocumentDrop(drop)) {
+        const meta = WORLD_ITEM_META.document;
+        const doc = this.worldbuild.byId().get(drop.item.itemId);
+        return { title: doc?.name ?? 'Documento', icon: meta.icon, color: meta.color, type: 'drop-document' };
+      }
       const name = inventoryRow(drop.item, itemSources(this.worldbuild, this.session)).name;
       return { title: name, icon: 'inventory_2', color: 'text-amber-300', type: 'drop' };
     }

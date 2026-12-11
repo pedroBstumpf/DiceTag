@@ -294,6 +294,9 @@
     @case ('drop') {
       <app-drop-window [dropId]="dropOf(id)" (closed)="closeWindow(id)" />
     }
+    @case ('drop-document') {
+      <app-drop-document-window [dropId]="dropOf(id)" (closed)="closeWindow(id)" />
+    }
     @case ('streamer') {
       <app-streamer-panel [tableId]="this.id()" [map]="map()" />
     }
