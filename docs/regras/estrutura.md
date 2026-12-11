@@ -40,7 +40,7 @@ src/
     │       utils/file-name.ts          # uploadName: nome com extensão coerente para o servidor + spec
     │       utils/image-metadata.ts     # tira EXIF/XMP/IPTC de JPEG, PNG e WebP antes do envio + spec
     │       utils/image-compression.ts  # PNG/JPEG grandes viram WebP antes do envio (canvas, sem biblioteca) + spec
-    │       utils/blob-refs.ts          # ids de arquivo citados (campos *blobId), usado também no servidor + spec
+    │       utils/blob-refs.ts          # ids de arquivo citados (campos *blobId e imagens do texto rico), usado também no servidor + spec
     │       utils/sheet-lists.ts        # listas da ficha/guilda por item (lists: diferença, aplicação, rajadas), também no servidor + spec
     │       utils/sheet-history.ts      # desfazer/refazer da ficha: passos, gestos, valores por item, pilhas + spec
     ├── shared/                 # reutilizável entre features
@@ -52,7 +52,7 @@ src/
     │   ├── utils/undo-keys.ts          # Ctrl+Z / Ctrl+Y de painel com histórico próprio (a ficha) + spec
     │   ├── components/tag-editor/      # lista editável de etiquetas (cor, texto, nível): token, ficha, item
     │   ├── components/library-picker/  # escolher arquivos da biblioteca sem sair da mesa
-    │   ├── components/rich-text-editor/ # Tiptap + barra de formatação (documentos e anotações da ficha)
+    │   ├── components/rich-text-editor/ # Tiptap + barra de formatação (documentos e anotações da ficha); rich-image.ts = imagem pelo id do arquivo
     │   ├── directives/auto-focus.directive.ts
     │   ├── services/
     │   │   ├── window-manager.service.ts  # abre/fecha/foca janelas (fornecido por página)
@@ -90,7 +90,7 @@ src/
             │   └── voice.service.ts          # voz da mesa online: microfone → Opus → sala; vozes recebidas → worklet
             ├── state/                  # puro + specs: comandos (estado, payload) → estado, permissões, visão
             │   ├── commands.ts         # TABLE_COMMANDS, TableCommand, applyCommand (catálogo de comandos)
-            │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
+            │   ├── scenes.ts levels.ts entries.ts tokens.ts drops.ts inventory.ts documents.ts fog.ts drawings.ts notes.ts chat.ts lore.ts
             │   ├── challenges.ts       # Barras de Desafio (criar, alterar por campo, remover; clampChallenge) + spec
             │   ├── scene-tags.ts       # Rótulos de Cena (criar, alterar por campo, remover; clampSceneTag) + spec
             │   ├── skills.ts           # Habilidades da mesa (addSkill, updateSkill, removeSkill) e skillSlotsChangeAllowed + spec
@@ -120,13 +120,15 @@ src/
             │   ├── voice-frame.ts      # formato dos quadros binários de voz (cliente e repassado), usado também no servidor + spec
             │   ├── voice.ts            # voz: "falando" com histerese, dono de cada voz, suporte do navegador, erros + spec
             │   ├── guild-hierarchy.ts  # linhas e cards da Hierarquia da guilda (até 7 por linha) + spec
+            │   ├── system-components.ts # Componentes de Sistema: componentes de cada sistema de regras, por papel + spec
             │   └── effects.ts          # buildFx: os 20 efeitos descritos como dados (partes SVG + animações)
             └── components/
                 ├── map-stage/          # ORQUESTRADOR do mapa: zoom, pan, tela↔mundo, roteamento por ferramenta, WASD
                 ├── map-layers/         # camadas dentro do "mundo": drawings, notes, drops, fog, tokens, doors, walls, sound-zones, fx
                 ├── scene-bar/          # barra superior: pastas e abas de cenas, vista isométrica (mestre)
                 ├── levels-menu/        # painel "Camadas" (mestre): camada de trabalho, mover para camada e andares (isométrica)
-                ├── tool-bar/           # barra esquerda: ferramentas (TABLE_TOOLS) + submenus
+                ├── tool-bar/           # barra esquerda: ferramentas (TABLE_TOOLS), Componentes de Sistema + submenus
+                ├── system-components-menu/ # submenu "Componentes de Sistema" (componentes de cada sistema de regras)
                 ├── draw-menu/ fog-menu/ fx-menu/  # submenus .glass das ferramentas Desenhar, Névoa e Efeitos
                 ├── fx-picker/          # escolha de forma + cor de efeito (submenu e automação)
                 ├── side-panel/         # barra direita: Chat, Fichas, Lore, Sons, Ações
@@ -137,7 +139,7 @@ src/
                 ├── sound-list/         # aba Sons: mixer em árvore de pastas
                 ├── sound-zone-menu/    # submenu da ferramenta Som ambiente
                 ├── action-bar/         # barra inferior: 10 espaços de ações (teclas 1–0) + botão "Rolar"
-                ├── map-menu/           # botão direito no fundo do mapa: Ferramentas, Automações e Mapa (ContextMenu)
+                ├── map-menu/           # botão direito no fundo do mapa: Ferramentas, Componentes de Sistema, Automações e Mapa (ContextMenu)
                 ├── online-players/     # canto inferior esquerdo: quem está na mesa online (cards recolhíveis) + microfone
                 ├── immersive-rails/    # modo imersivo: faixas finas de ícones (topo, direita, baixo) que abrem uma peça por vez
                 ├── challenge-bars/     # Barras de Desafio da cena (presas à tela; mestre arrasta, configura e marca)
@@ -155,6 +157,7 @@ src/
                 ├── equipped-item-window/ # janela do cartão de um item equipado (lista "Equipados" da aba Ficha)
                 ├── table-item-window/  # janela do cartão de um item criado na mesa (aba Lore)
                 ├── drop-window/        # janela de um item largado no mapa: cartão + "Pegar com"
+                ├── drop-document-window/ # janela de um documento largado no mapa: texto (jogador lê) + "Pegar com" (vira página de Anotações)
                 ├── sheet-notes/        # aba Anotações: caderno com páginas (RichTextEditor)
                 ├── level-pips/         # seletor de nível 1–6 em losangos (relações, objetivo)
                 ├── token-editor/       # editor de tamanho, visão, barras e etiquetas

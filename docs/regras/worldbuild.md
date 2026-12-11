@@ -28,6 +28,19 @@ atualize aqui quando a regra mudar.
 - **Abas do explorador** (ícones com o nome na dica e contador; `LIST_VIEWS` em `explorer.ts`): **Arquivos** (árvore) e
   uma lista plana por tipo — Itens, NPCs, Raças, Linhas do tempo, Documentos e Mapas —, com busca e botão "Novo"
   (em Mapas, envia imagens); a aba Arquivos tem "Nova pasta". Valem no Worldbuild e na janela de explorador da mesa.
+- **Imagens no texto rico** (documentos do mundo e páginas de Anotações das fichas): nó próprio do Tiptap (`RichImage`,
+  `shared/components/rich-text-editor/rich-image.ts`), sem biblioteca nova. No HTML a imagem é só
+  `<img data-blob-id="<id>">` (`RICH_TEXT_IMAGE_ATTR`), sem `src`: a tela busca o arquivo pelo id (`BlobUrlService.load`)
+  e mostra um quadro tracejado se ele não chegar. Entra pelo botão da barra do editor, colando ou arrastando arquivos de
+  imagem; só onde quem usa o editor passa `uploadImage` (documento: arquivo do **mundo**, `storeBlob`; Anotações:
+  arquivo da **mesa**, `uploadNoteImage`). O servidor limpa o HTML aceitando `img` só com esse atributo e um id válido
+  (`security/rich-text.ts`). Os ids citados no texto contam como arquivos em uso (`collectBlobIds` lê o campo `content`;
+  `richTextBlobIds`): a limpeza de arquivos não os apaga e o jogador baixa os do que recebe. Apagar o documento ou a
+  página não apaga as imagens na hora (o mesmo id pode ter sido colado em outro texto): a limpeza do servidor cuida delas.
+- **Imagem do documento** (`WorldItem.blobId` no documento, opcional): miniatura em formato de página ao lado do título
+  no `DocumentEditor` (enviar/trocar: `setImage`, que apaga a anterior; tirar: `clearImage`; em só leitura aparece só se
+  existir). É a imagem do token do documento no mapa (`mesa-de-jogo.md`, "Documentos no mapa"); excluir o documento a
+  apaga (`worldItemBlobIds`).
 - **Itens do mundo:** aba **Itens** do explorador; itens também ficam na árvore. O cartão (`ItemCard`) é editável na janela do item e só
   leitura no inventário da ficha. Trocar a imagem usa `setImage` (apaga a anterior). Como os demais itens, aparecem
   na aba Lore da mesa e abrem em janela lá.

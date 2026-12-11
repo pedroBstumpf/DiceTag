@@ -217,8 +217,9 @@ atualize aqui quando a regra mudar.
     SHA-256 e tamanho) é guardado uma vez, na chave do primeiro envio (`files.content_key`, migração 6). Apagar um registro
     só apaga o conteúdo quando nenhum outro aponta para ele. Na subida, `maintain()` junta repetidos antigos e apaga
     conteúdo sem registro. A cota conta cada registro.
-  - **Sem uso:** `sweepUnusedFiles` (na subida e uma vez por dia) junta os ids citados em campos `*blobId`
-    (`collectBlobIds`, `core/utils/blob-refs.ts`) de todos os estados de mesa (gravados e das salas abertas) e itens de
+  - **Sem uso:** `sweepUnusedFiles` (na subida e uma vez por dia) junta os ids citados em campos `*blobId` e nas imagens
+    do texto rico (`<img data-blob-id>` no campo `content` de documentos e páginas de Anotações; nunca em texto comum,
+    como o chat) (`collectBlobIds`, `core/utils/blob-refs.ts`) de todos os estados de mesa (gravados e das salas abertas) e itens de
     mundo. Arquivo não citado ganha `files.unused_since`; citado de novo, perde; sem uso há mais de `FILES_UNUSED_DAYS`
     (30), sai. O backup guarda os cifrados que já copiou.
   - **Quem baixa** (`services/file-access.ts`): além do filtro do banco (quem enviou, membro da mesa ou de uma mesa do
@@ -228,7 +229,8 @@ atualize aqui quando a regra mudar.
 - **Mundo da mesa online** (`WorldbuildService.openOnline`/`closeOnline`): as mesmas telas, com os itens vindos do
   servidor. O dono (mestre) lê e grava o mundo (`/worlds/:id/items`, um item por vez, agrupado em 1 s, com nova tentativa
   se a conexão falhar). O jogador lê `/tables/:id/lore` (`projectLore`: pastas reveladas + o mínimo do que a mesa mostra a
-  ele, fora da árvore: NPCs à vista, Raças e o cartão dos itens que aparecem para ele) e busca de novo com a mensagem
+  ele, fora da árvore: NPCs à vista, Raças, o cartão dos itens que aparecem para ele e o texto e a imagem dos documentos
+  largados no chão que ele vê) e busca de novo com a mensagem
   `world` ou quando `loreNeeds` muda. Quem controla um NPC do bestiário grava por `PATCH /tables/:id/npcs/:itemId`.
 - **Versão dos itens do mundo** (issue #73): cada item tem versão no banco (`world_items.version`, sobe a cada gravação).
   O dono grava com `?version=<lida>` (0 = item novo); se o item mudou em outro lugar (outra aba, o jogador que controla

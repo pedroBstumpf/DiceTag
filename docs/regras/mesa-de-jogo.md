@@ -97,6 +97,24 @@ atualize aqui quando a regra mudar.
   e ver o item. Mestre (`canManageDrops`): arrasta, muda a quantidade e "Tirar do mapa" (apaga a imagem). Jogador com
   névoa só vê os que algum token enxerga agora (`visibleDropsFor`). Excluir cena/mesa apaga as imagens; excluir andar
   desce os itens dele.
+- **Documentos no mapa** (`DroppedItem.kind: 'document'`, `item.itemId` = id do documento no mundo; `isDocumentDrop` em
+  `state/drops.ts`): o **mestre** arrasta um documento do explorador da aba Lore até o mapa (`dropItem` reconhece o tipo
+  do item do mundo). No mapa é um item no chão como os outros (cor, tamanho, camada, ordem, copiar/colar, Delete), sem
+  quantidade, mas desenhado como **token retangular em formato de página** (largura = 3/4 da altura, `PAGE_RATIO` em
+  `drops-layer`; o `size` vale para a altura) com a **imagem do documento** (`WorldItem.blobId`, escolhida ao lado do
+  título no editor do documento; sem imagem, o ícone `description`). A imagem vem do documento, não do item no chão:
+  trocá-la na Lore troca o token. **Duplo clique** abre a janela `DropDocumentWindow` (tipo
+  `drop-document`, id `drop:<id>`): o texto do documento, **só leitura para o jogador** — mesmo em pasta não revelada:
+  estar à vista no mapa basta (o servidor manda o texto e a imagem em `projectLore` só enquanto o jogador vê o
+  documento) — e
+  editável para o mestre (é o documento da Lore). Embaixo, **"Pegar com"**: só **personagens** (`canHoldDocument`; NPC e
+  guilda não pegam), os da conta (mestre: todos), quem age primeiro e depois os mais próximos. Pegar
+  (`session.pickUpDocument`): as imagens do texto são copiadas para a mesa (`files.copy` + `replaceRichTextBlobIds`) e
+  o comando **`pickUpDocument { dropId, sheetId, page }`** (`state/documents.ts` + spec) põe a página (id novo, nome do
+  documento, texto) no fim das Anotações do personagem e tira o documento do mapa; o original fica na Lore. Recusa
+  caderno cheio (`MAX_NOTE_PAGES`) e página repetida. `pickUpDrop` nunca leva um documento ao inventário. Servidor
+  (`command-rules.ts`): personagem que a conta edita; jogador só na camada Tokens e com o documento à vista (`dropInView`),
+  como os itens; a página chega limpa pelo esquema (`notePage`). Sem Ctrl+Z (como pegar item).
 - **Grade:** escondida (menu da cena: "Remover grade") = tokens e paredes se movem livres; visível = alinham (Shift = livre).
   Não há botão nem atalho de grade na barra de ferramentas.
 - **Papel (`role`)**: vem da conta (dono = mestre, convite = jogador) e o servidor confere cada comando (sem sala, nos
@@ -236,9 +254,9 @@ atualize aqui quando a regra mudar.
   transformação têm Ctrl+Z (`inverseOf`).
 - **Botão direito no fundo do mapa** (mestre e jogador; `MapMenu`, `components/map-menu/`, sobre o `ContextMenu` genérico
   de `shared/`): o `MapStage` emite `backgroundMenu` no `contextmenu` do fundo (token e item no chão param o evento antes;
-  campos de texto ficam com o menu do navegador; no meio de um gesto não abre). Três grupos, abertos ao passar o mouse:
-  **Ferramentas** (as de `TABLE_TOOLS` do papel, com a tecla e a ligada em dourado, + Habilidades da mesa, Rótulos de
-  Cena e, no mestre, Nova Barra de Desafio), **Automações** (os espaços com objeto da Quickbar à mostra, com a tecla 1–0,
+  campos de texto ficam com o menu do navegador; no meio de um gesto não abre). Grupos abertos ao passar o mouse:
+  **Ferramentas** (as de `TABLE_TOOLS` do papel, com a tecla e a ligada em dourado), **Componentes de Sistema** (os
+  mesmos do submenu da barra, ver abaixo; um divisor entre sistemas), **Automações** (os espaços com objeto da Quickbar à mostra, com a tecla 1–0,
   e "Rolar dados") e **Mapa** (Enquadrar para todos; mestre com cena aberta: grade, vista isométrica, Camadas do mapa na
   isométrica, trocar a imagem do mapa e, com a biblioteca, mapa da biblioteca). Escolher Desenhar, Névoa, Efeitos, Som ou
   Camadas mostra a barra de ferramentas se estiver escondida (as opções ficam ao lado dela); "Rolar dados" mostra a barra
@@ -306,6 +324,19 @@ atualize aqui quando a regra mudar.
 - `Scene.notes: MapNote { x, y, title, text, color, gmOnly }`. Clique com a ferramenta Anotação cria;
   marcadores arrastáveis com Anotação ou Selecionar; clique abre o popover; Esc fecha.
 
+## Componentes de Sistema (`utils/system-components.ts` + spec, `SystemComponentsMenu`)
+- Ferramentas próprias de um **sistema de regras** (não do VTT em geral), fora da lista de ferramentas: um botão só na
+  barra de ferramentas (`extension`, "Componentes de Sistema") abre ao lado dela um submenu com os componentes,
+  agrupados pelo nome do sistema; escolher um faz a ação e fecha o submenu. O botão leva o selo com o número de
+  Rótulos de Cena da cena aberta. No botão direito do fundo do mapa, o grupo "Componentes de Sistema" traz os mesmos.
+- `GAME_SYSTEM_COMPONENTS`: lista de sistemas `{ id, name, components }`; componente = `{ id, icon, label, gmOnly?,
+  needsScene? }`, e cada `SystemComponentId` tem a ação dele na barra (`ToolBar.runComponent`) e no `MapMenu`.
+  `systemComponentsFor(role)` tira os `gmOnly` do jogador e os sistemas que ficam vazios.
+- Hoje só há o **Sistema Próprio** (Habilidades da mesa, Rótulos de Cena, Nova Barra de Desafio — esta só do mestre e
+  com cena aberta), mostrado em todas as mesas: `GameTable.system` é texto livre e ainda não escolhe os componentes.
+  **Sistema novo:** entra em `GAME_SYSTEM_COMPONENTS` com os componentes dele (id novo em `SystemComponentId` + a ação
+  na barra e no menu); quando houver mais de um, ligar a escolha ao sistema da mesa.
+
 ## Barras de Desafio (`Scene.challenges`, `state/challenges.ts` + spec, `ChallengeBars`)
 - Faixa horizontal **presa à tela** (não acompanha zoom nem arraste do mapa), à frente do mapa e abaixo das barras da
   mesa e das janelas (`app-challenge-bars`, `z-[5]` em `game-table.html`). É da **cena**: trocar de cena mostra as dela.
@@ -316,7 +347,7 @@ atualize aqui quando a regra mudar.
   (largura mínima `CHALLENGE_MIN_WIDTH`, e no mínimo 16rem na tela). `clampChallenge` mantém tudo nos limites (avanço
   nunca acima do nível, barra dentro da tela). Ao abrir, `normalizeState` passa as barras por `validChallenges`: barra
   gravada sem id, título, personagens ou números válidos é descartada (aparecia como faixa vazia "Nível" em 0,0, sem controles).
-- **Só o mestre** cria (botão `sports_score` na barra de ferramentas, abaixo das ferramentas: cria no meio da tela e abre
+- **Só o mestre** cria ("Nova Barra de Desafio", em Componentes de Sistema: cria no meio da tela e abre
   a configuração, que aparece **acima** da barra), arrasta (alça à esquerda), redimensiona (borda direita, só a largura), marca o avanço (clique no
   losango marca até ele; no último aceso, desmarca só ele: `progressAfterClick`) e configura no painel da engrenagem
   (título — enviado no `change`, não por tecla —, nível com −/+, "Atribuída a" em grupos Personagens/NPCs/Guildas,
@@ -331,8 +362,8 @@ atualize aqui quando a regra mudar.
 - Condições da **cena** ("Escuridão", "Chuva forte"): `SceneTag { id, name, level }`, nível de 1 a 12
   (`SCENE_TAG_MIN_LEVEL`/`SCENE_TAG_MAX_LEVEL`), nome até `SCENE_TAG_NAME_MAX`, até `MAX_SCENE_TAGS` = 50 por cena.
   `clampSceneTag` mantém o nível inteiro nos limites e apara o nome.
-- Botão `label` (`SCENE_TAG_ICON`) na barra de ferramentas, abaixo do de Habilidades, com o número de rótulos da cena
-  aberta → janela `scene-tags` ("Rótulos de Cena", `FloatingWindow`: arrasta e redimensiona). Lista simples da cena
+- Item `label` (`SCENE_TAG_ICON`) em Componentes de Sistema (o botão do grupo leva o número de rótulos da cena
+  aberta) → janela `scene-tags` ("Rótulos de Cena", `FloatingWindow`: arrasta e redimensiona). Lista simples da cena
   aberta: o **mestre** cria (nome + losango de nível, Enter), renomeia (no `change`), muda o nível no losango e exclui;
   o **jogador** vê a lista só para leitura.
 - **Na rolagem** ("Rolar", `QuickRoll`): coluna "Rótulos de Cena" com os mesmos rótulos para todos os personagens
