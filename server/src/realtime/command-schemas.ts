@@ -323,7 +323,18 @@ const stroke = z.strictObject({
 const noteFields = { x: coord, y: coord, title: text(200), text: text(20_000), color, gmOnly: z.boolean() };
 const note = z.strictObject({ id, ...noteFields });
 
-const drop = z.strictObject({ id, x: coord, y: coord, level: level.optional(), layer: storedLayer.optional(), size: size.optional(), color: color.optional(), item: inventoryEntry });
+const drop = z.strictObject({
+  id,
+  // Documento da Lore no chão (ausente = item)
+  kind: z.literal('document').optional(),
+  x: coord,
+  y: coord,
+  level: level.optional(),
+  layer: storedLayer.optional(),
+  size: size.optional(),
+  color: color.optional(),
+  item: inventoryEntry,
+});
 
 const fixedFx = z.strictObject({
   id,
@@ -522,6 +533,8 @@ export const COMMAND_SCHEMAS = {
   transferItem: z.strictObject({ fromId: sheetRef, inventoryId: id, toId: sheetRef, newEntryId: id, cost: z.number().min(0).max(1e9).optional(), blobId: id.optional() }),
   dropFromInventory: z.strictObject({ sceneId: id, sheetId: sheetRef, inventoryId: id, dropId: id, itemEntryId: id, x: coord, y: coord, level: level.optional(), layer: storedLayer.optional(), blobId: id.optional() }),
   pickUpDrop: z.strictObject({ dropId: id, sheetId: sheetRef, newEntryId: id }),
+  // Documento pego do chão: a página pronta (texto rico limpo pelo `notePage`) vai para as Anotações do personagem
+  pickUpDocument: z.strictObject({ dropId: id, sheetId: id, page: notePage }),
   // Névoa e paredes
   setFog: z.strictObject({ sceneId: id, enabled: z.boolean() }),
   setFogMemory: z.strictObject({ sceneId: id, memory: z.boolean() }),

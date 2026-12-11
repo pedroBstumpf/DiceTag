@@ -316,8 +316,8 @@ export class Explorer {
     this.draggedId = item.id;
     event.dataTransfer.setData('text/plain', item.name);
     event.dataTransfer.effectAllowed = 'copyMove';
-    // Na mesa, itens (cartões) também podem ser largados no mapa
-    if (item.type === 'item') {
+    // Na mesa, itens (cartões) e documentos também podem ser largados no mapa
+    if (item.type === 'item' || item.type === 'document') {
       const data: ItemDragData = { source: 'world', itemId: item.id };
       event.dataTransfer.setData(ITEM_DRAG_TYPE, JSON.stringify(data));
     }

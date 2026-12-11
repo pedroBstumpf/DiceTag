@@ -6,15 +6,16 @@ import { ContextMenu, ContextMenuItem, ContextMenuPoint } from '../../../../shar
 import { LibraryPicker } from '../../../../shared/components/library-picker/library-picker';
 import { TableSessionService } from '../../services/table-session.service';
 import { QuickbarAction } from '../../utils/quickbar-slots';
-import { SCENE_TAG_ICON } from '../scene-tag-list/scene-tag-list';
+import { SYSTEM_COMPONENTS_ICON, SystemComponentId, systemComponentsFor } from '../../utils/system-components';
 import { TABLE_TOOLS, toolAllowed } from '../tool-bar/tool-bar';
 
 /** Ferramentas cujas opções aparecem ao lado da barra de ferramentas (escolhê-las pelo menu mostra a barra). */
 const TOOLS_WITH_OPTIONS = new Set<TableTool>(['draw', 'fog', 'fx', 'sound']);
 
 /**
- * Menu do botão direito no fundo do mapa (mestre e jogador), aberto no ponto do clique, com três
- * grupos que abrem ao passar o mouse: Ferramentas (as da barra lateral, sem Enquadrar e Camadas),
+ * Menu do botão direito no fundo do mapa (mestre e jogador), aberto no ponto do clique, com grupos
+ * que abrem ao passar o mouse: Ferramentas (as da barra lateral, sem Enquadrar e Camadas),
+ * Componentes de Sistema (os mesmos do submenu da barra: `utils/system-components.ts`),
  * Automações (os espaços da Quickbar à mostra e o "Rolar") e Mapa (enquadrar e, para o mestre, as
  * opções da cena aberta: grade, vista isométrica, camadas e trocar a imagem). Útil sobretudo no
  * modo imersivo. Token e item no chão têm o menu deles (`TokenMenu`).
@@ -53,20 +54,25 @@ export class MapMenu {
   /** Cena que vai receber a imagem escolhida no seletor. */
   private replaceTarget: string | null = null;
 
-  /** Os três grupos do menu. */
-  readonly items = computed<ContextMenuItem[]>(() => [
-    { id: 'tools', icon: 'handyman', label: 'Ferramentas', children: this.toolItems() },
-    { id: 'automations', icon: 'bolt', label: 'Automações', children: this.automationItems() },
-    { id: 'map', icon: 'map', label: 'Mapa', children: this.mapItems() },
-  ]);
+  /** Os grupos do menu ("Componentes de Sistema" só aparece se o papel usa algum). */
+  readonly items = computed<ContextMenuItem[]>(() => {
+    const groups: ContextMenuItem[] = [{ id: 'tools', icon: 'handyman', label: 'Ferramentas', children: this.toolItems() }];
+    const components = this.componentItems();
+    if (components.length) groups.push({ id: 'system', icon: SYSTEM_COMPONENTS_ICON, label: 'Componentes de Sistema', children: components });
+    groups.push(
+      { id: 'automations', icon: 'bolt', label: 'Automações', children: this.automationItems() },
+      { id: 'map', icon: 'map', label: 'Mapa', children: this.mapItems() },
+    );
+    return groups;
+  });
 
   // --- Ferramentas -----------------------------------------------------------
 
-  /** As ferramentas do papel atual e os atalhos da barra lateral (Enquadrar e Camadas ficam em "Mapa"). */
+  /** As ferramentas do papel atual (Enquadrar e Camadas ficam em "Mapa"). */
   private readonly toolItems = computed<ContextMenuItem[]>(() => {
     const role = this.session.role();
     const current = this.session.tool();
-    const tools: ContextMenuItem[] = TABLE_TOOLS.filter((t) => toolAllowed(t, role)).map((t) => ({
+    return TABLE_TOOLS.filter((t) => toolAllowed(t, role)).map((t) => ({
       id: t.id,
       icon: t.icon,
       label: t.label,
@@ -74,27 +80,38 @@ export class MapMenu {
       active: current === t.id,
       run: () => this.pickTool(t.id),
     }));
-    const tags = this.session.sceneTags().length;
-    tools.push(
-      { id: 'skills', icon: 'military_tech', label: 'Habilidades da mesa', divider: true, run: () => this.skillsOpened.emit() },
-      { id: 'scene-tags', icon: SCENE_TAG_ICON, label: 'Rótulos de Cena', hint: tags ? String(tags) : undefined, run: () => this.sceneTagsOpened.emit() },
-    );
-    if (role === 'gm') {
-      tools.push({
-        id: 'challenge',
-        icon: 'sports_score',
-        label: 'Nova Barra de Desafio',
-        disabled: !this.session.activeScene(),
-        run: () => this.addChallenge(),
-      });
-    }
-    return tools;
   });
 
   /** Liga a ferramenta; as que têm opções mostram a barra de ferramentas (onde as opções aparecem). */
   private pickTool(tool: TableTool): void {
     this.session.tool.set(tool);
     if (TOOLS_WITH_OPTIONS.has(tool)) this.session.showPanel('tools');
+  }
+
+  // --- Componentes de Sistema -------------------------------------------------------
+
+  /** Os componentes de cada sistema do papel atual (um divisor entre sistemas). */
+  private readonly componentItems = computed<ContextMenuItem[]>(() => {
+    const tags = this.session.sceneTags().length;
+    const noScene = !this.session.activeScene();
+    return systemComponentsFor(this.session.role()).flatMap((system, s) =>
+      system.components.map((c, i) => ({
+        id: `${system.id}-${c.id}`,
+        icon: c.icon,
+        label: c.label,
+        hint: c.id === 'scene-tags' && tags ? String(tags) : undefined,
+        disabled: !!c.needsScene && noScene,
+        divider: s > 0 && i === 0,
+        run: () => this.runComponent(c.id),
+      })),
+    );
+  });
+
+  /** A ação de cada componente (a mesma do submenu da barra de ferramentas). */
+  private runComponent(id: SystemComponentId): void {
+    if (id === 'skills') this.skillsOpened.emit();
+    else if (id === 'scene-tags') this.sceneTagsOpened.emit();
+    else this.addChallenge();
   }
 
   /** Cria uma Barra de Desafio na cena aberta e já abre a configuração dela (como na barra lateral). */

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SCENE_LAYER_META, TableRole, TableTool } from '../../../../core/models/table-session.model';
@@ -7,8 +7,9 @@ import { DrawMenu } from '../draw-menu/draw-menu';
 import { FogMenu } from '../fog-menu/fog-menu';
 import { FxMenu } from '../fx-menu/fx-menu';
 import { LevelsMenu } from '../levels-menu/levels-menu';
-import { SCENE_TAG_ICON } from '../scene-tag-list/scene-tag-list';
+import { SYSTEM_COMPONENTS_ICON, SystemComponentId } from '../../utils/system-components';
 import { SoundZoneMenu } from '../sound-zone-menu/sound-zone-menu';
+import { SystemComponentsMenu } from '../system-components-menu/system-components-menu';
 
 /** Definição de uma ferramenta exibida na barra. */
 export interface ToolDef {
@@ -43,15 +44,16 @@ export function toolAllowed(tool: ToolDef, role: TableRole): boolean {
 
 /**
  * Barra de ferramentas (lateral esquerda da mesa):
- * ferramentas de mapa, Habilidades da mesa, Rótulos de Cena, Barra de Desafio (mestre) e enquadrar o mapa (a grade fica nas opções da
- * cena; o zoom, na roda do mouse e nas teclas + e -).
+ * ferramentas de mapa, Componentes de Sistema (as ferramentas próprias do sistema de regras, num
+ * submenu: Habilidades da mesa, Rótulos de Cena e Barra de Desafio), camadas (mestre) e enquadrar o
+ * mapa (a grade fica nas opções da cena; o zoom, na roda do mouse e nas teclas + e -).
  * Ferramentas com opções (ex.: Névoa) abrem um submenu ao lado da barra.
  * No modo imersivo (`compact`) vira uma faixa fina, translúcida até o mouse chegar, sem o botão de esconder.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-tool-bar',
-  imports: [MatIconModule, MatTooltipModule, DrawMenu, FogMenu, FxMenu, LevelsMenu, SoundZoneMenu],
+  imports: [MatIconModule, MatTooltipModule, DrawMenu, FogMenu, FxMenu, LevelsMenu, SoundZoneMenu, SystemComponentsMenu],
   templateUrl: './tool-bar.html',
 })
 export class ToolBar {
@@ -70,10 +72,31 @@ export class ToolBar {
   readonly skillsOpened = output();
   /** Abrir os Rótulos de Cena da cena aberta (janela da página). */
   readonly sceneTagsOpened = output();
-  protected readonly sceneTagIcon = SCENE_TAG_ICON;
+
+  // --- Componentes de Sistema -----------------------------------------------------
+
+  protected readonly systemIcon = SYSTEM_COMPONENTS_ICON;
+  /** Submenu "Componentes de Sistema" aberto (só nesta barra). */
+  readonly systemOpen = signal(false);
+
+  /** Faz a ação do componente escolhido no submenu e o fecha. */
+  runComponent(id: SystemComponentId): void {
+    this.systemOpen.set(false);
+    switch (id) {
+      case 'skills':
+        this.skillsOpened.emit();
+        break;
+      case 'scene-tags':
+        this.sceneTagsOpened.emit();
+        break;
+      case 'challenge':
+        this.addChallenge();
+        break;
+    }
+  }
 
   /** Cria uma Barra de Desafio na cena aberta e já abre a configuração dela. */
-  addChallenge(): void {
+  private addChallenge(): void {
     const challenge = this.session.addChallenge();
     if (challenge) this.session.challengeEditing.set(challenge.id);
   }

@@ -178,9 +178,15 @@ export interface FixedFx {
  * Item largado no mapa ("drop"): uma pilha de um item do mundo ou da mesa, com a
  * personalização de quem largou (como uma linha de inventário). Qualquer personagem ou
  * NPC pode pegá-lo: a pilha inteira vai para o inventário e o item sai do mapa.
+ *
+ * Também pode ser um **documento** da Lore (`kind: 'document'`, `item.itemId` = id do documento
+ * no mundo): quem o vê no mapa o lê, mesmo fora das pastas reveladas, e um personagem que o pega
+ * ganha uma página nova nas Anotações com uma cópia do texto (`pickUpDocument`).
  */
 export interface DroppedItem {
   id: string;
+  /** O que está no chão: documento da Lore ou, ausente, um item. */
+  kind?: 'document';
   /** Centro, em coordenadas do mapa. */
   x: number;
   y: number;
@@ -205,8 +211,8 @@ export const DROP_COLOR = '#fcd34d';
 export const ITEM_DRAG_TYPE = 'application/x-dicetag-item';
 
 /**
- * De onde vem o item arrastado até o mapa: um item do mundo (aba Lore), um item da mesa
- * ou uma linha do inventário de uma ficha (larga uma unidade).
+ * De onde vem o item arrastado até o mapa: um item do mundo (aba Lore: cartão de item ou
+ * documento), um item da mesa ou uma linha do inventário de uma ficha (larga uma unidade).
  */
 export type ItemDragData =
   | { source: 'world' | 'table'; itemId: string }
@@ -525,6 +531,11 @@ export interface NotePage {
   title: string;
   content: string;
 }
+
+/** Máximo de páginas nas anotações de uma ficha (o servidor recusa além disso). */
+export const MAX_NOTE_PAGES = 100;
+/** Tamanho máximo do título de uma página das anotações. */
+export const NOTE_TITLE_MAX = 100;
 
 /** Páginas fixas das anotações, sempre as primeiras: não são excluídas, movidas nem renomeadas. */
 export const FIXED_NOTE_PAGES: readonly Omit<NotePage, 'content'>[] = [

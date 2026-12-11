@@ -18,7 +18,7 @@ organizar toda a atmosfera de uma campanha.
 | **Arquivos**: biblioteca do dono (imagens e sons, em pastas) numa única pasta do computador, com o servidor preso a ela | Pronto |
 | **`npm run mesa` / `Iniciar mesa.cmd`** e o botão "Abrir para os jogadores" (Tailscale Funnel) | Pronto; testado com um Tailscale de mentira, falta o real |
 | Minhas mesas (criar, listar, excluir com limpeza dos dados, abrir) | Pronto |
-| Worldbuild (pastas, documentos rich text, **linha do tempo em mapa mental**, mapas/imagens, **itens com cartão**) | Pronto |
+| Worldbuild (pastas, documentos rich text **com imagens**, **linha do tempo em mapa mental**, mapas/imagens, **itens com cartão**) | Pronto |
 | **Mesa de jogo** (mapa em camadas, 4 barras escondíveis, janelas flutuantes) | Pronto |
 | **Vista isométrica** por cena + **andares** (até 5, "ar" para voo; antes "camadas do mapa") + **pastas de cenas** | Pronto |
 | **Camadas Mapa, Tokens e Mestre** em cada andar (tokens, itens no chão e desenhos; a do Mestre é secreta, nem vai ao jogador), "Mover para camada" | Pronto |
@@ -30,7 +30,9 @@ organizar toda a atmosfera de uma campanha.
 | **Desfazer/refazer** (Ctrl+Z / Ctrl+Y) das ações do mapa, como comandos (valem na mesa online) | Pronto |
 | **Desfazer/refazer na ficha** (personagem, NPC e guilda; por item, sem apagar o que outra pessoa mudou) | Pronto |
 | **Itens no mapa** (largar da Lore ou do inventário; abrir o cartão; pegar com personagem ou NPC) | Pronto |
-| **Ficha de personagem** (abas Ficha, Inventário, Anotações, Automações; cards Básico, Status, Relações, 3 Temas; nível dos Aspectos num losango) | Pronto |
+| **Documentos no mapa** (o mestre larga um documento da Lore: token retangular, em formato de página, com a imagem do documento; quem o vê lê, mesmo em pasta não revelada; pegar com um personagem vira página nas Anotações) | Pronto |
+| **Componentes de Sistema** (botão da barra de ferramentas com as ferramentas do Sistema Próprio: Habilidades, Rótulos de Cena, Barra de Desafio; pronto para outros sistemas) | Pronto; ainda não escolhe pelo sistema da mesa |
+| **Ficha de personagem** (abas Ficha, Inventário, Anotações com imagens, Automações; cards Básico, Status, Relações, 3 Temas; nível dos Aspectos num losango) | Pronto |
 | **Habilidades da mesa** (lista do mestre; nível 1 e 2 com efeito e contra efeito; modificadores `@`; 2 espaços por Aspecto, liberados nos níveis 3 e 6; lembrete na rolagem) | Pronto; os modificadores ainda não entram nas rolagens |
 | **Ficha de NPC** (igual à de personagem, sem Anotações; controle por jogador; ficha/inventário públicos; **loja em Eiros**) | Pronto |
 | **Ficha de guilda** (modelo próprio; membros escolhidos pelo mestre; 5 status, temas de 2 a 12, Pesquisas e Construções, **Hierarquia**; rola pelo "Rolar") | Pronto |

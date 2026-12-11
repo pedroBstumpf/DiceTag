@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyCommand, defaultToken, normalizeSheet, npcTokenOf, rollDice, type Scene, type TableEntry, type TableState, type WorldItem } from '../src/domain';
+import { applyCommand, collectBlobIds, defaultToken, normalizeSheet, npcTokenOf, rollDice, type Scene, type TableEntry, type TableState, type WorldItem } from '../src/domain';
 import { COMMAND_RULES, type RuleContext } from '../src/realtime/command-rules';
 import { COMMAND_SCHEMAS, COMMAND_TYPES } from '../src/realtime/command-schemas';
 import { eventVisibleTo, playerVision, projectLore, projectState } from '../src/realtime/projection';
@@ -695,6 +695,24 @@ describe('itens que mudam de lugar (um comando só)', () => {
     expect(run('pickUpDrop', pick, gm, fogged).ok).toBe(true);
   });
 
+  it('documento no chão: só personagem que a conta edita pega, se o vê; nunca vira item de inventário', () => {
+    const doc = { id: 'carta', kind: 'document' as const, x: 1, y: 1, item: { id: 'x', itemId: 'doc-1' } };
+    const state = withScene(shop(), { drops: [doc] });
+    const page = { id: 'pg', title: 'Carta', content: '<p onclick="x()">oi</p>' };
+    const pick = { dropId: 'carta', sheetId: 'pc-ana', page };
+    const verdict = run('pickUpDocument', pick, ana, state);
+    expect(verdict.ok).toBe(true);
+    // O texto chega limpo
+    expect(verdict.payload.page.content).toBe('<p>oi</p>');
+    expect(run('pickUpDocument', { ...pick, sheetId: 'pc-bia' }, ana, state).ok).toBe(false);
+    expect(run('pickUpDocument', { ...pick, sheetId: 'npc-orc' }, gm, state).reason).toBe('Só personagens guardam documentos.');
+    expect(run('pickUpDrop', { dropId: 'carta', sheetId: 'pc-ana', newEntryId: 'n' }, gm, state).ok).toBe(false);
+    const fogged = withScene(shop(), { fog: { enabled: true }, drops: [{ ...doc, x: 99_000, y: 99_000 }] });
+    expect(run('pickUpDocument', pick, ana, fogged).ok).toBe(false);
+    expect(run('pickUpDocument', pick, gm, fogged).ok).toBe(true);
+    expect(run('pickUpDocument', { ...pick, dropId: 'chao' }, ana, shop({ drop: true })).reason).toBe('Este documento não está mais aqui.');
+  });
+
   it('recusa ficha com id malformado e linha repetida', () => {
     expect(run('transferItem', { ...buy, fromId: '../x' }, ana, shop()).ok).toBe(false);
     expect(run('transferItem', { fromId: 'pc-ana', inventoryId: 'minha', toId: 'pc-ana', newEntryId: 'n' }, ana, shop()).ok).toBe(false);
@@ -953,6 +971,27 @@ describe('o que cada um recebe (projeção)', () => {
     expect(lore.find((i) => i.id === 'elfo')?.maleBlobId).toBeUndefined();
     expect(lore.find((i) => i.id === 'adaga')).toMatchObject({ description: 'Cega', blobId: 'img2' });
     expect(JSON.stringify(lore)).not.toContain('traição');
+  });
+
+  it('documento no chão: o jogador que o vê recebe o texto e a imagem, mesmo em pasta secreta; fora da visão, não', () => {
+    const base = { createdAt: 0, updatedAt: 0 };
+    const items: WorldItem[] = [
+      { ...base, id: 'pasta-secreta', type: 'folder', name: 'Segredos', parentId: null },
+      { ...base, id: 'carta', type: 'document', name: 'Carta do barão', parentId: 'pasta-secreta', content: '<p>Venha sozinho.</p><img data-blob-id="selo">', blobId: 'lacre' },
+      { ...base, id: 'plano', type: 'document', name: 'Plano do mestre', parentId: 'pasta-secreta', content: 'traição' },
+    ];
+    const docDrop = { id: 'd', kind: 'document' as const, x: 100, y: 100, item: { id: 'x', itemId: 'carta' } };
+    const lore = projectLore(items, viewOf(withScene(table(), { drops: [docDrop] })), ana);
+    expect(lore).toEqual([
+      { ...base, id: 'carta', type: 'document', name: 'Carta do barão', parentId: null, content: '<p>Venha sozinho.</p><img data-blob-id="selo">', blobId: 'lacre' },
+    ]);
+    // A imagem do token e as do texto entram nos arquivos que o jogador pode baixar
+    expect([...collectBlobIds(lore)].sort()).toEqual(['lacre', 'selo']);
+    // Na névoa, longe de todos: o jogador não recebe o documento
+    const fogged = withScene(table(), { fog: { enabled: true }, drops: [{ ...docDrop, x: 99_000, y: 99_000 }] });
+    expect(projectLore(items, viewOf(fogged), ana)).toEqual([]);
+    // Na camada do Mestre: também não
+    expect(projectLore(items, viewOf(withScene(table(), { drops: [{ ...docDrop, layer: 'gm' }] })), ana)).toEqual([]);
   });
 
   it('item citado em ficha que o jogador não recebe não vaza', () => {

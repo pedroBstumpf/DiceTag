@@ -6,18 +6,57 @@
   placeholder="Comece a escrever a história do seu mundo…"
   [editable]="!readonly()"
   [paper]="true"
+  [uploadImage]="uploadImage"
   (contentChange)="save($event)"
 >
-  <!-- Título do documento (renomeia o item), em ouro velho sobre o pergaminho -->
-  <input
-    #titleInput
-    class="mb-6 w-full bg-transparent font-display text-3xl font-semibold tracking-[0.06em] text-astral-600 outline-none placeholder:text-ink-600/50"
-    placeholder="Título"
-    [readOnly]="readonly()"
-    [value]="item()?.name ?? ''"
-    (blur)="rename(titleInput.value)"
-    (keydown.enter)="titleInput.blur()"
-  />
+  <div class="mb-6 flex items-center gap-4">
+    <!-- Imagem do documento (formato de página): aparece no token do documento no mapa -->
+    @if (!readonly() || cover()) {
+      <div class="group relative aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-md bg-ink-950/10 ring-1 ring-ink-600/30">
+        @if (cover(); as url) {
+          <img [src]="url" alt="" class="size-full object-cover" />
+        } @else {
+          <div class="grid size-full place-items-center text-ink-600/50">
+            <mat-icon>add_photo_alternate</mat-icon>
+          </div>
+        }
+        @if (!readonly()) {
+          <button
+            type="button"
+            class="absolute inset-0 grid place-items-center bg-black/55 text-[11px] text-white opacity-0 transition-opacity hover:opacity-100 focus:opacity-100"
+            [matTooltip]="cover() ? 'Trocar a imagem do documento (usada no token do mapa)' : 'Enviar uma imagem para o documento (usada no token do mapa)'"
+            [attr.aria-label]="cover() ? 'Trocar imagem do documento' : 'Enviar imagem do documento'"
+            (click)="coverInput.click()"
+          >
+            {{ cover() ? 'Trocar' : 'Imagem' }}
+          </button>
+          @if (item()?.blobId) {
+            <button
+              type="button"
+              class="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded bg-ink-950/80 text-slate-300 opacity-0 transition-opacity hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
+              matTooltip="Tirar imagem"
+              aria-label="Tirar imagem do documento"
+              (click)="clearCover()"
+            >
+              <mat-icon class="!text-[16px]">delete</mat-icon>
+            </button>
+          }
+          <input #coverInput type="file" accept="image/*" hidden (change)="pickCover(coverInput)" />
+        }
+      </div>
+    }
+
+    <!-- Título do documento (renomeia o item), em ouro velho sobre o pergaminho -->
+    <input
+      #titleInput
+      class="min-w-0 flex-1 bg-transparent font-display text-3xl font-semibold tracking-[0.06em] text-astral-600 outline-none placeholder:text-ink-600/50"
+      placeholder="Título"
+      [readOnly]="readonly()"
+      [value]="item()?.name ?? ''"
+      (blur)="rename(titleInput.value)"
+      (keydown.enter)="titleInput.blur()"
+    />
+  </div>
 </app-rich-text-editor>
 
 <!-- ===== Rodapé ===== -->

@@ -1,7 +1,7 @@
 import { normalizeGuild } from '../../../core/models/guild.model';
 import { CharacterSheet, InventoryEntry, StoredLayer, TableEntry, TableState, TokenPlacement, normalizeSheet } from '../../../core/models/table-session.model';
 import { addOne, quantityOf, takeOne, unitOf } from '../utils/inventory';
-import { addDrop, findDrop, removeDrop } from './drops';
+import { addDrop, findDrop, isDocumentDrop, removeDrop } from './drops';
 import { findPlacement, mapPlacement, tokenSheetPlacement } from './helpers';
 
 /**
@@ -142,11 +142,11 @@ export function dropFromInventory(
   });
 }
 
-/** Pega do chão a pilha inteira, com a imagem, e tira o item do mapa. */
+/** Pega do chão a pilha inteira, com a imagem, e tira o item do mapa. Documento não vai ao inventário (`pickUpDocument`). */
 export function pickUpDrop(state: TableState, p: { dropId: string; sheetId: string; newEntryId: string }): TableState {
   const found = findDrop(state.scenes, p.dropId);
   const holder = inventoryHolder(state, p.sheetId);
-  if (!found || !holder) return state;
+  if (!found || !holder || isDocumentDrop(found.drop)) return state;
   const { item } = found.drop;
   const inventory = addOne(holder.sheet.inventory, item, () => p.newEntryId, quantityOf(item));
   return removeDrop(writeSheet(state, p.sheetId, { ...holder.sheet, inventory }), { dropId: p.dropId });

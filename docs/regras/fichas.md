@@ -114,7 +114,10 @@ atualize aqui quando a regra mudar.
   **Background** e **Jornal** (`FIXED_NOTE_PAGES`, ids `background`/`journal`) ficam sempre no topo, sem excluir, mover
   nem renomear — garantidas por `withFixedNotePages` em `normalizeSheet` (a antiga "Página 1" vazia some). As demais
   são reordenadas arrastando (CDK `cdkDropList`, estilos globais `.cdk-drag-*` em `styles.scss`). O `RichTextEditor` lê o conteúdo só ao ser criado: a página aberta é renderizada num `@for` com
-  `track` pelo id para recriar o editor ao trocar de página.
+  `track` pelo id para recriar o editor ao trocar de página. Aceita **imagens** (botão, colar ou arrastar; arquivos da
+  mesa, `uploadNoteImage`; regra em `worldbuild.md`, "Imagens no texto rico"). Até `MAX_NOTE_PAGES` (100) páginas.
+  **Documento pego do mapa** (ver `mesa-de-jogo.md`, "Documentos no mapa") entra como página nova no fim, com o nome
+  e uma cópia do texto e das imagens do documento.
 - **Aba Automações** (antes "Habilidades"; renomeada para não confundir com as Habilidades da mesa): as automações do
   personagem (`automationsOf`), criadas por ele ou pelo mestre; "Usar" rola como a barra de ações (`onActionUsed`).
 - **Tags na rolagem:** na configuração de uma ação de personagem, o jogador liga tags e defeitos dos temas

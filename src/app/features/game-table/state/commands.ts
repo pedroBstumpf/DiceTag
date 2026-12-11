@@ -7,6 +7,7 @@ import { addStroke, eraseStrokes, restoreStrokes } from './drawings';
 import { addDrop, moveDrop, removeDrop, setDropOrder, setDropQuantity, updateDrop } from './drops';
 import { addFixedFx, clearFixedFx, removeFixedFx } from './fixed-fx';
 import { patchGuild, setGuildMembers } from './guilds';
+import { pickUpDocument } from './documents';
 import { dropFromInventory, pickUpDrop, transferItem } from './inventory';
 import { setDropLayer, setTokenLayer } from './layers';
 import { addLevel, removeLevel, renameLevel, setLevelImage, setPlayerLevel } from './levels';
@@ -111,6 +112,7 @@ export const TABLE_COMMANDS = {
   transferItem,
   dropFromInventory,
   pickUpDrop,
+  pickUpDocument,
   // Névoa e paredes
   setFog,
   setFogMemory,

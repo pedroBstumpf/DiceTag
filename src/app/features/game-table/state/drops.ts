@@ -7,6 +7,11 @@ import { withLayer } from './layers';
  * Largar do inventário e pegar do chão são comandos únicos, em `state/inventory.ts`.
  */
 
+/** O que está no chão é um documento da Lore (e não um item)? */
+export function isDocumentDrop(drop: DroppedItem): boolean {
+  return drop.kind === 'document';
+}
+
 /** Item largado (em qualquer das cenas). */
 export function findDrop(scenes: readonly Scene[], dropId: string): { scene: Scene; drop: DroppedItem } | undefined {
   for (const scene of scenes) {

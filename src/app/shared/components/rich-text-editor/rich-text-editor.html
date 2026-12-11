@@ -19,6 +19,22 @@
       <span class="mx-1 h-5 w-px shrink-0 bg-white/10"></span>
     }
   }
+  <!-- Imagem (só quando quem usa o editor sabe guardar o arquivo) -->
+  @if (uploadImage()) {
+    <span class="mx-1 h-5 w-px shrink-0 bg-white/10"></span>
+    <button
+      type="button"
+      class="grid size-8 shrink-0 place-items-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-slate-100 disabled:cursor-wait disabled:opacity-50"
+      matTooltip="Inserir imagem (também dá para colar ou arrastar)"
+      aria-label="Inserir imagem"
+      [disabled]="uploading()"
+      (mousedown)="$event.preventDefault()"
+      (click)="imageInput.click()"
+    >
+      <mat-icon class="!size-5 !text-[20px]">{{ uploading() ? 'hourglass_top' : 'add_photo_alternate' }}</mat-icon>
+    </button>
+    <input #imageInput type="file" accept="image/*" multiple hidden (change)="onImagesPicked(imageInput)" />
+  }
 </div>
 
 <!-- ===== Página (de pergaminho nos documentos) ===== -->
